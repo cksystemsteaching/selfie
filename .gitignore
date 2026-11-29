@@ -61,13 +61,11 @@ riscr-bitlength-test.txt
 tests/riscr-bitlength-*.txt
 
 # what make count and make baselines write
-entr
 bitr.h
-entr-count.txt
-entr.h
-entr-trace
-entr-ledger.txt
-entr-formulas/
+bitr-count.txt
+bitr-trace
+bitr-ledger.txt
+bitr-formulas/
 *.trace
 baselines.out
 *.count

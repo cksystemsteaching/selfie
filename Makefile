@@ -562,13 +562,31 @@ trust: selfie selfie.h
 	@echo "$@: trojan detected by diverse double-compiling"
 	rm -f examples/trusting-trust/honest-stamp.c examples/trusting-trust/honest-victim.c examples/trusting-trust/trojaned-victim.c examples/trusting-trust/suspect-stamp.c
 
-# Entr, see bitr.md: counts over declared bits
-
 bitr.h: tools/bitr.c
 	sed 's/main(/bitr_main(/' tools/bitr.c > bitr.h
 
-entr: tools/entr.c bitr.h tools/btor2.h selfie.h
+# Compile bitr-trace.c, the checker of the traces of bitr's loop, with bitr.h as library
+bitr-trace: tests/bitr-trace.c bitr.h tools/btor2.h selfie.h
 	$(CC) $(CFLAGS) --include selfie.h --include tools/btor2.h --include bitr.h $< -o $@
+
+# The loop as bitr's solver: every formula that bitr generates when it model checks three of the symbolic
+# examples, the slowest among them, of up to 160,000 variables, is solved again by the loop from its file,
+# and the checker of traces replays the run to the answer
+solver: bitr bitr-trace selfie rotor
+	mkdir -p bitr-formulas
+	for b in nested-recursion-fail-1-35 three-level-nested-loop-fail-1-35 division-by-zero-3-35; do \
+	  ./selfie -c examples/symbolic/$$b.c -o examples/symbolic/$$b.m > /dev/null && \
+	  ./rotor -l examples/symbolic/$$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
+	  ./bitr examples/symbolic/$$b-rotorized-riscuonly.btor2 -l examples/symbolic/$$b.m -bmc 5000 -dimacs bitr-formulas/$$b 1000000 > /dev/null; \
+	done
+	n=0; for f in bitr-formulas/*.cnf; do \
+	  a=$$(./bitr -sat $$f -trace bitr.trace | grep -o "is [un]*satisfiable"); \
+	  [ -n "$$a" ] || { echo "$$f: no answer"; exit 1; }; \
+	  case "$$a" in "is unsatisfiable") c="count 0 of" ;; *) c="count at least" ;; esac; \
+	  ./bitr-trace $$f bitr.trace | grep -q "replays to $$c" || { echo "$$f: the trace does not replay to that it $$a"; exit 1; }; \
+	  n=$$((n + 1)); \
+	done; echo "$@: the loop answers $$n formulas of model checking, and every answer replays"
+
 
 # what a count is over: one byte of input, for rotor's RISC-U and RISC-R models,
 # and the rest of the open states, which are zero, with one byte on the input tape
@@ -584,11 +602,11 @@ families := sum-1-1 sum-2-4 password-1-1 password-2-1 loop-1-1 loop-4-1 branch-1
 # what bitr enumerates on the symbolic examples, the same as RISC-U and as RISC-R,
 # counts what the families of examples/entropy are built to have, also where a
 # program reads twice, a byte each, a word of the tape per read, and runs on mipster
-count: entr bitr selfie riscr rotor
+count: bitr selfie riscr rotor
 	b=examples/symbolic/division-by-zero-3-35; \
 	./selfie -c $$b.c -o $$b.m > /dev/null && \
 	./rotor -l $$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
-	./entr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 5000 | grep "state input-buffer .* is open" || \
+	./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 5000 | grep "state input-buffer .* is open" || \
 	  { echo "$@: an open state that is not declared is not refused"; exit 1; }
 	for f in $(wildcard examples/symbolic/*.c); do \
 	  b=$${f%.c}; \
@@ -596,9 +614,9 @@ count: entr bitr selfie riscr rotor
 	  ./riscr -l $$b.m -history 1 -t $$b.r > /dev/null && \
 	  ./rotor -l $$b.m - 0 $(model-options) -riscuonly > /dev/null && \
 	  ./rotor -l $$b.r - 0 $(model-options) > /dev/null || exit 1; \
-	  ./entr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 5000 $(over-riscu) -v > $$b.count || exit 1; \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 5000 $(over-riscu) -v > $$b.count || exit 1; \
 	  u=$$(sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p' $$b.count); \
-	  r=$$(./entr $$b-rotorized-riscr.btor2 -l $$b.r -k 5000 $(over-riscr) | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
+	  r=$$(./bitr $$b-rotorized-riscr.btor2 -l $$b.r -k 5000 $(over-riscr) | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
 	  [ -n "$$u" ] && [ -n "$$r" ] || { echo "$$b: no count"; exit 1; }; \
 	  sed -n 's/.*: world [0-9]*: bad \(.*\) after \([0-9]*\) instructions/\1 \2/p' $$b.count | sort -u > $$b.worlds; \
 	  case "$$u$$r" in \
@@ -627,12 +645,12 @@ count: entr bitr selfie riscr rotor
 	  over=; i=0; while [ $$i -lt $$bytes ]; do over="$$over -over input-buffer $$i 8"; i=$$((i + 1)); done; \
 	  ./selfie -c $$b.c -o $$b.m > /dev/null && \
 	  ./rotor -l $$b.m - 0 -Pnobadexitcode -Pgoodexitcode -heapallowance 4096 -stackallowance 4096 -bytestoread $$bytes -riscuonly > /dev/null || exit 1; \
-	  ./entr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 20000 $$over -zero input-buffer | grep "count $$c of " || \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 20000 $$over -zero input-buffer | grep "count $$c of " || \
 	    { echo "$$b: the count as RISC-U is not $$c"; exit 1; }; \
 	  if [ $$bytes = 1 ]; then \
 	    ./riscr -l $$b.m -history 1 -t $$b.r > /dev/null && \
 	    ./rotor -l $$b.r - 0 $(model-options) > /dev/null || exit 1; \
-	    ./entr $$b-rotorized-riscr.btor2 -l $$b.r -k 20000 $(over-riscr) | grep "count $$c of " || \
+	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -k 20000 $(over-riscr) | grep "count $$c of " || \
 	      { echo "$$b: the count as RISC-R is not $$c"; exit 1; }; \
 	  fi; \
 	done
@@ -641,23 +659,17 @@ count: entr bitr selfie riscr rotor
 	  ./riscr -l $$b.m -history 1 -t $$b.r > /dev/null && \
 	  ./rotor -l $$b.m - 0 $(model-options) -bytestoread 2 -riscuonly > /dev/null && \
 	  ./rotor -l $$b.r - 0 $(model-options) > /dev/null || exit 1; \
-	  ./entr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 20000 -zero input-buffer \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 20000 -zero input-buffer \
 	    -fix input-buffer 0 $$first -over input-buffer 0 2 -fix input-buffer 1 $$second -over input-buffer 1 2 | grep "count $$c of 16 " || \
 	    { echo "$$b: the count over two bits of two bytes as RISC-U is not $$c"; exit 1; }; \
-	  ./entr $$b-rotorized-riscr.btor2 -l $$b.r -k 20000 -zero input-tapes -fix tape-ends 0 9 -zero tape-ends -zero tape-opens -zero input-buffer \
+	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -k 20000 -zero input-tapes -fix tape-ends 0 9 -zero tape-ends -zero tape-opens -zero input-buffer \
 	    -fix input-tapes 0 $$first -over input-tapes 0 2 -fix input-tapes 1 $$second -over input-tapes 1 2 | grep "count $$c of 16 " || \
 	    { echo "$$b: the count over two bits of two bytes as RISC-R is not $$c"; exit 1; }; \
 	done
 	b=examples/symbolic/division-by-zero-3-35; \
 	./rotor -l $$b.m - 0 -Pnobadexitcode -Pgoodexitcode -heapallowance 4096 -stackallowance 4096 -riscuonly > /dev/null || exit 1; \
-	./selfie -c selfie.h tools/btor2.h bitr.h tools/entr.c -m 512 $$b-rotorized-riscuonly.btor2 -l $$b.m -k 5000 -fix input-buffer 0 48 -over input-buffer 0 2 -zero input-buffer | tee entr-count.txt; \
-	grep -q "count 3 of 4 worlds, entropy 1.58 of 2.00 bits" entr-count.txt || { echo "$@: entr on mipster does not count 3 of the inputs 48 to 51"; exit 1; }
-
-entr.h: tools/entr.c
-	sed 's/main(/entr_main(/' tools/entr.c > entr.h
-
-entr-trace: tests/entr-trace.c entr.h bitr.h tools/btor2.h selfie.h
-	$(CC) $(CFLAGS) --include selfie.h --include tools/btor2.h --include bitr.h --include entr.h $< -o $@
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 512 $$b-rotorized-riscuonly.btor2 -l $$b.m -k 5000 -fix input-buffer 0 48 -over input-buffer 0 2 -zero input-buffer | tee bitr-count.txt; \
+	grep -q "count 3 of 4 worlds, entropy 1.58 of 2.00 bits" bitr-count.txt || { echo "$@: bitr on mipster does not count 3 of the inputs 48 to 51"; exit 1; }
 
 # The loop on the formulas of examples/sat and on the formulas that model
 # checking the symbolic examples generates, as make cdcl does. For every setting
@@ -666,7 +678,7 @@ entr-trace: tests/entr-trace.c entr.h bitr.h tools/btor2.h selfie.h
 # where it can enumerate; the answer to whether is bitr's, and babysat's up to 20
 # variables, where with all switches off the first world found is babysat's too;
 # the loop and the checker of traces run on mipster
-ledger: entr entr-trace bitr babysat selfie rotor
+ledger: bitr bitr-trace babysat selfie rotor
 	for f in $(wildcard examples/symbolic/*.c); do \
 	  b=$${f%.c}; \
 	  out=$$(./selfie -c $$f -o $$b.m 2>&1 && \
@@ -676,14 +688,14 @@ ledger: entr entr-trace bitr babysat selfie rotor
 	done
 	n=0; for f in examples/sat/*.cnf examples/entropy/*.cnf examples/symbolic/*.cnf; do \
 	  v=$$(sed -n 's/^p cnf \([0-9]*\) .*/\1/p' $$f); \
-	  c=$$(./entr -cnf $$f -count -trace entr.trace | tee entr-ledger.txt | sed -n 's/.*: count \(.*\) worlds, .*/\1/p'); \
-	  [ -n "$$c" ] && grep -q "ledger: .* open: all " entr-ledger.txt || { echo "$$f: no count, or a ledger that does not account for all worlds"; exit 1; }; \
-	  ./entr-trace $$f entr.trace | grep -q "replays to count $$c worlds" || { echo "$$f: the trace does not replay to count $$c"; exit 1; }; \
+	  c=$$(./bitr -cnf $$f -count -trace bitr.trace | tee bitr-ledger.txt | sed -n 's/.*: count \(.*\) worlds, .*/\1/p'); \
+	  [ -n "$$c" ] && grep -q "ledger: .* open: all " bitr-ledger.txt || { echo "$$f: no count, or a ledger that does not account for all worlds"; exit 1; }; \
+	  ./bitr-trace $$f bitr.trace | grep -q "replays to count $$c worlds" || { echo "$$f: the trace does not replay to count $$c"; exit 1; }; \
 	  if [ $$v -le 20 ]; then \
-	    ./entr -cnf $$f -reference | grep -q ": count $$c worlds" || { echo "$$f: the reference does not count $$c"; exit 1; }; \
-	    ./entr -cnf $$f -count -O0 -trace entr.trace | tee entr-ledger.txt | grep -q ": count $$c worlds" && grep -q "ledger: .* open: all " entr-ledger.txt || \
+	    ./bitr -cnf $$f -reference | grep -q ": count $$c worlds" || { echo "$$f: the reference does not count $$c"; exit 1; }; \
+	    ./bitr -cnf $$f -count -O0 -trace bitr.trace | tee bitr-ledger.txt | grep -q ": count $$c worlds" && grep -q "ledger: .* open: all " bitr-ledger.txt || \
 	      { echo "$$f: with all switches off the count is not $$c, or the ledger does not account for all worlds"; exit 1; }; \
-	    ./entr-trace $$f entr.trace | grep -q "replays to count $$c worlds" || { echo "$$f: the trace with all switches off does not replay to count $$c"; exit 1; }; \
+	    ./bitr-trace $$f bitr.trace | grep -q "replays to count $$c worlds" || { echo "$$f: the trace with all switches off does not replay to count $$c"; exit 1; }; \
 	  fi; \
 	  a=$$(./bitr -sat $$f | grep -o "is [un]*satisfiable"); \
 	  if [ $$v -le 20 ]; then \
@@ -692,59 +704,42 @@ ledger: entr entr-trace bitr babysat selfie rotor
 	  fi; \
 	  for o in "-no learn" "-no watch" "-no reduce -no branch -no phase" "-limits 4 8" "-no propagate"; do \
 	    if [ $$v -le 20 ] || [ "$$o" != "-no propagate" ]; then \
-	      ./entr -cnf $$f -count $$o -trace entr.trace | tee entr-ledger.txt | grep -q ": count $$c worlds" && grep -q "ledger: .* open: all " entr-ledger.txt || \
+	      ./bitr -cnf $$f -count $$o -trace bitr.trace | tee bitr-ledger.txt | grep -q ": count $$c worlds" && grep -q "ledger: .* open: all " bitr-ledger.txt || \
 	        { echo "$$f: with $$o the count is not $$c, or the ledger does not account for all worlds"; exit 1; }; \
-	      ./entr-trace $$f entr.trace | grep -q "replays to count $$c worlds" || { echo "$$f: the trace with $$o does not replay to count $$c"; exit 1; }; \
+	      ./bitr-trace $$f bitr.trace | grep -q "replays to count $$c worlds" || { echo "$$f: the trace with $$o does not replay to count $$c"; exit 1; }; \
 	    fi; \
 	  done; \
 	  case "$$c" in "0 of"*) [ "$$a" = "is unsatisfiable" ] ;; *) [ "$$a" = "is satisfiable" ] ;; esac || \
 	    { echo "$$f: the count is $$c, but bitr says it $$a"; exit 1; }; \
 	  for o in "-first" "-first -limits 4 8" "-first -no jump" "-first -no watch" "-first -no jump -no watch" "-first -no restart" "-first -no branch" "-first -no phase" "-first -no reduce" "-first -no pure" "-first -no learn" "-first -no propagate" "-first -O0"; do \
 	    if [ $$v -gt 20 ]; then case "$$o" in *propagate|*O0) continue ;; esac; fi; \
-	    ./entr -cnf $$f $$o -trace entr.trace > entr-ledger.txt; \
-	    grep -q "ledger: .* open: a" entr-ledger.txt && [ "$$(grep -o 'is [un]*satisfiable' entr-ledger.txt)" = "$$a" ] || \
+	    ./bitr -cnf $$f $$o -trace bitr.trace > bitr-ledger.txt; \
+	    grep -q "ledger: .* open: a" bitr-ledger.txt && [ "$$(grep -o 'is [un]*satisfiable' bitr-ledger.txt)" = "$$a" ] || \
 	      { echo "$$f: with $$o the answer is not that it $$a, or the ledger does not account for all worlds"; exit 1; }; \
-	    ./entr-trace $$f entr.trace | grep -q "replays to count" || { echo "$$f: the trace with $$o does not replay"; exit 1; }; \
+	    ./bitr-trace $$f bitr.trace | grep -q "replays to count" || { echo "$$f: the trace with $$o does not replay"; exit 1; }; \
 	  done; \
 	  if [ "$$a" = "is satisfiable" ] && [ $$v -le 20 ]; then \
-	    [ "$$(sed -n 's/.* is satisfiable with //p' entr-ledger.txt)" = "$$(./babysat $$f | sed -n 's/.* is satisfiable with //p')" ] || \
+	    [ "$$(sed -n 's/.* is satisfiable with //p' bitr-ledger.txt)" = "$$(./babysat $$f | sed -n 's/.* is satisfiable with //p')" ] || \
 	      { echo "$$f: with all switches off the first world found is not babysat's"; exit 1; }; \
 	  fi; \
 	  n=$$((n + 1)); \
 	done; echo "$@: counts, ledgers, traces, and answers agree on $$n formulas"
-	./entr -cnf examples/sat/pigeonhole-4-3.cnf -count -O0 | grep "regions undecided"
-	./entr -cnf examples/sat/pigeonhole-4-3.cnf -count | grep "regions undecided"
-	./entr -cnf examples/entropy/pigeonhole-7-6.cnf -count -no learn | grep "regions undecided"
-	./entr -cnf examples/entropy/pigeonhole-7-6.cnf -count -no reduce -no branch -no phase | grep "regions undecided"
-	./entr -cnf examples/entropy/pigeonhole-7-6.cnf -count | grep "regions undecided"
-	./entr -cnf examples/entropy/pigeonhole-7-6.cnf -count -no watch | grep "clauses visited"
-	./entr -cnf examples/entropy/pigeonhole-7-6.cnf -first -limits 4 8 -trace entr.trace | grep "[1-9][0-9]* forgotten, [1-9][0-9]* restarts" || { echo "$@: no restart, or no clause forgotten"; exit 1; }
-	./entr-trace examples/entropy/pigeonhole-7-6.cnf entr.trace | grep "replays to count 0 of .* after [1-9][0-9]* restarts and [1-9][0-9]* jumps" || { echo "$@: the trace with restarts does not replay"; exit 1; }
-	./entr -cnf examples/sat/rivest.cnf -count -trace entr.trace > /dev/null && { echo "l 1 0"; cat entr.trace; } > entr-wrong.trace; \
-	./entr-trace examples/sat/rivest.cnf entr-wrong.trace | grep "learned clause does not follow" || { echo "$@: a clause that does not follow is accepted as learned"; exit 1; }
-	./entr -cnf examples/sat/rivest.cnf -count -trace entr.trace > /dev/null && sed 's/^e \([0-9]*\)$$/e 1/' entr.trace > entr-wrong.trace; \
-	./entr-trace examples/sat/rivest.cnf entr-wrong.trace | grep "region is not empty by the clause" || { echo "$@: a wrong trace replays"; exit 1; }
-	./selfie -c selfie.h tools/btor2.h bitr.h tools/entr.c -m 64 -cnf examples/sat/pigeonhole-4-3.cnf -count -trace entr.trace | tee entr-ledger.txt; \
-	grep -q "count 0 of 4096 worlds" entr-ledger.txt && grep -q "ledger: .* open: all 4096 worlds" entr-ledger.txt || { echo "$@: entr on mipster does not count 0 of 4096"; exit 1; }
-	./selfie -c selfie.h tools/btor2.h bitr.h entr.h tests/entr-trace.c -m 64 examples/sat/pigeonhole-4-3.cnf entr.trace | tee entr-ledger.txt; \
-	grep -q "replays to count 0 of 4096 worlds" entr-ledger.txt || { echo "$@: the checker of traces on mipster does not replay to 0 of 4096"; exit 1; }
-
-# The loop as a solver: on every formula that bitr generates when it model checks three of the symbolic
-# examples, the slowest among them, of up to 160,000 variables, entr's loop and bitr's CDCL solver give
-# the same answer to whether
-solver: entr bitr selfie rotor
-	mkdir -p entr-formulas
-	for b in nested-recursion-fail-1-35 three-level-nested-loop-fail-1-35 division-by-zero-3-35; do \
-	  ./selfie -c examples/symbolic/$$b.c -o examples/symbolic/$$b.m > /dev/null && \
-	  ./rotor -l examples/symbolic/$$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
-	  ./bitr examples/symbolic/$$b-rotorized-riscuonly.btor2 -l examples/symbolic/$$b.m -bmc 5000 -dimacs entr-formulas/$$b 1000000 > /dev/null; \
-	done
-	n=0; for f in entr-formulas/*.cnf; do \
-	  a=$$(./bitr -sat $$f | grep -o "is [un]*satisfiable"); \
-	  c=$$(./entr -cnf $$f -first -no pure | grep -o "is [un]*satisfiable"); \
-	  [ -n "$$a" ] && [ "$$a" = "$$c" ] || { echo "$$f: bitr says it $$a, entr says it $$c"; exit 1; }; \
-	  n=$$((n + 1)); \
-	done; echo "$@: entr's loop and bitr's CDCL solver agree on $$n formulas of model checking"
+	./bitr -cnf examples/sat/pigeonhole-4-3.cnf -count -O0 | grep "regions undecided"
+	./bitr -cnf examples/sat/pigeonhole-4-3.cnf -count | grep "regions undecided"
+	./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -count -no learn | grep "regions undecided"
+	./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -count -no reduce -no branch -no phase | grep "regions undecided"
+	./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -count | grep "regions undecided"
+	./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -count -no watch | grep "clauses visited"
+	./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -first -limits 4 8 -trace bitr.trace | grep "[1-9][0-9]* forgotten, [1-9][0-9]* restarts" || { echo "$@: no restart, or no clause forgotten"; exit 1; }
+	./bitr-trace examples/entropy/pigeonhole-7-6.cnf bitr.trace | grep "replays to count 0 of .* after [1-9][0-9]* restarts and [1-9][0-9]* jumps" || { echo "$@: the trace with restarts does not replay"; exit 1; }
+	./bitr -cnf examples/sat/rivest.cnf -count -trace bitr.trace > /dev/null && { echo "l 1 0"; cat bitr.trace; } > bitr-wrong.trace; \
+	./bitr-trace examples/sat/rivest.cnf bitr-wrong.trace | grep "learned clause does not follow" || { echo "$@: a clause that does not follow is accepted as learned"; exit 1; }
+	./bitr -cnf examples/sat/rivest.cnf -count -trace bitr.trace > /dev/null && sed 's/^e \([0-9]*\)$$/e 1/' bitr.trace > bitr-wrong.trace; \
+	./bitr-trace examples/sat/rivest.cnf bitr-wrong.trace | grep "region is not empty by the clause" || { echo "$@: a wrong trace replays"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 64 -cnf examples/sat/pigeonhole-4-3.cnf -count -trace bitr.trace | tee bitr-ledger.txt; \
+	grep -q "count 0 of 4096 worlds" bitr-ledger.txt && grep -q "ledger: .* open: all 4096 worlds" bitr-ledger.txt || { echo "$@: bitr on mipster does not count 0 of 4096"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h bitr.h tests/bitr-trace.c -m 64 examples/sat/pigeonhole-4-3.cnf bitr.trace | tee bitr-ledger.txt; \
+	grep -q "replays to count 0 of 4096 worlds" bitr-ledger.txt || { echo "$@: the checker of traces on mipster does not replay to 0 of 4096"; exit 1; }
 
 # What today's bitr does on the symbolic examples and on the families of
 # examples/entropy, next to the reference: the table to measure entr against;
@@ -753,7 +748,7 @@ solver: entr bitr selfie rotor
 baselines-list  := $(wildcard examples/symbolic/*.c) sum-1 sum-2 sum-4 sum-8 sum-16 password-1 password-2 password-4 password-8 password-16 loop-1 loop-16 loop-64 loop-256 branch-1 branch-2 branch-4 branch-8 branch-10 branch-12 factor-1 factor-2 factor-3
 baselines-table := baselines.txt
 
-baselines: entr bitr selfie riscr rotor
+baselines: bitr selfie riscr rotor
 	echo "benchmark isa | reference: count of worlds, seconds | bitr, first bad state: instructions, seconds, paths forked, SAT calls, conflicts | bitr, all inputs: inputs, seconds" > $(baselines-table)
 	ms() { echo $$(( ($$(date +%s%N) - $$1) / 1000000 + 1000 )) | sed 's/\(...\)$$/.\1/' | awk '{ printf "%.3f", $$1 - 1 }'; }; \
 	for f in $(baselines-list); do \
@@ -779,7 +774,7 @@ baselines: entr bitr selfie riscr rotor
 	    fi; \
 	    if [ $$bytes -le $$limit ]; then \
 	      t=$$(date +%s%N); \
-	      c=$$(./entr $$model -l $$b.$$x -k 200000 $$over | sed -n 's/.*: count \(.*\) worlds, .*/\1/p'); \
+	      c=$$(./bitr $$model -l $$b.$$x -k 200000 $$over | sed -n 's/.*: count \(.*\) worlds, .*/\1/p'); \
 	      reference="$$c, $$(ms $$t)"; \
 	    else reference="-"; fi; \
 	    t=$$(date +%s%N); \
@@ -802,7 +797,7 @@ baselines: entr bitr selfie riscr rotor
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
 # tests, so make -j must not run two of them, or one of them and rotor-btor2, at the same time
-reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test rotor bitr bitr.h entr entr.h entr-trace babysat
+reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test rotor bitr bitr.h babysat bitr-trace
 	$(MAKE) rev
 	$(MAKE) garbage-free
 	$(MAKE) riscr-model
@@ -937,8 +932,8 @@ clean:
 	rm -f examples/trusting-trust/honest-stamp.c examples/trusting-trust/honest-victim.c examples/trusting-trust/trojaned-victim.c examples/trusting-trust/suspect-stamp.c
 	rm -f selfie selfie-32 selfie.h selfie-gc.h selfie-gc-nomain.h selfie.exe
 	rm -f babysat buzzr monster beator beator-32 rotor rotor-32 riscr riscr.h riscr-test bitr
-	rm -rf entr-formulas
-	rm -f entr bitr.h entr-count.txt baselines.out entr.h entr-trace entr-ledger.txt entr.trace entr-wrong.trace
+	rm -rf bitr-formulas
+	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace baselines.out
 	rm -f examples/symbolic/*.count examples/symbolic/*.worlds examples/symbolic/*.bitr examples/symbolic/*.inputs
 	rm -f examples/entropy/*-*.c examples/entropy/*.m examples/entropy/*.r examples/entropy/*.btor2
 	rm -f selfie-u.m selfie-r.r selfie-r.m riscr-u.m riscr-r.r riscr-r2.r

@@ -9,8 +9,8 @@ in Austria. For further information and code please refer to:
 
 selfie.cs.uni-salzburg.at
 
-The checker of entr's traces. A trace is a run of entr's loop on a
-formula as a file, see trace() in tools/entr.c. The checker replays it
+The checker of the traces of bitr's loop. A trace is a run of the loop on
+a formula as a file, see trace() in tools/bitr.c. The checker replays it
 and trusts nothing but the formula: a region that the trace says is empty
 must violate the clause the trace names, a literal that the trace says a
 clause makes true must be the one open literal of that clause with no true
@@ -24,7 +24,7 @@ the learned clauses stay, since they follow whatever the run. After a
 jump back to a region, what the trace said of that region since it was
 split is void, and the region follows again.
 
-The checker is built on entr.h, which is tools/entr.c with its main
+The checker is built on bitr.h, which is tools/bitr.c with its main
 renamed, and uses its formula and its counts, not its loop or its bracket.
 */
 
