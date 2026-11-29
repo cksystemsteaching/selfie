@@ -202,6 +202,7 @@ uint64_t* grow_words(uint64_t* words, uint64_t old_size, uint64_t new_size);
 
 void     init_aig();
 uint64_t aig_not(uint64_t l);
+uint64_t aig_known(uint64_t l);
 uint64_t aig_new_node(uint64_t left, uint64_t right);
 uint64_t aig_input();
 uint64_t aig_is_input(uint64_t node);
@@ -265,7 +266,17 @@ uint64_t blast_folds   = 1; // switch fold: a constant is known to be one, and w
 uint64_t blast_hashes  = 1; // switch hash: a conjunction that was built before is not built again
 uint64_t blast_cancels = 1; // switch cancel: what an operation and its inverse do is nothing, in the proof of identity
 
+uint64_t blast_asks    = 0; // switch ask: the loop is asked whether a word is a constant, and what follows from it is not built
+
 uint64_t aig_zero = 0; // without fold: the literal of the input that stands for false, known to the loop only
+
+uint64_t* ask_words   = (uint64_t*) 0; // words the loop was asked about
+uint64_t* ask_answers = (uint64_t*) 0; // and what they are: a constant, or themselves
+
+uint64_t ask_size = 0;
+
+uint64_t words_asked    = 0;
+uint64_t words_answered = 0; // words that the loop found to be constants
 uint64_t AIG_INPUT = -1; // left child of an input node
 
 uint64_t BV_SCRATCH_SIZE = 1048576; // in words
@@ -765,6 +776,10 @@ uint64_t  bv_eq_normal(uint64_t* a, uint64_t* b);
 uint64_t* arr_probe(uint64_t a, uint64_t* index);
 
 uint64_t width_of(uint64_t* line);
+uint64_t  ask_hash(uint64_t* a);
+void      ask_remember(uint64_t* a, uint64_t* answer);
+uint64_t* ask(uint64_t* a);
+
 uint64_t sym_bit(uint64_t* line);
 uint64_t sym_eval(uint64_t* line);
 void     sym_init(uint64_t all_symbolic);
@@ -2092,6 +2107,19 @@ void init_aig() {
   aig_nodes = 1;
 }
 
+uint64_t aig_known(uint64_t l) {
+  // true or false if the literal is known to be: with ask, a constant that
+  // the loop found is known even without fold, where it is bits of the
+  // input that stands for false
+
+  if (blast_asks)
+    if (aig_zero != 0)
+      if (l / 2 == aig_zero / 2)
+        return l - aig_zero;
+
+  return l;
+}
+
 uint64_t aig_not(uint64_t l) {
   if (l % 2)
     return l - 1;
@@ -2633,7 +2661,7 @@ uint64_t bv_is_constant(uint64_t* a) {
   i = 0;
 
   while (i < w) {
-    if (bv_lit(a, i) > AIG_TRUE)
+    if (aig_known(bv_lit(a, i)) > AIG_TRUE)
       return 0;
 
     i = i + 1;
@@ -2654,7 +2682,7 @@ uint64_t bv_value(uint64_t* a) {
   while (i > 0) {
     i = i - 1;
 
-    value = value * 2 + bv_lit(a, i);
+    value = value * 2 + aig_known(bv_lit(a, i));
   }
 
   return value;
@@ -6727,9 +6755,143 @@ uint64_t width_of(uint64_t* line) {
   return eval_bitvec_size(get_sid(line));
 }
 
+uint64_t ask_hash(uint64_t* a) {
+  return ((uint64_t) a / sizeof(uint64_t)) % ask_size;
+}
+
+void ask_remember(uint64_t* a, uint64_t* answer) {
+  uint64_t* words;
+  uint64_t* answers;
+  uint64_t size;
+  uint64_t h;
+  uint64_t i;
+
+  if (2 * (words_asked + 1) > ask_size) {
+    // twice the table, with all that is in it
+
+    words   = ask_words;
+    answers = ask_answers;
+    size    = ask_size;
+
+    ask_size = 2 * size;
+
+    if (ask_size == 0)
+      ask_size = 1024;
+
+    ask_words   = zmalloc(ask_size * sizeof(uint64_t));
+    ask_answers = zmalloc(ask_size * sizeof(uint64_t));
+
+    i = words_asked;
+
+    words_asked = 0;
+
+    while (size > 0) {
+      size = size - 1;
+
+      if (*(words + size) != 0)
+        ask_remember((uint64_t*) *(words + size), (uint64_t*) *(answers + size));
+    }
+
+    words_asked = i;
+  }
+
+  h = ask_hash(a);
+
+  while (*(ask_words + h) != 0) {
+    h = h + 1;
+
+    if (h == ask_size)
+      h = 0;
+  }
+
+  *(ask_words + h)   = (uint64_t) a;
+  *(ask_answers + h) = (uint64_t) answer;
+}
+
+uint64_t* ask(uint64_t* a) {
+  uint64_t h;
+  uint64_t* c;
+  uint64_t* answer;
+  uint64_t value;
+  uint64_t i;
+
+  // the word a, or the constant that a is in all worlds: a rule of the
+  // words that sees nothing by itself and asks the loop instead. The loop
+  // is asked for a world, in which a has some value, and then for a world
+  // in which a has another; if there is none, a is that value. The answer
+  // does not depend on a path, so it is remembered.
+
+  if (bv_is_constant(a))
+    return a;
+
+  if (ask_size > 0) {
+    h = ask_hash(a);
+
+    while (*(ask_words + h) != 0) {
+      if (*(ask_words + h) == (uint64_t) a)
+        return (uint64_t*) *(ask_answers + h);
+
+      h = h + 1;
+
+      if (h == ask_size)
+        h = 0;
+    }
+  }
+
+  // the bits of a that are known, and zero where they are not
+
+  value = 0;
+
+  i = *a;
+
+  while (i > 0) {
+    i = i - 1;
+
+    value = value * 2;
+
+    if (aig_known(bv_lit(a, i)) == AIG_TRUE)
+      value = value + 1;
+  }
+
+  answer = a;
+
+  c = bv_constant(value, *a);
+
+  if (aig_solve(aig_not(bv_eq(a, c)))) {
+    if (model_is_trivial == 0) {
+      // a is not that value in some world: is it always what it is there?
+
+      value = 0;
+
+      i = *a;
+
+      while (i > 0) {
+        i = i - 1;
+
+        value = value * 2 + aig_model(bv_lit(a, i));
+      }
+
+      c = bv_constant(value, *a);
+
+      if (aig_solve(aig_not(bv_eq(a, c))) == 0)
+        answer = c;
+    }
+  } else
+    answer = c;
+
+  ask_remember(a, answer);
+
+  words_asked = words_asked + 1;
+
+  if (answer != a)
+    words_answered = words_answered + 1;
+
+  return answer;
+}
+
 uint64_t sym_bit(uint64_t* line) {
-  // literal of a Boolean line in the current frame
-  return bv_lit((uint64_t*) sym_eval(line), 0);
+  // literal of a Boolean line in the current frame, true or false if it is known
+  return aig_known(bv_lit((uint64_t*) sym_eval(line), 0));
 }
 
 uint64_t sym_eval(uint64_t* line) {
@@ -6874,6 +7036,10 @@ uint64_t sym_eval(uint64_t* line) {
       }
     }
   }
+
+  if (blast_asks)
+    if (is_bitvector(get_sid(line)))
+      value = (uint64_t) ask((uint64_t*) value);
 
   *(sym_values + nid) = value;
   *(sym_stamps + nid) = sym_frame;
@@ -7858,6 +8024,9 @@ void print_bmc_statistics() {
   printf("%s: %lu SAT calls with %lu variables at most, %lu clauses, %lu decisions, and %lu conflicts in total\n", selfie_name,
     sat_calls, sat_max_variables, sat_total_clauses, sat_total_decisions, sat_total_conflicts);
 
+  if (blast_asks)
+    printf("%s: %lu words asked, %lu are constants\n", selfie_name, words_asked, words_answered);
+
   if (dimacs_prefix != (char*) 0)
     printf("%s: %lu CNF files written with prefix %s\n", selfie_name, dimacs_files, dimacs_prefix);
 }
@@ -8603,6 +8772,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     blast_hashes = value;
   else if (string_compare(name, "cancel"))
     blast_cancels = value;
+  else if (string_compare(name, "ask"))
+    blast_asks = value;
   else if (string_compare(name, "jump"))
     estimate_jumps = value;
   else if (string_compare(name, "branch"))
