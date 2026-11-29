@@ -742,6 +742,34 @@ ledger: bitr bitr-trace babysat selfie rotor
 	./selfie -c selfie.h tools/btor2.h bitr.h tests/bitr-trace.c -m 64 examples/sat/pigeonhole-4-3.cnf bitr.trace | tee bitr-ledger.txt; \
 	grep -q "replays to count 0 of 4096 worlds" bitr-ledger.txt || { echo "$@: the checker of traces on mipster does not replay to 0 of 4096"; exit 1; }
 
+# The switches of the words: on two models of one operator each, a product and a sum of open bytes, bitr
+# enumerates the same bad inputs with and without fold, hash, and cancel, as many as the reference counts;
+# on a model of a binary it does without hash; and bitr without fold runs on mipster
+words: bitr selfie rotor
+	for m in product sum; do \
+	  f=tests/bitr-words-$$m.btor2; \
+	  ./bitr $$f -bmc 4 -all | grep ": bad \|: witness " | sort > bitr-words.txt; \
+	  w=$$(grep -c ": bad " bitr-words.txt); \
+	  [ $$w -gt 0 ] || { echo "$$f: no bad input"; exit 1; }; \
+	  for o in "-no fold" "-no hash" "-no fold -no hash" "-no cancel" "-no fold -no hash -no cancel"; do \
+	    ./bitr $$f -bmc 4 -all $$o | grep ": bad \|: witness " | sort | cmp -s - bitr-words.txt || \
+	      { echo "$$f: with $$o bitr does not find the same bad inputs"; exit 1; }; \
+	  done; \
+	  if [ $$m = product ]; then over="-over x 0 8 -over y 0 8"; else over="-over x 0 8"; fi; \
+	  ./bitr $$f -k 4 $$over | grep -q ": count $$w \(to [0-9]* \)\?of " || { echo "$$f: the reference does not count $$w"; exit 1; }; \
+	  echo "$$f: $$w bad inputs with and without fold, hash, and cancel, as the reference counts"; \
+	done
+	./bitr tests/bitr-words-sum.btor2 -bmc 4 -all | grep "and-nodes"
+	./bitr tests/bitr-words-sum.btor2 -bmc 4 -all -no fold -no hash | grep "and-nodes"
+	b=examples/symbolic/division-by-zero-3-35; \
+	./selfie -c $$b.c -o $$b.m > /dev/null && \
+	./rotor -l $$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
+	./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000 -all | grep ": bad \|: witness " > bitr-words.txt; \
+	./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000 -all -no hash | grep ": bad \|: witness " | cmp -s - bitr-words.txt || \
+	  { echo "$$b: without hash bitr does not find the same bad inputs"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 64 tests/bitr-words-sum.btor2 -bmc 4 -all -no fold | tee bitr-words.txt; \
+	[ $$(grep -c "bad sum-is-77" bitr-words.txt) = 2 ] || { echo "$@: bitr without fold on mipster does not find the 2 bad inputs"; exit 1; }
+
 # What today's bitr does on the symbolic examples and on the families of
 # examples/entropy, next to the reference: the table to measure entr against;
 # a program that reads n bytes one at a time reads n words of the input tape
@@ -793,7 +821,7 @@ baselines: bitr selfie riscr rotor
 	done
 
 # Consider these targets as targets, not files
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count baselines ledger solver
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count baselines ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -807,6 +835,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) count
 	$(MAKE) ledger
 	$(MAKE) solver
+	$(MAKE) words
 	$(MAKE) bit-length
 	$(MAKE) cdcl
 	$(MAKE) identity
@@ -934,7 +963,7 @@ clean:
 	rm -f selfie selfie-32 selfie.h selfie-gc.h selfie-gc-nomain.h selfie.exe
 	rm -f babysat buzzr monster beator beator-32 rotor rotor-32 riscr riscr.h riscr-test bitr
 	rm -rf bitr-formulas
-	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace baselines.out
+	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace bitr-words.txt baselines.out
 	rm -f examples/symbolic/*.count examples/symbolic/*.worlds examples/symbolic/*.bitr examples/symbolic/*.inputs
 	rm -f examples/entropy/*-*.c examples/entropy/*.m examples/entropy/*.r examples/entropy/*.btor2
 	rm -f selfie-u.m selfie-r.r selfie-r.m riscr-u.m riscr-r.r riscr-r2.r

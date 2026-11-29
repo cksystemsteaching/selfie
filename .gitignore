@@ -65,6 +65,7 @@ bitr.h
 bitr-count.txt
 bitr-trace
 bitr-ledger.txt
+bitr-words.txt
 bitr-formulas/
 *.trace
 baselines.out
