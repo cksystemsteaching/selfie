@@ -32,6 +32,7 @@ tools/btor2.h, shared with rotor.
 
 Usage: bitr model.btor2 [ -l binary ] [ -i file ] [ -k steps ] [ -p ]
        bitr model.btor2 [ -l binary ] -bmc steps [ -all ] [ -w file ] [ -dimacs prefix limit ] [ -v ]
+       bitr model.btor2 [ -l binary ] -bmc steps -count { -over state index bits | -fix state index value | -zero state }
        bitr model.btor2 -identity inverse.btor2 [ -k steps ] [ -all ] [ -v ]
        bitr model.btor2 [ -l binary ] [ -k steps ] { -over state index bits | -fix state index value | -zero state } [ -v ]
        bitr -cnf formula { -first | -count | -reference | -O0 | -O switch | -no switch | -trace file }
@@ -62,7 +63,9 @@ Bitr reports the first state it finds not restored, with -all all.
 reference count the worlds in which a bad state is reached: the lowest
 bits of an element counted over, an element fixed to a value, all
 other bits of a state zero. An open state that is not declared is
-refused.
+refused. With -bmc and -count the model checker counts these worlds
+instead, by paths and regions, and the worlds of the paths that reach
+the bound are reported as open.
 
 -cnf runs the loop on a formula in DIMACS format and reports the count
 of its worlds, or with -first whether it has one; -reference counts by
@@ -779,6 +782,9 @@ uint64_t check_bads(uint64_t guard, uint64_t t);
 uint64_t* declared_bits(uint64_t* state_nid, uint64_t index, uint64_t width);
 uint64_t* count_formula(uint64_t root);
 void      print_path_count();
+
+void     path_successors(uint64_t guard, uint64_t* states);
+uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t t);
 
 uint64_t bmc();
 void     print_bmc_statistics();
@@ -7348,25 +7354,236 @@ uint64_t check_bads(uint64_t guard, uint64_t t) {
   return found;
 }
 
-uint64_t bmc() {
+void path_successors(uint64_t guard, uint64_t* states) {
   uint64_t nid;
   uint64_t* line;
-  uint64_t p;
-  uint64_t guard;
-  uint64_t* states;
   uint64_t* successor;
   uint64_t slot;
   uint64_t value;
   uint64_t changed;
   uint64_t forks;
-  uint64_t found;
-  uint64_t n;
-  uint64_t t;
   uint64_t i;
   uint64_t j;
   uint64_t f;
   uint64_t first;
   uint64_t last;
+
+  // next states: one successor, or several where a bit-vector state forks
+
+  successor = zmalloc(number_of_slots * sizeof(uint64_t));
+
+  changed = 0;
+  forks   = 0;
+  last    = 0;
+
+  nid = 1;
+
+  while (nid <= max_nid) {
+    line = line_of_nid(nid);
+
+    if (line != UNUSED)
+      if (get_op(line) == OP_NEXT) {
+        slot = *(state_slots + get_nid(get_arg1(line)));
+
+        number_of_cases = 0;
+
+        if (is_bitvector(get_sid(line))) {
+          cases_constant = 1;
+          cases_visited  = 0;
+
+          sym_cases(get_arg2(line), AIG_TRUE);
+        }
+
+        if (number_of_cases > 1) {
+          *(fork_slots + forks)  = slot;
+          *(fork_firsts + forks) = last;
+          *(fork_counts + forks) = number_of_cases;
+
+          i = 0;
+
+          while (i < number_of_cases) {
+            *(fork_guards + last + i) = *(case_guards + i);
+            *(fork_values + last + i) = *(case_values + i);
+
+            i = i + 1;
+          }
+
+          last = last + number_of_cases;
+
+          forks = forks + 1;
+
+          changed = 1;
+        } else {
+          if (number_of_cases == 1)
+            value = *case_values;
+          else
+            value = sym_eval(get_arg2(line));
+
+          *(successor + slot) = value;
+
+          if (value != *(states + slot))
+            changed = 1;
+        }
+      }
+
+    nid = nid + 1;
+  }
+
+  keep_states(successor, states);
+
+  if (changed == 0)
+    // the machine halted on this path
+    halted_paths = halted_paths + 1;
+  else if (forks == 0)
+    add_next_path(guard, successor);
+  else {
+    // one successor per combination of cases that is reachable
+
+    first = number_of_next_paths;
+
+    add_next_path(guard, successor);
+
+    f = 0;
+
+    while (f < forks) {
+      slot = *(fork_slots + f);
+
+      last = number_of_next_paths;
+
+      i = first;
+
+      while (i < last) {
+        j = 0;
+
+        while (j < *(fork_counts + f)) {
+          guard = aig_and(*(next_guards + i), *(fork_guards + *(fork_firsts + f) + j));
+
+          if (j + 1 < *(fork_counts + f)) {
+            // a copy for all cases but the last, which takes the original
+
+            successor = zmalloc(number_of_slots * sizeof(uint64_t));
+
+            memcopy(successor, (uint64_t*) *(next_states + i), number_of_slots * sizeof(uint64_t));
+
+            *(successor + slot) = *(fork_values + *(fork_firsts + f) + j);
+
+            if (aig_solve(aig_and(guard, blocked))) {
+              add_next_path(guard, successor);
+
+              forked_paths = forked_paths + 1;
+            }
+          } else {
+            successor = (uint64_t*) *(next_states + i);
+
+            *(successor + slot) = *(fork_values + *(fork_firsts + f) + j);
+
+            if (aig_solve(aig_and(guard, blocked)))
+              *(next_guards + i) = guard;
+            else
+              *(next_guards + i) = AIG_FALSE;
+          }
+
+          j = j + 1;
+        }
+
+        i = i + 1;
+      }
+
+      f = f + 1;
+    }
+
+    // drop unreachable originals
+
+    i = first;
+    j = first;
+
+    while (i < number_of_next_paths) {
+      if (*(next_guards + i) != AIG_FALSE) {
+        *(next_guards + j) = *(next_guards + i);
+        *(next_states + j) = *(next_states + i);
+
+        j = j + 1;
+      }
+
+      i = i + 1;
+    }
+
+    number_of_next_paths = j;
+  }
+}
+
+uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t t) {
+  uint64_t nid;
+  uint64_t* line;
+  uint64_t n;
+  uint64_t i;
+
+  // one step of a path: its frame, its constraints, its bad states, and its
+  // successors; returns the number of witnesses found in the frame
+
+  // the frame of this path
+
+  i = 0;
+
+  while (i < number_of_slots) {
+    *(sym_states + *(slot_nids + i)) = *(states + i);
+
+    i = i + 1;
+  }
+
+  sym_frame = sym_frame + 1;
+
+  // constraints
+
+  nid = 1;
+
+  while (nid <= max_nid) {
+    line = line_of_nid(nid);
+
+    if (line != UNUSED)
+      if (get_op(line) == OP_CONSTRAINT)
+        guard = aig_and(guard, sym_bit(get_arg1(line)));
+
+    nid = nid + 1;
+  }
+
+  // bad states
+
+  n = 0;
+
+  if (guard != AIG_FALSE)
+    n = check_bads(guard, t);
+
+  if (counting_paths) {
+    if (n > 0) {
+      // the path goes on with the worlds that are in no bad state
+
+      guard = aig_and(guard, aig_not(bad_any));
+
+      if (not(aig_solve(guard)))
+        guard = AIG_FALSE;
+    }
+  } else if (n > 0) {
+    if (stop_at_first)
+      return n;
+
+    // is there input left on this path?
+
+    if (not(aig_solve(aig_and(guard, blocked))))
+      guard = AIG_FALSE;
+  }
+
+  if (guard != AIG_FALSE)
+    path_successors(guard, states);
+
+  return n;
+}
+
+uint64_t bmc() {
+  uint64_t p;
+  uint64_t found;
+  uint64_t n;
+  uint64_t t;
   uint64_t* swap;
 
   // forward bounded model checking: unrolls the model frame by frame over
@@ -7395,207 +7612,14 @@ uint64_t bmc() {
     p = 0;
 
     while (p < number_of_paths) {
-      guard  = *(path_guards + p);
-      states = (uint64_t*) *(path_states + p);
-
-      // the frame of this path
-
-      i = 0;
-
-      while (i < number_of_slots) {
-        *(sym_states + *(slot_nids + i)) = *(states + i);
-
-        i = i + 1;
-      }
-
-      sym_frame = sym_frame + 1;
-
-      // constraints
-
-      nid = 1;
-
-      while (nid <= max_nid) {
-        line = line_of_nid(nid);
-
-        if (line != UNUSED)
-          if (get_op(line) == OP_CONSTRAINT)
-            guard = aig_and(guard, sym_bit(get_arg1(line)));
-
-        nid = nid + 1;
-      }
-
-      // bad states
-
-      n = 0;
-
-      if (guard != AIG_FALSE)
-        n = check_bads(guard, t);
+      n = path_step(*(path_guards + p), (uint64_t*) *(path_states + p), t);
 
       found = found + n;
 
-      if (counting_paths) {
-        if (n > 0) {
-          // the path goes on with the worlds that are in no bad state
-
-          guard = aig_and(guard, aig_not(bad_any));
-
-          if (not(aig_solve(guard)))
-            guard = AIG_FALSE;
-        }
-      } else if (n > 0) {
-        if (stop_at_first)
-          return found;
-
-        // is there input left on this path?
-
-        if (not(aig_solve(aig_and(guard, blocked))))
-          guard = AIG_FALSE;
-      }
-
-      if (guard != AIG_FALSE) {
-        // next states: one successor, or several where a bit-vector state forks
-
-        successor = zmalloc(number_of_slots * sizeof(uint64_t));
-
-        changed = 0;
-        forks   = 0;
-        last    = 0;
-
-        nid = 1;
-
-        while (nid <= max_nid) {
-          line = line_of_nid(nid);
-
-          if (line != UNUSED)
-            if (get_op(line) == OP_NEXT) {
-              slot = *(state_slots + get_nid(get_arg1(line)));
-
-              number_of_cases = 0;
-
-              if (is_bitvector(get_sid(line))) {
-                cases_constant = 1;
-                cases_visited  = 0;
-
-                sym_cases(get_arg2(line), AIG_TRUE);
-              }
-
-              if (number_of_cases > 1) {
-                *(fork_slots + forks)  = slot;
-                *(fork_firsts + forks) = last;
-                *(fork_counts + forks) = number_of_cases;
-
-                i = 0;
-
-                while (i < number_of_cases) {
-                  *(fork_guards + last + i) = *(case_guards + i);
-                  *(fork_values + last + i) = *(case_values + i);
-
-                  i = i + 1;
-                }
-
-                last = last + number_of_cases;
-
-                forks = forks + 1;
-
-                changed = 1;
-              } else {
-                if (number_of_cases == 1)
-                  value = *case_values;
-                else
-                  value = sym_eval(get_arg2(line));
-
-                *(successor + slot) = value;
-
-                if (value != *(states + slot))
-                  changed = 1;
-              }
-            }
-
-          nid = nid + 1;
-        }
-
-        keep_states(successor, states);
-
-        if (changed == 0)
-          // the machine halted on this path
-          halted_paths = halted_paths + 1;
-        else if (forks == 0)
-          add_next_path(guard, successor);
-        else {
-          // one successor per combination of cases that is reachable
-
-          first = number_of_next_paths;
-
-          add_next_path(guard, successor);
-
-          f = 0;
-
-          while (f < forks) {
-            slot = *(fork_slots + f);
-
-            last = number_of_next_paths;
-
-            i = first;
-
-            while (i < last) {
-              j = 0;
-
-              while (j < *(fork_counts + f)) {
-                guard = aig_and(*(next_guards + i), *(fork_guards + *(fork_firsts + f) + j));
-
-                if (j + 1 < *(fork_counts + f)) {
-                  // a copy for all cases but the last, which takes the original
-
-                  successor = zmalloc(number_of_slots * sizeof(uint64_t));
-
-                  memcopy(successor, (uint64_t*) *(next_states + i), number_of_slots * sizeof(uint64_t));
-
-                  *(successor + slot) = *(fork_values + *(fork_firsts + f) + j);
-
-                  if (aig_solve(aig_and(guard, blocked))) {
-                    add_next_path(guard, successor);
-
-                    forked_paths = forked_paths + 1;
-                  }
-                } else {
-                  successor = (uint64_t*) *(next_states + i);
-
-                  *(successor + slot) = *(fork_values + *(fork_firsts + f) + j);
-
-                  if (aig_solve(aig_and(guard, blocked)))
-                    *(next_guards + i) = guard;
-                  else
-                    *(next_guards + i) = AIG_FALSE;
-                }
-
-                j = j + 1;
-              }
-
-              i = i + 1;
-            }
-
-            f = f + 1;
-          }
-
-          // drop unreachable originals
-
-          i = first;
-          j = first;
-
-          while (i < number_of_next_paths) {
-            if (*(next_guards + i) != AIG_FALSE) {
-              *(next_guards + j) = *(next_guards + i);
-              *(next_states + j) = *(next_states + i);
-
-              j = j + 1;
-            }
-
-            i = i + 1;
-          }
-
-          number_of_next_paths = j;
-        }
-      }
+      if (n > 0)
+        if (counting_paths == 0)
+          if (stop_at_first)
+            return found;
 
       p = p + 1;
     }
