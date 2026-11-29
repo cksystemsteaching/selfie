@@ -607,7 +607,7 @@ count: bitr selfie riscr rotor
 	b=examples/symbolic/division-by-zero-3-35; \
 	./selfie -c $$b.c -o $$b.m > /dev/null && \
 	./rotor -l $$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
-	./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 5000 | grep "state input-buffer .* is open" || \
+	./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 5000 -over input-buffer 0 8 | grep "state input-buffer .* is open" || \
 	  { echo "$@: an open state that is not declared is not refused"; exit 1; }
 	for f in $(wildcard examples/symbolic/*.c); do \
 	  b=$${f%.c}; \
