@@ -60,7 +60,7 @@ riscr-bitlength-test
 riscr-bitlength-test.txt
 tests/riscr-bitlength-*.txt
 
-# what make count and make baselines write
+# what make count and make yardstick write
 bitr.h
 bitr-count.txt
 bitr-trace
@@ -68,7 +68,7 @@ bitr-ledger.txt
 bitr-words.txt
 bitr-formulas/
 *.trace
-baselines.out
+yardstick.out
 *.count
 *.worlds
 *.bitr
@@ -77,6 +77,5 @@ examples/entropy/*-*.c
 examples/entropy/*.m
 examples/entropy/*.r
 examples/entropy/*.btor2
-baselines-*.txt
-baselines.txt
+yardstick*.txt
 bitr-ask.txt

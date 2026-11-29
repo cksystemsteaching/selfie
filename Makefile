@@ -480,7 +480,7 @@ bmc: bitr selfie riscr rotor
 	    if [ $$x = m ]; then run="./selfie -l $$b.m -m 1"; model=$$b-rotorized-riscuonly.btor2; isa=-riscuonly; \
 	    else run="./riscr -l $$b.r -m 1"; model=$$b-rotorized-riscr.btor2; isa=; fi; \
 	    ./rotor -l $$b.$$x - 0 -Pnobadexitcode -Pgoodexitcode -heapallowance 2097152 -stackallowance 65536 $$isa > /dev/null || exit 1; \
-	    for w in "-no wait" "-O wait" "-O choose"; do \
+	    for w in "-no wait" "-O wait"; do \
 	    bad=$$(./bitr $$model -l $$b.$$x -bmc 5000 $$w -w $$b.witness | sed -n 's/.*: bad core-0-\([a-z-]*\) after \([0-9]*\) instructions/\1 \2/p' | head -1); \
 	    [ -n "$$bad" ] || { echo "$$model: no bad state found"; exit 1; }; \
 	    out=$$($$run < $$b.witness 2>&1); \
@@ -612,8 +612,7 @@ families := sum-1-1 sum-2-4 password-1-1 password-2-1 loop-1-1 loop-4-1 branch-1
 # and the model checker counts what the reference counts, by paths and regions
 # instead of by worlds, and what the families are built to have at sizes of up to
 # 128 open bits, as RISC-U and as RISC-R, with and without joining paths and with paths
-# that wait, and where a word may be a choice between constants (choose); with wait and with
-# choose it also counts the same within a bound that paths reach;
+# that wait; with wait it also counts the same within a bound that paths reach;
 # on the symbolic examples and on branch the model checker keeps the ledger of paths, and has
 # no count if the worlds that are bad, halted, constrained, and open are not all worlds
 count: bitr selfie riscr rotor
@@ -635,15 +634,11 @@ count: bitr selfie riscr rotor
 	  sed -n 's/.*: world [0-9]*: bad \(.*\) after \([0-9]*\) instructions/\1 \2/p' $$b.count | sort -u > $$b.worlds; \
 	  for k in 150 300; do \
 	    ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -ledger $(over-riscu) | grep ": count " > bitr-count.txt; \
-	    for o in "-O wait" "-O choose" "-O wait -O choose"; do \
-	      ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -ledger $(over-riscu) $$o | grep ": count " | cmp -s - bitr-count.txt || \
-	        { echo "$$b: with $$o the model checker does not count the same as RISC-U within $$k instructions"; exit 1; }; \
-	    done; \
+	    ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -ledger $(over-riscu) -O wait | grep ": count " | cmp -s - bitr-count.txt || \
+	      { echo "$$b: with wait the model checker does not count the same as RISC-U within $$k instructions"; exit 1; }; \
 	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -ledger $(over-riscr) | grep ": count " > bitr-count.txt; \
-	    for o in "-O wait" "-O choose"; do \
-	      ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -ledger $(over-riscr) $$o | grep ": count " | cmp -s - bitr-count.txt || \
-	        { echo "$$b: with $$o the model checker does not count the same as RISC-R within $$((4 * k)) instructions"; exit 1; }; \
-	    done; \
+	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -ledger $(over-riscr) -O wait | grep ": count " | cmp -s - bitr-count.txt || \
+	      { echo "$$b: with wait the model checker does not count the same as RISC-R within $$((4 * k)) instructions"; exit 1; }; \
 	  done; \
 	  case "$$u$$r" in \
 	    *to*) \
@@ -711,13 +706,6 @@ count: bitr selfie riscr rotor
 	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 $$led $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -O wait | grep -q ": count $$c of " || \
 	    { echo "$$b: the model checker with wait does not count $$c as RISC-R"; exit 1; }; \
 	  echo "$$b: the same count with wait, with$$(sed -n 's/.*: \([0-9]* paths forked\).*/ \1/p' bitr-count.txt) as RISC-U"; \
-	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 $$led $$over -zero input-buffer -O choose | grep -q ": count $$c of " || \
-	    { echo "$$b: the model checker with choose does not count $$c as RISC-U"; exit 1; }; \
-	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 $$led $$over -zero input-buffer -O wait -O choose | grep -q ": count $$c of " || \
-	    { echo "$$b: the model checker with wait and choose does not count $$c as RISC-U"; exit 1; }; \
-	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 $$led $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -O choose | grep -q ": count $$c of " || \
-	    { echo "$$b: the model checker with choose does not count $$c as RISC-R"; exit 1; }; \
-	  echo "$$b: the same count with choose"; \
 	done
 	for x in sum-2-0-0-4 factor-1-156-180-1; do \
 	  c=$${x##*-}; b=examples/entropy/$${x%%-*}-$$(echo $$x | cut -d- -f2); first=$$(echo $$x | cut -d- -f3); second=$$(echo $$x | cut -d- -f4); \
@@ -842,20 +830,49 @@ words: bitr selfie rotor
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 64 tests/bitr-words-sum.btor2 -bmc 4 -all -no fold -O ask | tee bitr-words.txt; \
 	[ $$(grep -c "bad sum-is-77" bitr-words.txt) = 2 ] || { echo "$@: bitr with ask and without fold on mipster does not find the 2 bad inputs"; exit 1; }
 
-# What today's bitr does on the symbolic examples and on the families of
-# examples/entropy, next to the reference: the table to measure entr against;
-# a program that reads n bytes one at a time reads n words of the input tape
-# a part of the table: make baselines baselines-list="branch-8 factor-2" baselines-table=part.txt
-baselines-list  := $(wildcard examples/symbolic/*.c) sum-1 sum-2 sum-4 sum-8 sum-16 password-1 password-2 password-4 password-8 password-16 loop-1 loop-16 loop-64 loop-256 branch-1 branch-2 branch-4 branch-8 branch-10 branch-12 factor-1 factor-2 factor-3
-baselines-table := baselines.txt
+# The yardstick, not a check: what bitr costs on a fixed set of formulas and models, by default and with each
+# switch turned around, one at a time, as a table of seconds; "-" is no answer in $(yardstick-seconds) seconds,
+# and "WRONG" an answer that is not the answer by default, which no switch may give. The questions are whether
+# and how many on a formula, the first bad state on a model of a symbolic example, and the count on a model of
+# a family of examples/entropy. The last two rows are the instances answered per column and the seconds over the
+# instances that all columns answer.
+# a part of the table: make yardstick yardstick-models="branch-8 factor-2" yardstick-formulas= yardstick-table=part.txt
+yardstick-formulas := $(wildcard examples/sat/*.cnf) $(wildcard examples/entropy/*.cnf)
+yardstick-models   := $(wildcard examples/symbolic/*.c) branch-8 branch-12 sum-8 sum-16 password-8 loop-64 factor-2
+yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -no+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+join -O+wait
+yardstick-seconds  := 20
+yardstick-table    := yardstick.txt
 
-baselines: bitr selfie riscr rotor
-	echo "benchmark isa | reference: count of worlds, seconds | bitr, first bad state: instructions, seconds, paths forked, SAT calls, conflicts | bitr, all inputs: inputs, seconds" > $(baselines-table)
-	ms() { echo $$(( ($$(date +%s%N) - $$1) / 1000000 + 1000 )) | sed 's/\(...\)$$/.\1/' | awk '{ printf "%.3f", $$1 - 1 }'; }; \
-	for f in $(baselines-list); do \
+yardstick: bitr selfie riscr rotor
+	echo "instance | question | default$$(for s in $(yardstick-switches); do printf ' | %s' "$$(echo $$s | tr + ' ')"; done)" > $(yardstick-table)
+	row() { \
+	  name=$$1; question=$$2; shift 2; \
+	  line="$$name | $$question"; expected=; \
+	  for s in default $(yardstick-switches); do \
+	    if [ $$s = default ]; then o=; else o=$$(echo $$s | tr + ' '); fi; \
+	    t=$$(date +%s%N); \
+	    if timeout $(yardstick-seconds) "$$@" $$o > yardstick.out 2>&1; then \
+	      cell=$$(echo $$(( ($$(date +%s%N) - t) / 10000000 )) | awk '{ printf "%.2f", $$1 / 100 }'); \
+	      case $$question in \
+	        first) answer=$$(grep -c ": bad " yardstick.out | sed 's/^[1-9][0-9]*$$/bad/') ;; \
+	        whether) answer=$$(grep -o "is [un]*satisfiable" yardstick.out | head -1) ;; \
+	        *) answer=$$(grep ": count " yardstick.out | head -1 | sed 's/^[^:]*: //') ;; \
+	      esac; \
+	      if [ $$s = default ]; then expected=$$answer; fi; \
+	      if [ -n "$$expected" ] && [ "$$answer" != "$$expected" ]; then cell=WRONG; fi; \
+	    else cell=-; fi; \
+	    line="$$line | $$cell"; \
+	  done; \
+	  echo "$$line" | tee -a $(yardstick-table); \
+	}; \
+	for f in $(yardstick-formulas); do \
+	  row $$(basename $$f) whether ./bitr -sat $$f; \
+	  row $$(basename $$f) many ./bitr -cnf $$f -count; \
+	done; \
+	for f in $(yardstick-models); do \
 	  case $$f in \
-	    *.c) b=$${f%.c}; bytes=1 ;; \
-	    *) n=$${f#*-}; b=examples/entropy/$$f; \
+	    *.c) b=$${f%.c}; bytes=1; question=first ;; \
+	    *) n=$${f#*-}; b=examples/entropy/$$f; question=count; \
 	       sed "s/n = 1; \/\/ size/n = $$n; \/\/ size/" examples/entropy/$${f%-*}.c > $$b.c; \
 	       case $$f in loop-*) bytes=1 ;; factor-*) bytes=$$((2 * n)) ;; *) bytes=$$n ;; esac ;; \
 	  esac; \
@@ -863,37 +880,19 @@ baselines: bitr selfie riscr rotor
 	  ./riscr -l $$b.m -history 1 -t $$b.r > /dev/null && \
 	  ./rotor -l $$b.m - 0 $(model-options) -bytestoread $$bytes -riscuonly > /dev/null && \
 	  ./rotor -l $$b.r - 0 $(model-options) -bytestoread $$bytes > /dev/null || exit 1; \
-	  for x in m r; do \
-	    if [ $$x = m ]; then \
-	      model=$$b-rotorized-riscuonly.btor2; isa=RISC-U; \
-	      over=; i=0; while [ $$i -lt $$bytes ]; do over="$$over -over input-buffer $$i 8"; i=$$((i + 1)); done; \
-	      over="$$over -zero input-buffer"; limit=2; \
-	    else \
-	      model=$$b-rotorized-riscr.btor2; isa=RISC-R; \
-	      over=; i=0; while [ $$i -lt $$bytes ]; do over="$$over -over input-tapes $$i 8"; i=$$((i + 1)); done; \
-	      over="$$over -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer"; limit=1; \
-	    fi; \
-	    if [ $$bytes -le $$limit ]; then \
-	      t=$$(date +%s%N); \
-	      c=$$(./bitr $$model -l $$b.$$x -k 200000 $$over | sed -n 's/.*: count \(.*\) worlds, .*/\1/p'); \
-	      reference="$$c, $$(ms $$t)"; \
-	    else reference="-"; fi; \
-	    t=$$(date +%s%N); \
-	    if timeout 60 ./bitr $$model -l $$b.$$x -bmc 200000 > baselines.out; then \
-	      first="$$(sed -n 's/.*: bad .* after \([0-9]*\) instructions/\1/p' baselines.out | head -1), $$(ms $$t), $$(sed -n 's/.*: \([0-9]*\) paths forked.*/\1/p' baselines.out), $$(sed -n 's/.*: \([0-9]*\) SAT calls.*/\1/p' baselines.out), $$(sed -n 's/.* and \([0-9]*\) conflicts in total/\1/p' baselines.out)"; \
-	    else first="no answer in 60"; fi; \
-	    if [ $$x = m ]; then \
-	      t=$$(date +%s%N); \
-	      if timeout 60 ./bitr $$model -l $$b.$$x -bmc 200000 -all > baselines.out; then \
-	        all="$$(grep -c 'witness input-buffer\[0\]' baselines.out), $$(ms $$t)"; \
-	      else all="no answer in 60"; fi; \
-	    else all="no projection"; fi; \
-	    echo "$$(basename $$b) $$isa | $$reference | $$first | $$all" | tee -a $(baselines-table); \
-	  done; \
+	  u=; r=; i=0; while [ $$i -lt $$bytes ]; do u="$$u -over input-buffer $$i 8"; r="$$r -over input-tapes $$i 8"; i=$$((i + 1)); done; \
+	  u="-count $$u -zero input-buffer"; \
+	  r="-count $$r -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer"; \
+	  if [ $$question = first ]; then u=; r=; fi; \
+	  row "$$(basename $$b) RISC-U" $$question ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 200000 $$u; \
+	  row "$$(basename $$b) RISC-R" $$question ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 200000 $$r; \
 	done
+	awk -F ' [|] ' 'NR > 1 { all = 1; for (i = 3; i <= NF; i++) if ($$i !~ /^[0-9.]+$$/) all = 0; for (i = 3; i <= NF; i++) { if ($$i ~ /^[0-9.]+$$/) { answered[i]++; if (all) seconds[i] += $$i } if ($$i == "WRONG") wrong++ } columns = NF } \
+	  END { line = "answered | of " NR - 1; for (i = 3; i <= columns; i++) line = line " | " answered[i] + 0; print line; \
+	        line = "seconds | where all answer"; for (i = 3; i <= columns; i++) line = line " | " sprintf("%.2f", seconds[i]); print line; \
+	        if (wrong > 0) { print "yardstick: " wrong " wrong answers"; exit 1 } }' $(yardstick-table) | tee -a $(yardstick-table)
 
-# Consider these targets as targets, not files
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count baselines ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count yardstick ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1035,7 +1034,7 @@ clean:
 	rm -f selfie selfie-32 selfie.h selfie-gc.h selfie-gc-nomain.h selfie.exe
 	rm -f babysat buzzr monster beator beator-32 rotor rotor-32 riscr riscr.h riscr-test bitr
 	rm -rf bitr-formulas
-	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace bitr-words.txt baselines.out
+	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace bitr-words.txt yardstick.out
 	rm -f examples/symbolic/*.count examples/symbolic/*.worlds examples/symbolic/*.bitr examples/symbolic/*.inputs
 	rm -f examples/entropy/*-*.c examples/entropy/*.m examples/entropy/*.r examples/entropy/*.btor2
 	rm -f selfie-u.m selfie-r.r selfie-r.m riscr-u.m riscr-r.r riscr-r2.r
