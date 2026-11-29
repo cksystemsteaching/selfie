@@ -79,3 +79,4 @@ examples/entropy/*.r
 examples/entropy/*.btor2
 yardstick*.txt
 bitr-ask.txt
+baselines*
