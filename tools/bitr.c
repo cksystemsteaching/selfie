@@ -791,17 +791,26 @@ void     write_witness();
 
 void     sym_cases(uint64_t* line, uint64_t guard);
 void     init_paths();
-void     add_next_path(uint64_t guard, uint64_t* states);
+void     add_next_path(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* cases);
+
+void      add_case(uint64_t* cases, uint64_t guard, uint64_t more);
+void      add_cases(uint64_t* cases, uint64_t guard, uint64_t more, uint64_t* others);
+uint64_t* join_cases(uint64_t g, uint64_t s, uint64_t* c, uint64_t h, uint64_t t, uint64_t* d);
+uint64_t  frame_instructions();
+uint64_t  control_value(uint64_t p);
+void      set_controls();
+uint64_t  path_waiting(uint64_t p);
+uint64_t  path_before_bound(uint64_t p);
 uint64_t same_known_elements(uint64_t a, uint64_t b);
 void     join_paths();
-uint64_t check_bads(uint64_t guard, uint64_t t);
+uint64_t check_bads(uint64_t guard);
 
 uint64_t* declared_bits(uint64_t* state_nid, uint64_t index, uint64_t width);
 uint64_t* count_formula(uint64_t root);
 void      print_path_count();
 
 void     path_successors(uint64_t guard, uint64_t* states);
-uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t t);
+uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* cases);
 
 uint64_t bmc();
 void     print_bmc_statistics();
@@ -828,6 +837,8 @@ uint64_t prove_identity();
 
 uint64_t MAX_CASES = 64; // constants a bit-vector state may choose between when forking
 
+uint64_t WAIT_STEPS = 64; // instructions that a path may be ahead of a path that waits for it
+
 uint64_t JOIN_INDEX_BITS = 5; // bits of the index of an array state whose elements are compared before paths are joined
 
 // ------------------------ GLOBAL VARIABLES -----------------------
@@ -843,6 +854,29 @@ uint64_t* path_guards = (uint64_t*) 0; // per path: literal that is true on the 
 uint64_t* path_states = (uint64_t*) 0; // per path: value of each state
 uint64_t* next_guards = (uint64_t*) 0; // the same for the paths of the next frame
 uint64_t* next_states = (uint64_t*) 0;
+
+uint64_t* path_steps = (uint64_t*) 0; // per path: instructions executed on it
+uint64_t* path_cases = (uint64_t*) 0; // per path: 0, or where it was joined from paths with different numbers of
+uint64_t* next_steps = (uint64_t*) 0; // instructions executed, the number of cases, and per case a literal that
+uint64_t* next_cases = (uint64_t*) 0; // is true in its worlds and the instructions executed more in them
+
+uint64_t* next_waited = (uint64_t*) 0; // per path of the next frame: it waited in this round
+
+uint64_t* path_controls = (uint64_t*) 0; // per path: where it is, the value of the first state that forked
+
+uint64_t path_waits = 0; // switch wait: a path waits for the paths behind it
+uint64_t waiting    = 0; // the path that is added to the next frame waited
+
+uint64_t control_known = 0; // a state has forked
+uint64_t control_slot  = 0; // the slot of the first state that forked: where a path is
+
+uint64_t  frame_steps = 0;             // steps and cases of the path of the current frame
+uint64_t* frame_cases = (uint64_t*) 0;
+
+uint64_t joined_steps = 0; // steps of the path most recently joined
+
+uint64_t bound_paths = 0; // paths that reached the bound
+uint64_t last_step   = 0; // the most instructions executed on a path before its last frame
 
 uint64_t path_capacity        = 0;
 uint64_t number_of_paths      = 0;
@@ -7402,6 +7436,15 @@ void init_paths() {
   next_guards = zmalloc(path_capacity * sizeof(uint64_t));
   next_states = zmalloc(path_capacity * sizeof(uint64_t));
 
+  path_steps = zmalloc(path_capacity * sizeof(uint64_t));
+  path_cases = zmalloc(path_capacity * sizeof(uint64_t));
+  next_steps = zmalloc(path_capacity * sizeof(uint64_t));
+  next_cases = zmalloc(path_capacity * sizeof(uint64_t));
+
+  next_waited = zmalloc(path_capacity * sizeof(uint64_t));
+
+  path_controls = zmalloc(path_capacity * sizeof(uint64_t));
+
   case_guards = zmalloc((MAX_CASES + 1) * sizeof(uint64_t));
   case_values = zmalloc((MAX_CASES + 1) * sizeof(uint64_t));
 
@@ -7427,20 +7470,274 @@ void init_paths() {
   number_of_paths = 1;
 }
 
-void add_next_path(uint64_t guard, uint64_t* states) {
+void add_next_path(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* cases) {
   if (number_of_next_paths == path_capacity) {
     path_guards = grow_words(path_guards, path_capacity, 2 * path_capacity);
     path_states = grow_words(path_states, path_capacity, 2 * path_capacity);
     next_guards = grow_words(next_guards, path_capacity, 2 * path_capacity);
     next_states = grow_words(next_states, path_capacity, 2 * path_capacity);
 
+    path_steps = grow_words(path_steps, path_capacity, 2 * path_capacity);
+    path_cases = grow_words(path_cases, path_capacity, 2 * path_capacity);
+    next_steps = grow_words(next_steps, path_capacity, 2 * path_capacity);
+    next_cases = grow_words(next_cases, path_capacity, 2 * path_capacity);
+
+    next_waited = grow_words(next_waited, path_capacity, 2 * path_capacity);
+
+    path_controls = grow_words(path_controls, path_capacity, 2 * path_capacity);
+
     path_capacity = 2 * path_capacity;
   }
 
   *(next_guards + number_of_next_paths) = guard;
   *(next_states + number_of_next_paths) = (uint64_t) states;
+  *(next_steps + number_of_next_paths)  = steps;
+  *(next_cases + number_of_next_paths)  = (uint64_t) cases;
+
+  *(next_waited + number_of_next_paths) = waiting;
 
   number_of_next_paths = number_of_next_paths + 1;
+}
+
+void add_case(uint64_t* cases, uint64_t guard, uint64_t more) {
+  uint64_t i;
+
+  // one more case, or more worlds of a case with as many instructions
+
+  if (guard == AIG_FALSE)
+    return;
+
+  i = 0;
+
+  while (i < *cases) {
+    if (*(cases + 2 * i + 2) == more) {
+      *(cases + 2 * i + 1) = aig_or(*(cases + 2 * i + 1), guard);
+
+      return;
+    }
+
+    i = i + 1;
+  }
+
+  *(cases + 2 * i + 1) = guard;
+  *(cases + 2 * i + 2) = more;
+
+  *cases = i + 1;
+}
+
+void add_cases(uint64_t* cases, uint64_t guard, uint64_t more, uint64_t* others) {
+  uint64_t i;
+
+  // the cases of a path with this guard, which is more instructions ahead
+
+  if (others == (uint64_t*) 0)
+    add_case(cases, guard, more);
+  else {
+    i = 0;
+
+    while (i < *others) {
+      add_case(cases, aig_and(guard, *(others + 2 * i + 1)), more + *(others + 2 * i + 2));
+
+      i = i + 1;
+    }
+  }
+}
+
+uint64_t* join_cases(uint64_t g, uint64_t s, uint64_t* c, uint64_t h, uint64_t t, uint64_t* d) {
+  uint64_t* cases;
+  uint64_t n;
+
+  // steps, in joined_steps, and cases of a path joined from a path with
+  // guard g, steps s, and cases c and a path with guard h, steps t, and
+  // cases d: in every world of the path exactly one case is true, since
+  // the guards are disjoint, and it says how many instructions more than
+  // the steps of the path were executed in that world
+
+  joined_steps = s;
+
+  if (c == (uint64_t*) 0)
+    if (d == (uint64_t*) 0)
+      if (s == t)
+        return (uint64_t*) 0;
+
+  if (t < s)
+    joined_steps = t;
+
+  n = 2;
+
+  if (c != (uint64_t*) 0)
+    n = n + *c;
+
+  if (d != (uint64_t*) 0)
+    n = n + *d;
+
+  cases = zmalloc((2 * n + 1) * sizeof(uint64_t));
+
+  add_cases(cases, g, s - joined_steps, c);
+  add_cases(cases, h, t - joined_steps, d);
+
+  if (*cases == 0)
+    return (uint64_t*) 0;
+  else if (*cases == 1) {
+    joined_steps = joined_steps + *(cases + 2);
+
+    return (uint64_t*) 0;
+  }
+
+  return cases;
+}
+
+uint64_t frame_instructions() {
+  uint64_t i;
+
+  // the instructions executed in the world of the most recent model at the end of the current frame
+
+  if (frame_cases != (uint64_t*) 0) {
+    // a model of its own evaluation
+    eval_id = eval_id + 1;
+
+    i = 0;
+
+    while (i < *frame_cases) {
+      if (aig_evaluate(*(frame_cases + 2 * i + 1)))
+        return frame_steps + *(frame_cases + 2 * i + 2) + 1;
+
+      i = i + 1;
+    }
+
+    printf("%s: the world found is in no case of its path\n", selfie_name);
+
+    exit(EXITCODE_SYSTEMERROR);
+  }
+
+  return frame_steps + 1;
+}
+
+uint64_t control_value(uint64_t p) {
+  uint64_t* value;
+
+  // where path p is: the value of the first state that forked, the program counter
+
+  value = (uint64_t*) *((uint64_t*) *(path_states + p) + control_slot);
+
+  if (bv_is_constant(value))
+    return bv_value(value);
+  else
+    return 0;
+}
+
+void set_controls() {
+  uint64_t p;
+
+  // where each path is
+
+  p = 0;
+
+  while (p < number_of_paths) {
+    *(path_controls + p) = control_value(p);
+
+    p = p + 1;
+  }
+}
+
+uint64_t path_waiting(uint64_t p) {
+  uint64_t q;
+
+  // a path waits for a path that is behind it, to be joined with it when
+  // it arrives, but not for long: only while the instructions executed on
+  // that path are no more than its own and a few. A path in a loop or in
+  // a recursion is not waited for, and every path gets to the bound.
+
+  q = 0;
+
+  while (q < number_of_paths) {
+    if (*(path_controls + q) < *(path_controls + p))
+      if (*(path_steps + q) <= *(path_steps + p) + WAIT_STEPS)
+        return 1;
+
+    q = q + 1;
+  }
+
+  return 0;
+}
+
+uint64_t path_before_bound(uint64_t p) {
+  uint64_t guard;
+  uint64_t steps;
+  uint64_t* cases;
+  uint64_t* before;
+  uint64_t open;
+  uint64_t more;
+  uint64_t i;
+
+  // the guard of the worlds of path p that have not reached the bound; the
+  // others are open, they may still reach a bad state
+
+  guard = *(path_guards + p);
+  steps = *(path_steps + p);
+  cases = (uint64_t*) *(path_cases + p);
+
+  more = 0;
+
+  if (cases == (uint64_t*) 0) {
+    open = AIG_FALSE;
+
+    if (max_steps > 0)
+      if (steps >= max_steps) {
+        open = guard;
+
+        guard = AIG_FALSE;
+      }
+  } else {
+    // the cases are shared with other paths: the ones before the bound are a new list
+
+    before = zmalloc((2 * *cases + 1) * sizeof(uint64_t));
+
+    open = AIG_FALSE;
+
+    i = 0;
+
+    while (i < *cases) {
+      if (and(max_steps > 0, steps + *(cases + 2 * i + 2) >= max_steps))
+        open = aig_or(open, *(cases + 2 * i + 1));
+      else {
+        add_case(before, *(cases + 2 * i + 1), *(cases + 2 * i + 2));
+
+        if (*(cases + 2 * i + 2) > more)
+          more = *(cases + 2 * i + 2);
+      }
+
+      i = i + 1;
+    }
+
+    if (open != AIG_FALSE) {
+      open = aig_and(guard, open);
+
+      *(path_cases + p) = (uint64_t) before;
+
+      if (*before == 0)
+        guard = AIG_FALSE;
+      else {
+        guard = aig_and(guard, aig_not(open));
+
+        if (not(aig_solve(guard)))
+          guard = AIG_FALSE;
+      }
+    }
+  }
+
+  if (open != AIG_FALSE) {
+    bound_paths = bound_paths + 1;
+
+    if (counting_paths)
+      count_add(path_open, count_formula(open));
+  }
+
+  if (guard != AIG_FALSE)
+    if (steps + more > last_step)
+      last_step = steps + more;
+
+  return guard;
 }
 
 uint64_t same_known_elements(uint64_t a, uint64_t b) {
@@ -7451,11 +7748,12 @@ uint64_t same_known_elements(uint64_t a, uint64_t b) {
 
   // do the arrays a and b have the same element wherever one of them has a constant?
 
-  i = two_to_the_power_of(*(arr_iw + a));
+  // from the lowest element on: in a register file, the return address and
+  // the stack pointer, in which paths in different calls differ, come first
 
-  while (i > 0) {
-    i = i - 1;
+  i = 0;
 
+  while (i < two_to_the_power_of(*(arr_iw + a))) {
     index = bv_constant(i, *(arr_iw + a));
 
     x = arr_read(a, index);
@@ -7467,6 +7765,8 @@ uint64_t same_known_elements(uint64_t a, uint64_t b) {
       else if (bv_is_constant(y))
         return 0;
     }
+
+    i = i + 1;
   }
 
   return 1;
@@ -7482,7 +7782,8 @@ void join_paths() {
   uint64_t* states;
   uint64_t* others;
 
-  // paths of the next frame that have the same value in every bit-vector
+  // paths of the next frame, whatever the instructions executed on them,
+  // that have the same value in every bit-vector
   // state, such as the program counter, and in every element of a small
   // array state, such as a register, that is known on one of them, differ
   // only in data: they become one path, on which an array is the array of
@@ -7509,6 +7810,14 @@ void join_paths() {
 
       slot = 0;
 
+      if (*(next_waited + i))
+        if (*(next_waited + j)) {
+          // both waited: they are what they were when they were not joined
+          same = 0;
+
+          slot = number_of_slots;
+        }
+
       while (slot < number_of_slots) {
         if (*(others + slot) != *(states + slot)) {
           if (is_bitvector(get_sid(line_of_nid(*(slot_nids + slot)))))
@@ -7525,6 +7834,12 @@ void join_paths() {
 
       if (same) {
         guard = *(next_guards + j);
+
+        *(next_cases + j) = (uint64_t) join_cases(guard, *(next_steps + j), (uint64_t*) *(next_cases + j),
+          *(next_guards + i), *(next_steps + i), (uint64_t*) *(next_cases + i));
+        *(next_steps + j) = joined_steps;
+
+        *(next_waited + j) = 0;
 
         slot = 0;
 
@@ -7547,6 +7862,10 @@ void join_paths() {
     if (same == 0) {
       *(next_guards + kept) = *(next_guards + i);
       *(next_states + kept) = (uint64_t) states;
+      *(next_steps + kept)  = *(next_steps + i);
+      *(next_cases + kept)  = *(next_cases + i);
+
+      *(next_waited + kept) = *(next_waited + i);
 
       kept = kept + 1;
     }
@@ -7557,7 +7876,7 @@ void join_paths() {
   number_of_next_paths = kept;
 }
 
-uint64_t check_bads(uint64_t guard, uint64_t t) {
+uint64_t check_bads(uint64_t guard) {
   uint64_t nid;
   uint64_t* line;
   uint64_t any;
@@ -7613,7 +7932,7 @@ uint64_t check_bads(uint64_t guard, uint64_t t) {
         if (line != UNUSED)
           if (get_op(line) == OP_BAD)
             if (aig_model(*(bad_lits + nid)))
-              printf("%s: bad %s after %lu instructions\n", selfie_name, (char*) get_arg2(line), t + 1);
+              printf("%s: bad %s after %lu instructions\n", selfie_name, (char*) get_arg2(line), frame_instructions());
 
         nid = nid + 1;
       }
@@ -7718,17 +8037,23 @@ void path_successors(uint64_t guard, uint64_t* states) {
 
   keep_states(successor, states);
 
+  if (forks > 0)
+    if (control_known == 0) {
+      control_known = 1;
+      control_slot  = *fork_slots;
+    }
+
   if (changed == 0)
     // the machine halted on this path
     halted_paths = halted_paths + 1;
   else if (forks == 0)
-    add_next_path(guard, successor);
+    add_next_path(guard, successor, frame_steps + 1, frame_cases);
   else {
     // one successor per combination of cases that is reachable
 
     first = number_of_next_paths;
 
-    add_next_path(guard, successor);
+    add_next_path(guard, successor, frame_steps + 1, frame_cases);
 
     f = 0;
 
@@ -7755,7 +8080,7 @@ void path_successors(uint64_t guard, uint64_t* states) {
             *(successor + slot) = *(fork_values + *(fork_firsts + f) + j);
 
             if (aig_solve(aig_and(guard, blocked))) {
-              add_next_path(guard, successor);
+              add_next_path(guard, successor, frame_steps + 1, frame_cases);
 
               forked_paths = forked_paths + 1;
             }
@@ -7799,11 +8124,14 @@ void path_successors(uint64_t guard, uint64_t* states) {
   }
 }
 
-uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t t) {
+uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* cases) {
   uint64_t nid;
   uint64_t* line;
   uint64_t n;
   uint64_t i;
+
+  frame_steps = steps;
+  frame_cases = cases;
 
   // one step of a path: its frame, its constraints, its bad states, and its
   // successors; returns the number of witnesses found in the frame
@@ -7839,7 +8167,7 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t t) {
   n = 0;
 
   if (guard != AIG_FALSE)
-    n = check_bads(guard, t);
+    n = check_bads(guard);
 
   if (counting_paths) {
     if (n > 0) {
@@ -7870,16 +8198,21 @@ uint64_t bmc() {
   uint64_t p;
   uint64_t found;
   uint64_t n;
-  uint64_t t;
+  uint64_t round;
+  uint64_t waits;
+  uint64_t guard;
   uint64_t* swap;
 
-  // forward bounded model checking: unrolls the model frame by frame over
-  // symbolic state and asks in every frame whether a bad state is reachable
-  // under all constraints so far. Where the next value of a bit-vector
-  // state is a choice between constants, such as the program counter after
-  // a branch on input, the path forks, one path per constant that the
-  // solver finds reachable, so that control stays concrete on every path
-  // and only data is symbolic. Returns the number of witnesses found.
+  // forward bounded model checking: executes the model over symbolic state,
+  // path by path, and asks in every frame of a path whether a bad state is
+  // reachable under all constraints so far. Where the next value of a
+  // bit-vector state is a choice between constants, such as the program
+  // counter after a branch on input, the path forks, one path per constant
+  // that the solver finds reachable, so that control stays concrete on
+  // every path and only data is symbolic. In a round every path takes a
+  // step; with wait, a path does not if there is a path behind it, by the
+  // value of the first state that forked, that may still arrive and be
+  // joined with it. Returns the number of witnesses found.
 
   printf("%s: ********************************************************************************\n", selfie_name);
 
@@ -7891,22 +8224,44 @@ uint64_t bmc() {
 
   found = 0;
 
-  t = 0;
+  round = 0;
 
   while (number_of_paths > 0) {
     number_of_next_paths = 0;
 
+    if (path_waits)
+      if (control_known)
+        set_controls();
+
     p = 0;
 
     while (p < number_of_paths) {
-      n = path_step(*(path_guards + p), (uint64_t*) *(path_states + p), t);
+      waits = 0;
 
-      found = found + n;
+      if (path_waits)
+        if (control_known)
+          waits = path_waiting(p);
 
-      if (n > 0)
-        if (counting_paths == 0)
-          if (stop_at_first)
-            return found;
+      if (waits) {
+        waiting = 1;
+
+        add_next_path(*(path_guards + p), (uint64_t*) *(path_states + p), *(path_steps + p), (uint64_t*) *(path_cases + p));
+
+        waiting = 0;
+      } else {
+        guard = path_before_bound(p);
+
+        if (guard != AIG_FALSE) {
+          n = path_step(guard, (uint64_t*) *(path_states + p), *(path_steps + p), (uint64_t*) *(path_cases + p));
+
+          found = found + n;
+
+          if (n > 0)
+            if (counting_paths == 0)
+              if (stop_at_first)
+                return found;
+        }
+      }
 
       p = p + 1;
     }
@@ -7914,9 +8269,11 @@ uint64_t bmc() {
     if (path_joins)
       join_paths();
 
+    round = round + 1;
+
     if (verbose)
-      printf("%s: %lu instructions: %lu paths, %lu and-nodes, %lu bit vectors, %lu array nodes, %lu reads, %lu SAT calls, %lu conflicts\n", selfie_name,
-        t + 1, number_of_next_paths, aig_ands, bv_count, arr_count - 1, memo_count, sat_calls, sat_total_conflicts);
+      printf("%s: %lu rounds: %lu paths, %lu and-nodes, %lu bit vectors, %lu array nodes, %lu reads, %lu SAT calls, %lu conflicts\n", selfie_name,
+        round, number_of_next_paths, aig_ands, bv_count, arr_count - 1, memo_count, sat_calls, sat_total_conflicts);
 
     swap = path_guards;
 
@@ -7928,34 +8285,26 @@ uint64_t bmc() {
     path_states = next_states;
     next_states = swap;
 
+    swap = path_steps;
+
+    path_steps = next_steps;
+    next_steps = swap;
+
+    swap = path_cases;
+
+    path_cases = next_cases;
+    next_cases = swap;
+
     number_of_paths = number_of_next_paths;
 
     if (number_of_paths > max_paths)
       max_paths = number_of_paths;
-
-    t = t + 1;
-
-    if (number_of_paths == 0)
-      printf("%s: halted after %lu instructions on all inputs that reach no bad state\n", selfie_name, t);
-    else if (max_steps > 0)
-      if (t >= max_steps) {
-        printf("%s: bound of %lu instructions reached on %lu paths\n", selfie_name, max_steps, number_of_paths);
-
-        if (counting_paths) {
-          // the worlds of these paths are open: they may still reach a bad state
-
-          p = 0;
-
-          while (p < number_of_paths) {
-            count_add(path_open, count_formula(*(path_guards + p)));
-
-            p = p + 1;
-          }
-        }
-
-        number_of_paths = 0;
-      }
   }
+
+  if (bound_paths > 0)
+    printf("%s: bound of %lu instructions reached on %lu paths\n", selfie_name, max_steps, bound_paths);
+  else
+    printf("%s: halted after %lu instructions on all inputs that reach no bad state\n", selfie_name, last_step + 1);
 
   if (counting_paths)
     print_path_count();
@@ -8270,7 +8619,8 @@ uint64_t aig_evaluate(uint64_t l) {
     eval_values = zmalloc(eval_capacity * sizeof(uint64_t));
     eval_stack  = zmalloc(3 * eval_capacity * sizeof(uint64_t));
 
-    eval_id = 0;
+    // no node is marked as evaluated
+    eval_id = 1;
   }
 
   if (l / 2 == 0)
@@ -8903,6 +9253,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     blast_asks = value;
   else if (string_compare(name, "join"))
     path_joins = value;
+  else if (string_compare(name, "wait"))
+    path_waits = value;
   else if (string_compare(name, "jump"))
     estimate_jumps = value;
   else if (string_compare(name, "branch"))
