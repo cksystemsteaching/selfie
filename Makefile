@@ -608,7 +608,7 @@ families := sum-1-1 sum-2-4 password-1-1 password-2-1 loop-1-1 loop-4-1 branch-1
 # program reads twice, a byte each, a word of the tape per read, and runs on mipster;
 # and the model checker counts what the reference counts, by paths and regions
 # instead of by worlds, and what the families are built to have at sizes of up to
-# 128 open bits, as RISC-U and as RISC-R
+# 128 open bits, as RISC-U and as RISC-R, with and without joining paths
 count: bitr selfie riscr rotor
 	b=examples/symbolic/division-by-zero-3-35; \
 	./selfie -c $$b.c -o $$b.m > /dev/null && \
@@ -678,6 +678,11 @@ count: bitr selfie riscr rotor
 	    { echo "$$b: the model checker does not count $$c as RISC-U"; exit 1; }; \
 	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 -count $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer | grep ": count $$c of " || \
 	    { echo "$$b: the model checker does not count $$c as RISC-R"; exit 1; }; \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 -count $$over -zero input-buffer -no join | tee bitr-count.txt | grep -q ": count $$c of " || \
+	    { echo "$$b: the model checker without join does not count $$c as RISC-U"; exit 1; }; \
+	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 -count $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -no join | grep -q ": count $$c of " || \
+	    { echo "$$b: the model checker without join does not count $$c as RISC-R"; exit 1; }; \
+	  echo "$$b: the same count without join, with$$(sed -n 's/.*: \([0-9]* paths forked\).*/ \1/p' bitr-count.txt) as RISC-U"; \
 	done
 	for x in sum-2-0-0-4 factor-1-156-180-1; do \
 	  c=$${x##*-}; b=examples/entropy/$${x%%-*}-$$(echo $$x | cut -d- -f2); first=$$(echo $$x | cut -d- -f3); second=$$(echo $$x | cut -d- -f4); \

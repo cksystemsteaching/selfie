@@ -792,6 +792,8 @@ void     write_witness();
 void     sym_cases(uint64_t* line, uint64_t guard);
 void     init_paths();
 void     add_next_path(uint64_t guard, uint64_t* states);
+uint64_t same_known_elements(uint64_t a, uint64_t b);
+void     join_paths();
 uint64_t check_bads(uint64_t guard, uint64_t t);
 
 uint64_t* declared_bits(uint64_t* state_nid, uint64_t index, uint64_t width);
@@ -825,6 +827,8 @@ uint64_t prove_identity();
 // ------------------------ GLOBAL CONSTANTS -----------------------
 
 uint64_t MAX_CASES = 64; // constants a bit-vector state may choose between when forking
+
+uint64_t JOIN_INDEX_BITS = 5; // bits of the index of an array state whose elements are compared before paths are joined
 
 // ------------------------ GLOBAL VARIABLES -----------------------
 
@@ -868,7 +872,10 @@ uint64_t* path_open  = (uint64_t*) 0; // worlds on paths that reached the bound
 
 uint64_t bad_any = 0; // literal that is true iff some bad state holds in the current frame
 
+uint64_t path_joins = 1; // switch join: paths that differ only in data are one path
+
 uint64_t forked_paths = 0;
+uint64_t joined_paths = 0;
 uint64_t halted_paths = 0;
 uint64_t max_paths    = 1;
 
@@ -7436,6 +7443,120 @@ void add_next_path(uint64_t guard, uint64_t* states) {
   number_of_next_paths = number_of_next_paths + 1;
 }
 
+uint64_t same_known_elements(uint64_t a, uint64_t b) {
+  uint64_t* index;
+  uint64_t* x;
+  uint64_t* y;
+  uint64_t i;
+
+  // do the arrays a and b have the same element wherever one of them has a constant?
+
+  i = two_to_the_power_of(*(arr_iw + a));
+
+  while (i > 0) {
+    i = i - 1;
+
+    index = bv_constant(i, *(arr_iw + a));
+
+    x = arr_read(a, index);
+    y = arr_read(b, index);
+
+    if (x != y) {
+      if (bv_is_constant(x))
+        return 0;
+      else if (bv_is_constant(y))
+        return 0;
+    }
+  }
+
+  return 1;
+}
+
+void join_paths() {
+  uint64_t i;
+  uint64_t j;
+  uint64_t kept;
+  uint64_t slot;
+  uint64_t same;
+  uint64_t guard;
+  uint64_t* states;
+  uint64_t* others;
+
+  // paths of the next frame that have the same value in every bit-vector
+  // state, such as the program counter, and in every element of a small
+  // array state, such as a register, that is known on one of them, differ
+  // only in data: they become one path, on which an array is the array of
+  // the one path where that path's guard is true and the array of the
+  // other where it is not. The worlds of the path are the worlds of both.
+  // Joining makes no known word unknown, except in large arrays, memory,
+  // which are not looked at.
+
+  kept = 0;
+
+  i = 0;
+
+  while (i < number_of_next_paths) {
+    states = (uint64_t*) *(next_states + i);
+
+    same = 0;
+
+    j = 0;
+
+    while (j < kept) {
+      others = (uint64_t*) *(next_states + j);
+
+      same = 1;
+
+      slot = 0;
+
+      while (slot < number_of_slots) {
+        if (*(others + slot) != *(states + slot)) {
+          if (is_bitvector(get_sid(line_of_nid(*(slot_nids + slot)))))
+            same = 0;
+          else if (*(arr_iw + *(states + slot)) <= JOIN_INDEX_BITS)
+            same = same_known_elements(*(others + slot), *(states + slot));
+
+          if (same == 0)
+            slot = number_of_slots;
+        }
+
+        slot = slot + 1;
+      }
+
+      if (same) {
+        guard = *(next_guards + j);
+
+        slot = 0;
+
+        while (slot < number_of_slots) {
+          if (*(others + slot) != *(states + slot))
+            *(others + slot) = arr_ite(guard, *(others + slot), *(states + slot));
+
+          slot = slot + 1;
+        }
+
+        *(next_guards + j) = aig_or(guard, *(next_guards + i));
+
+        joined_paths = joined_paths + 1;
+
+        j = kept;
+      } else
+        j = j + 1;
+    }
+
+    if (same == 0) {
+      *(next_guards + kept) = *(next_guards + i);
+      *(next_states + kept) = (uint64_t) states;
+
+      kept = kept + 1;
+    }
+
+    i = i + 1;
+  }
+
+  number_of_next_paths = kept;
+}
+
 uint64_t check_bads(uint64_t guard, uint64_t t) {
   uint64_t nid;
   uint64_t* line;
@@ -7790,6 +7911,9 @@ uint64_t bmc() {
       p = p + 1;
     }
 
+    if (path_joins)
+      join_paths();
+
     if (verbose)
       printf("%s: %lu instructions: %lu paths, %lu and-nodes, %lu bit vectors, %lu array nodes, %lu reads, %lu SAT calls, %lu conflicts\n", selfie_name,
         t + 1, number_of_next_paths, aig_ands, bv_count, arr_count - 1, memo_count, sat_calls, sat_total_conflicts);
@@ -8023,6 +8147,9 @@ void print_bmc_statistics() {
 
   printf("%s: %lu SAT calls with %lu variables at most, %lu clauses, %lu decisions, and %lu conflicts in total\n", selfie_name,
     sat_calls, sat_max_variables, sat_total_clauses, sat_total_decisions, sat_total_conflicts);
+
+  if (path_joins)
+    printf("%s: %lu paths joined\n", selfie_name, joined_paths);
 
   if (blast_asks)
     printf("%s: %lu words asked, %lu are constants\n", selfie_name, words_asked, words_answered);
@@ -8774,6 +8901,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     blast_cancels = value;
   else if (string_compare(name, "ask"))
     blast_asks = value;
+  else if (string_compare(name, "join"))
+    path_joins = value;
   else if (string_compare(name, "jump"))
     estimate_jumps = value;
   else if (string_compare(name, "branch"))
