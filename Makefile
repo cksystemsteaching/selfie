@@ -892,7 +892,62 @@ yardstick: bitr selfie riscr rotor
 	        line = "seconds | where all answer"; for (i = 3; i <= columns; i++) line = line " | " sprintf("%.2f", seconds[i]); print line; \
 	        if (wrong > 0) { print "yardstick: " wrong " wrong answers"; exit 1 } }' $(yardstick-table) | tee -a $(yardstick-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count yardstick ledger solver words
+# The others: solvers and formulas that were not written for bitr, fetched from GitHub and from the Python
+# package index into $(others-directory), which is not part of the repository
+others-directory := others
+others-seconds   := 20
+others-table     := others.txt
+
+others-tools:
+	mkdir -p $(others-directory)
+	[ -d $(others-directory)/kissat ] || git clone -q --depth 1 https://github.com/arminbiere/kissat $(others-directory)/kissat
+	[ -x $(others-directory)/kissat/build/kissat ] || (cd $(others-directory)/kissat && ./configure > /dev/null && $(MAKE) > /dev/null)
+	[ -d $(others-directory)/cadical ] || git clone -q --depth 1 https://github.com/arminbiere/cadical $(others-directory)/cadical
+	[ -x $(others-directory)/cadical/build/cadical ] || (cd $(others-directory)/cadical && ./configure > /dev/null && $(MAKE) > /dev/null)
+	python3 -c "import pyganak" 2> /dev/null || pip install -q pyganak
+
+# Bitr and the others, a check and a table: on the formulas of cadical's tests bitr says satisfiable where
+# kissat does, and counts what ganak counts; and on the formulas that bitr's model checker asks for factor
+# with 2 and 3 bytes, the hardest it has, what kissat, cadical, and the loop take, "-" for no answer in
+# $(others-seconds) seconds, which is no failure
+others: bitr selfie rotor others-tools
+	echo "formula | variables | clauses | kissat | cadical | bitr whether | bitr how many | ganak agrees" > $(others-table)
+	seconds() { echo $$(( ($$(date +%s%N) - $$1) / 10000000 )) | awk '{ printf "%.2f", $$1 / 100 }'; }; \
+	row() { \
+	  f=$$1; h=$$(grep -m1 "^p cnf" $$f); \
+	  t=$$(date +%s%N); k=$$(timeout $(others-seconds) $(others-directory)/kissat/build/kissat -q $$f 2> /dev/null | grep -o "^s [A-Z]*"); kt=$$(seconds $$t); [ -n "$$k" ] || kt=-; \
+	  t=$$(date +%s%N); c=$$(timeout $(others-seconds) $(others-directory)/cadical/build/cadical -q $$f 2> /dev/null | grep -o "^s [A-Z]*"); ct=$$(seconds $$t); [ -n "$$c" ] || ct=-; \
+	  t=$$(date +%s%N); b=$$(timeout $(others-seconds) ./bitr -sat $$f 2> /dev/null | grep -o "is [un]*satisfiable"); bt=$$(seconds $$t); [ -n "$$b" ] || bt=-; \
+	  for o in "$$k" "$$c"; do \
+	    case "$$o $$b" in \
+	      "s SATISFIABLE is unsatisfiable"|"s UNSATISFIABLE is satisfiable") echo "$$f: $$o, and bitr says it $$b"; exit 1 ;; \
+	    esac; \
+	  done; \
+	  mt=-; agrees=-; \
+	  if [ $$2 = count ]; then \
+	    t=$$(date +%s%N); m=$$(timeout $(others-seconds) ./bitr -cnf $$f -count 2> /dev/null | sed -n 's/.*: count \(.*\) of .* worlds.*/\1/p'); mt=$$(seconds $$t); \
+	    if [ -n "$$m" ]; then \
+	      agrees=$$(timeout 60 python3 tests/ganak.py $$f "$$m" 2> /dev/null | tail -1); \
+	      case "$$agrees" in NO*) echo "$$f: bitr counts $$m, $$agrees"; exit 1 ;; esac; \
+	    else mt=-; fi; \
+	  fi; \
+	  echo "$$(basename $$f .cnf) | $$(echo $$h | cut -d' ' -f3) | $$(echo $$h | cut -d' ' -f4) | $$kt | $$ct | $$bt | $$mt | $${agrees:--}" | tee -a $(others-table); \
+	}; \
+	for f in $(others-directory)/cadical/test/cnf/*.cnf; do row $$f count; done; \
+	for n in 2 3; do \
+	  b=$(others-directory)/factor-$$n; \
+	  sed "s/n = 1; \/\/ size/n = $$n; \/\/ size/" examples/entropy/factor.c > $$b.c; \
+	  ./selfie -c $$b.c -o $$b.m > /dev/null && \
+	  ./rotor -l $$b.m - 0 $(model-options) -bytestoread $$((2 * n)) -riscuonly > /dev/null || exit 1; \
+	  timeout $(others-seconds) ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 200000 -dimacs $$b 0 > /dev/null; \
+	  for f in $$b-*.cnf; do row $$f whether; done; \
+	done
+	awk -F ' [|] ' 'NR > 1 { n++; if ($$4 != "-") k++; if ($$5 != "-") c++; if ($$6 != "-") b++; if ($$8 == "yes") g++; \
+	    if ($$4 != "-" && $$5 != "-" && $$6 != "-") { all++; ks += $$4; cs += $$5; bs += $$6 } } \
+	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
+	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
+
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the

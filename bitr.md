@@ -163,6 +163,7 @@ Two things about `watch` and `jump` in a loop that goes back one region at a tim
 | `make ledger` | on 23 formulas and every setting of the switches the ledger accounts for all worlds, or is a report where the loop jumps, the trace replays to the count, the counts are the reference's and the answers babysat's; wrong traces are refused |
 | `make solver` | the 431 formulas that bitr generates when it model checks three examples, of up to 160,000 variables, are solved again from their files, and the checker of traces replays every run to its answer |
 | `make words` | on two models of one operator each bitr finds the same bad inputs with and without `fold`, `hash`, and `cancel`, as many as the reference counts; on a model of a binary, with and without `hash`, with `ask`, and with `ask` instead of `fold`; without `fold` also on mipster, with and without `ask` |
+| `make others` | on formulas that were not written for bitr, the tests of cadical, bitr says satisfiable where kissat and cadical do and counts what ganak counts; a table of what the three take, also on the hardest formulas of bitr's own model checker. Fetches and builds the others |
 | `make yardstick` | not a check: a table of what bitr costs on a fixed set of formulas and models, by default and with each switch turned around; it fails if a switch changes an answer |
 
 All but the last are part of `make reversible`, and all tools also run on mipster.
@@ -171,7 +172,7 @@ All but the last are part of `make reversible`, and all tools also run on mipste
 
 How the work goes on is in `CLAUDE.md`, under Process: a yardstick before the next optimization, a prediction and the cheapest experiment before a mechanism, and a switch stays only if it wins on the yardstick or makes a row of the table above real. What was measured, what was tried and taken out again, and what is open are in `bitr-notebook.md`.
 
-The yardstick comes first: `make yardstick` runs bitr on a fixed set of formulas and models and writes, per instance and per switch, what it costs to turn the switch around. What it does not have yet is somebody else: instances that were not written for bitr, and solvers to compare with.
+The yardstick comes first: `make yardstick` runs bitr on a fixed set of formulas and models and writes, per instance and per switch, what it costs to turn the switch around. `make others` puts bitr next to solvers and formulas that were not written for it. What is missing is models that were not written for bitr, which it cannot read yet, and a model checker to compare with.
 
 Deliberately not there: backward checking and cellfie. Bitr checked backward from a bad state with the inverse model, and lost to forward checking by orders of magnitude; that code, cellfie (a reversible cellular machine that runs RISC-R, with its layout compiler), bitr's product of two models, and the plans and measurements of both are in this repository at commit `62593875eecf` of the branch `RISC-R`.
 

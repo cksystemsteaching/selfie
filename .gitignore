@@ -80,3 +80,7 @@ examples/entropy/*.btor2
 yardstick*.txt
 bitr-ask.txt
 baselines*
+
+# what make others fetches and writes
+/others/
+others.txt
