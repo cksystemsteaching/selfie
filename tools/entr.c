@@ -170,6 +170,9 @@ void     skip_formula_line();
 uint64_t scan_formula_number();
 void     formula_error(char* message);
 
+void reset_formula(uint64_t variables);
+void end_formula();
+
 void load_formula(char* name);
 
 uint64_t literal_variable(uint64_t literal);
@@ -224,8 +227,9 @@ uint64_t* clause_glues    = (uint64_t*) 0; // per clause added: the number of le
 uint64_t* clause_deleted  = (uint64_t*) 0; // per clause added: 1 if it was forgotten again
 uint64_t* clause_attached = (uint64_t*) 0; // per clause: 1 if its first two literals are watched
 
-uint64_t clause_capacity  = 0; // clauses there is memory for
-uint64_t literal_capacity = 0; // literals there is memory for
+uint64_t clause_capacity   = 0; // clauses there is memory for
+uint64_t literal_capacity  = 0; // literals there is memory for
+uint64_t variable_capacity = 0; // variables there is memory for
 
 uint64_t* variable_values  = (uint64_t*) 0; // per variable: open, true, or false
 uint64_t* variable_levels  = (uint64_t*) 0; // number of literals assumed when it got its value
@@ -243,7 +247,6 @@ uint64_t  propagated  = 0; // literals on the trail whose watched clauses were l
 
 uint64_t* count_of_power(uint64_t exponent);
 
-uint64_t* new_ledger();
 void      enter(uint64_t* ledger, uint64_t exponent);
 uint64_t* count_of_ledger(uint64_t* ledger);
 uint64_t  ledgers_account();
@@ -257,6 +260,9 @@ uint64_t is_answered();
 void count_region();
 
 void clear_ledger(uint64_t* ledger);
+
+void     reset_loop();
+uint64_t solve();
 
 void print_model();
 void print_interval(uint64_t* total);
@@ -288,6 +294,7 @@ uint64_t* ledger_open      = (uint64_t*) 0; // regions not looked at since the q
 // the measure: what the search cost
 
 uint64_t undecided_regions = 0; // regions split
+uint64_t empty_regions     = 0; // regions found empty
 uint64_t brackets_taken    = 0; // regions bracketed
 uint64_t clauses_visited   = 0; // clauses looked at by all brackets
 
@@ -360,7 +367,8 @@ uint64_t* level_stamps = (uint64_t*) 0; // per level: the learned clause it was 
 
 uint64_t remembered_clauses = 0; // learned clauses not forgotten
 uint64_t forgotten_clauses  = 0; // learned clauses forgotten
-uint64_t reduce_limit       = 0; // learned clauses remembered before some are forgotten, 0 for the default
+uint64_t reduce_limit       = 0; // learned clauses remembered before some are forgotten
+uint64_t first_reduce_limit = 0; // and before the first are, 0 for the default
 
 uint64_t bracket_clause  = 0; // the clause that makes the region empty, or is unit
 uint64_t bracket_literal = 0; // the open literal of the unit clause
@@ -393,6 +401,7 @@ uint64_t activity_increment = 1;
 
 uint64_t empty_since_restart = 0;  // regions found empty since the loop began again
 uint64_t restart_limit       = 32; // and how many of them make it begin again
+uint64_t first_restart_limit = 32; // the first time
 
 // -----------------------------------------------------------------
 // ----------------------------- MAIN ------------------------------
@@ -1234,6 +1243,9 @@ void load_formula(char* name) {
   uint64_t c;
   uint64_t clause;
   uint64_t literals;
+  uint64_t clauses;
+  uint64_t size;
+  uint64_t* buffer;
   uint64_t negative;
   uint64_t variable;
 
@@ -1270,52 +1282,22 @@ void load_formula(char* name) {
 
   skip_formula_blanks();
 
-  number_of_variables = scan_formula_number();
+  variable = scan_formula_number();
 
   skip_formula_blanks();
 
-  number_of_clauses = scan_formula_number();
+  clauses = scan_formula_number();
 
-  // the clauses have no more literals than there are characters left
-  clause_capacity  = number_of_clauses + 1;
-  literal_capacity = formula_size - formula_pos + 1;
+  reset_formula(variable);
 
-  clause_starts   = smalloc((clause_capacity + 1) * sizeof(uint64_t));
-  clause_literals = smalloc(literal_capacity * sizeof(uint64_t));
-  clause_glues    = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
-  clause_deleted  = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
-  clause_attached = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
-
-  watch_lists      = zmalloc(2 * number_of_variables * sizeof(uint64_t));
-  watch_sizes      = zmalloc(2 * number_of_variables * sizeof(uint64_t));
-  watch_capacities = zmalloc(2 * number_of_variables * sizeof(uint64_t));
-
-  variable_values  = zmalloc(number_of_variables * sizeof(uint64_t));
-  variable_levels  = zmalloc(number_of_variables * sizeof(uint64_t));
-  variable_reasons = zmalloc(number_of_variables * sizeof(uint64_t));
-  variable_seen    = zmalloc(number_of_variables * sizeof(uint64_t));
-  variable_phases  = zmalloc(number_of_variables * sizeof(uint64_t));
-
-  variable_activities = zmalloc(number_of_variables * sizeof(uint64_t));
-
-  level_stamps = zmalloc((number_of_variables + 1) * sizeof(uint64_t));
-
-  seen_stack = smalloc(number_of_variables * sizeof(uint64_t));
-  learned    = smalloc((number_of_variables + 1) * sizeof(uint64_t));
-
-  model_values    = zmalloc(number_of_variables * sizeof(uint64_t));
-  literal_occurs  = zmalloc(2 * number_of_variables * sizeof(uint64_t));
-
-  trail       = smalloc(number_of_variables * sizeof(uint64_t));
-  trail_size  = 0;
-  trail_level = 0;
+  // a clause has no more literals than there are characters left
+  buffer = smalloc((formula_size - formula_pos + 1) * sizeof(uint64_t));
 
   clause   = 0;
+  size     = 0;
   literals = 0;
 
-  *clause_starts = 0;
-
-  while (clause < number_of_clauses) {
+  while (clause < clauses) {
     skip_formula_blanks();
 
     c = formula_character();
@@ -1338,23 +1320,116 @@ void load_formula(char* name) {
     variable = scan_formula_number();
 
     if (variable == 0) {
-      // the end of a clause is the start of the next
+      // the end of a clause
+      add_clause(buffer, size);
+
       clause = clause + 1;
 
-      *(clause_starts + clause) = literals;
+      size = 0;
     } else if (variable > number_of_variables)
       formula_error("variable is not declared");
     else {
-      *(clause_literals + literals) = 2 * (variable - 1) + negative;
+      *(buffer + size) = 2 * (variable - 1) + negative;
+
+      size = size + 1;
 
       literals = literals + 1;
     }
   }
 
-  number_of_all_clauses = number_of_clauses;
+  end_formula();
 
   printf("%s: %lu clauses over %lu variables with %lu literals loaded from %s\n", selfie_name,
     number_of_clauses, number_of_variables, literals, formula_name);
+}
+
+void reset_formula(uint64_t variables) {
+  uint64_t i;
+
+  // a formula over so many variables and no clauses yet, in the memory of
+  // the formula before, if that is enough
+
+  number_of_variables = variables;
+
+  if (variables > variable_capacity) {
+    variable_capacity = variables;
+
+    watch_lists      = zmalloc(2 * variables * sizeof(uint64_t));
+    watch_sizes      = zmalloc(2 * variables * sizeof(uint64_t));
+    watch_capacities = zmalloc(2 * variables * sizeof(uint64_t));
+
+    variable_values  = zmalloc(variables * sizeof(uint64_t));
+    variable_levels  = zmalloc(variables * sizeof(uint64_t));
+    variable_reasons = zmalloc(variables * sizeof(uint64_t));
+    variable_seen    = zmalloc(variables * sizeof(uint64_t));
+    variable_phases  = zmalloc(variables * sizeof(uint64_t));
+
+    variable_activities = zmalloc(variables * sizeof(uint64_t));
+
+    level_stamps = zmalloc((variables + 1) * sizeof(uint64_t));
+
+    seen_stack = smalloc(variables * sizeof(uint64_t));
+    learned    = smalloc((variables + 1) * sizeof(uint64_t));
+
+    model_values   = zmalloc(variables * sizeof(uint64_t));
+    literal_occurs = zmalloc(2 * variables * sizeof(uint64_t));
+
+    trail = smalloc(variables * sizeof(uint64_t));
+
+    ledger_empty     = zmalloc((variables + 1) * sizeof(uint64_t));
+    ledger_full      = zmalloc((variables + 1) * sizeof(uint64_t));
+    ledger_propagate = zmalloc((variables + 1) * sizeof(uint64_t));
+    ledger_pure      = zmalloc((variables + 1) * sizeof(uint64_t));
+    ledger_learn     = zmalloc((variables + 1) * sizeof(uint64_t));
+    ledger_open      = zmalloc((variables + 1) * sizeof(uint64_t));
+  } else {
+    i = 0;
+
+    while (i < variables) {
+      *(variable_values + i)  = VALUE_OPEN;
+      *(variable_levels + i)  = 0;
+      *(variable_reasons + i) = 0;
+      *(variable_seen + i)    = 0;
+      *(variable_phases + i)  = VALUE_OPEN;
+
+      *(variable_activities + i) = 0;
+
+      *(level_stamps + i) = 0;
+
+      *(watch_sizes + 2 * i)     = 0;
+      *(watch_sizes + 2 * i + 1) = 0;
+
+      i = i + 1;
+    }
+
+    *(level_stamps + variables) = 0;
+  }
+
+  trail_size  = 0;
+  trail_level = 0;
+  propagated  = 0;
+
+  if (clause_capacity == 0) {
+    clause_capacity  = 1024;
+    literal_capacity = 4096;
+
+    clause_starts   = smalloc((clause_capacity + 1) * sizeof(uint64_t));
+    clause_literals = smalloc(literal_capacity * sizeof(uint64_t));
+    clause_glues    = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
+    clause_deleted  = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
+    clause_attached = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
+  }
+
+  number_of_clauses     = 0;
+  number_of_all_clauses = 0;
+
+  *clause_starts = 0;
+}
+
+void end_formula() {
+  // the clauses so far are the formula; clauses added from here on follow from it
+
+  number_of_clauses = number_of_all_clauses;
 }
 
 void add_clause(uint64_t* literals, uint64_t size) {
@@ -1441,6 +1516,11 @@ void add_clause(uint64_t* literals, uint64_t size) {
 
     i = i + 1;
   }
+
+  // the memory may be of a clause of a formula before
+  *(clause_glues + number_of_all_clauses)    = 0;
+  *(clause_deleted + number_of_all_clauses)  = 0;
+  *(clause_attached + number_of_all_clauses) = 0;
 
   number_of_all_clauses = number_of_all_clauses + 1;
 
@@ -1642,10 +1722,6 @@ uint64_t* count_of_power(uint64_t exponent) {
   return count;
 }
 
-uint64_t* new_ledger() {
-  return zmalloc((number_of_variables + 1) * sizeof(uint64_t));
-}
-
 void enter(uint64_t* ledger, uint64_t exponent) {
   // one more region of 2^exponent worlds
 
@@ -1801,6 +1877,8 @@ void count_region() {
         enter(ledger_learn, open_variables());
 
       trace("e", 0, bracket_clause);
+
+      empty_regions = empty_regions + 1;
 
       if (bracket_learns)
         learn(bracket_clause);
@@ -2038,28 +2116,53 @@ void print_measure() {
     learned_clauses, learned_literals, forgotten_clauses, restarts, jumps);
 }
 
-void loop() {
-  ledger_empty     = new_ledger();
-  ledger_full      = new_ledger();
-  ledger_propagate = new_ledger();
-  ledger_pure      = new_ledger();
-  ledger_learn     = new_ledger();
-  ledger_open      = new_ledger();
+void reset_loop() {
+  // a run begins with nothing found, nothing learned, and nothing measured
 
-  if (trace_name != (char*) 0) {
-    trace_fd = open_write_only(trace_name, S_IRUSR_IWUSR_IRGRP_IROTH);
+  clear_ledger(ledger_empty);
+  clear_ledger(ledger_full);
+  clear_ledger(ledger_propagate);
+  clear_ledger(ledger_pure);
+  clear_ledger(ledger_learn);
+  clear_ledger(ledger_open);
 
-    if (signed_less_than(trace_fd, 0)) {
-      printf("%s: could not create trace file %s\n", selfie_name, trace_name);
+  found_regions = 0;
+  model_found   = 0;
 
-      exit(EXITCODE_IOERROR);
-    }
-  }
+  undecided_regions = 0;
+  empty_regions     = 0;
+  brackets_taken    = 0;
+  clauses_visited   = 0;
 
-  if (reduce_limit == 0)
+  restarting   = 0;
+  restarts     = 0;
+  jumping      = 0;
+  jumps        = 0;
+  region_depth = 0;
+
+  learned_clauses    = 0;
+  learned_literals   = 0;
+  remembered_clauses = 0;
+  forgotten_clauses  = 0;
+
+  activity_increment  = 1;
+  empty_since_restart = 0;
+
+  restart_limit = first_restart_limit;
+
+  if (first_reduce_limit == 0)
     reduce_limit = number_of_clauses / 2 + 100;
+  else
+    reduce_limit = first_reduce_limit;
 
   bracket_from = 0;
+}
+
+uint64_t solve() {
+  // the loop on the formula: returns 1 if a world was found, with the first
+  // one in model_values, and 0 if there is none
+
+  reset_loop();
 
   count_region();
 
@@ -2091,6 +2194,24 @@ void loop() {
 
     count_region();
   }
+
+  return found_regions > 0;
+}
+
+void loop() {
+  // the loop on a formula from a file, with what it found and what it cost
+
+  if (trace_name != (char*) 0) {
+    trace_fd = open_write_only(trace_name, S_IRUSR_IWUSR_IRGRP_IROTH);
+
+    if (signed_less_than(trace_fd, 0)) {
+      printf("%s: could not create trace file %s\n", selfie_name, trace_name);
+
+      exit(EXITCODE_IOERROR);
+    }
+  }
+
+  solve();
 
   if (found_regions > 0) {
     if (asking_whether)
@@ -3074,8 +3195,8 @@ uint64_t entr_formula() {
       if (number_of_remaining_arguments() < 2)
         return EXITCODE_BADARGUMENTS;
 
-      restart_limit = atoi(get_argument());
-      reduce_limit  = atoi(get_argument());
+      first_restart_limit = atoi(get_argument());
+      first_reduce_limit  = atoi(get_argument());
     } else if (string_compare(argument, "-trace")) {
       if (number_of_remaining_arguments() == 0)
         return EXITCODE_BADARGUMENTS;
