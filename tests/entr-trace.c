@@ -20,7 +20,9 @@ clauses before it: with all its literals false, making true what clauses
 imply must end in a clause that is violated. The count is then the sum
 over the full regions, and exact unless the trace has regions that were
 not looked at. After a restart the run begins again and so does the count;
-the learned clauses stay, since they follow whatever the run.
+the learned clauses stay, since they follow whatever the run. After a
+jump back to a region, what the trace said of that region since it was
+split is void, and the region follows again.
 
 The checker is built on entr.h, which is tools/entr.c with its main
 renamed, and uses its formula and its counts, not its loop or its bracket.
@@ -44,6 +46,7 @@ void check_full();
 uint64_t propagate_to_conflict();
 void     check_learned();
 void     replay_learned();
+void     replay_jump();
 
 void replay();
 
@@ -65,6 +68,11 @@ uint64_t replayed_clauses  = 0; // learned clauses checked
 uint64_t replayed_restarts = 0; // restarts
 
 uint64_t replay_restarting = 0; // the trace begins again
+
+uint64_t replay_depth   = 0; // number of splits on the way to the region
+uint64_t replay_jumping = 0; // the trace goes back to a region
+uint64_t replay_target  = 0; // that many splits deep
+uint64_t replayed_jumps = 0; // jumps
 
 // *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~
 // -----------------------------------------------------------------
@@ -398,10 +406,31 @@ void replay_learned() {
   }
 }
 
+void replay_jump() {
+  // after a region: the clauses learned from it, and a jump, if there is one
+
+  replay_learned();
+
+  if (replay_character() == 'j') {
+    replay_pos = replay_pos + 1;
+
+    skip_replay_blanks();
+
+    replay_target = scan_replay_number();
+
+    replay_jumping = 1;
+
+    replayed_jumps = replayed_jumps + 1;
+  }
+}
+
 void replay() {
   uint64_t event;
   uint64_t literal;
   uint64_t mark;
+  uint64_t mantissa;
+  uint64_t exponent;
+  uint64_t exact;
 
   // replays the events of one region and of all regions it is split into
 
@@ -451,17 +480,49 @@ void replay() {
     if (literal_value(literal) != VALUE_OPEN)
       replay_error("literal is not open");
 
+    // the count so far, in case the trace jumps back to this region
+    mantissa = *replayed_worlds;
+    exponent = *(replayed_worlds + 1);
+    exact    = *(replayed_worlds + 2);
+
+    replay_depth = replay_depth + 1;
+
     assign_literal(literal);
 
     replay();
 
     unassign_to(mark);
 
-    if (replay_restarting == 0) {
-      assign_literal(negation(literal));
+    replay_jump();
 
-      replay();
-    }
+    if (replay_restarting == 0)
+      if (replay_jumping == 0) {
+        assign_literal(negation(literal));
+
+        replay();
+
+        unassign_to(mark);
+
+        replay_jump();
+      }
+
+    replay_depth = replay_depth - 1;
+
+    if (replay_restarting == 0)
+      if (replay_jumping) {
+        if (replay_target > replay_depth + 1)
+          replay_error("jump to a region that is not there");
+        else if (replay_target == replay_depth + 1) {
+          // this region again: what was counted in it is void
+          replay_jumping = 0;
+
+          *replayed_worlds       = mantissa;
+          *(replayed_worlds + 1) = exponent;
+          *(replayed_worlds + 2) = exact;
+
+          replay();
+        }
+      }
   } else
     replay_error("event expected");
 
@@ -537,7 +598,7 @@ int main(int argc, char** argv) {
   print_count(replayed_worlds);
   printf(" of ");
   print_count(count_of_power(number_of_variables));
-  printf(" worlds, with %lu learned clauses that follow, after %lu restarts\n", replayed_clauses, replayed_restarts);
+  printf(" worlds, with %lu learned clauses that follow, after %lu restarts and %lu jumps\n", replayed_clauses, replayed_restarts, replayed_jumps);
 
   return EXITCODE_NOERROR;
 }

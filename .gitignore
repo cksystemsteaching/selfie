@@ -67,6 +67,7 @@ entr-count.txt
 entr.h
 entr-trace
 entr-ledger.txt
+entr-formulas/
 *.trace
 baselines.out
 *.count

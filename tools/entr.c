@@ -220,8 +220,9 @@ uint64_t number_of_all_clauses = 0; // and with the clauses added
 uint64_t* clause_starts   = (uint64_t*) 0; // per clause: its first literal, and one more for the end
 uint64_t* clause_literals = (uint64_t*) 0;
 
-uint64_t* clause_glues   = (uint64_t*) 0; // per clause added: the number of levels of its literals when it was learned
-uint64_t* clause_deleted = (uint64_t*) 0; // per clause added: 1 if it was forgotten again
+uint64_t* clause_glues    = (uint64_t*) 0; // per clause added: the number of levels of its literals when it was learned
+uint64_t* clause_deleted  = (uint64_t*) 0; // per clause added: 1 if it was forgotten again
+uint64_t* clause_attached = (uint64_t*) 0; // per clause: 1 if its first two literals are watched
 
 uint64_t clause_capacity  = 0; // clauses there is memory for
 uint64_t literal_capacity = 0; // literals there is memory for
@@ -234,6 +235,7 @@ uint64_t* variable_phases  = (uint64_t*) 0; // the value it had last, or open if
 uint64_t* trail       = (uint64_t*) 0; // literals made true, in order
 uint64_t  trail_size  = 0;
 uint64_t  trail_level = 0; // number of literals assumed on the trail
+uint64_t  propagated  = 0; // literals on the trail whose watched clauses were looked at
 
 // -----------------------------------------------------------------
 // ----------------------------- LOOP ------------------------------
@@ -292,6 +294,11 @@ uint64_t clauses_visited   = 0; // clauses looked at by all brackets
 uint64_t restarting = 0; // the loop is on its way back to the region of all worlds
 uint64_t restarts   = 0; // times it went back
 
+uint64_t jumping      = 0; // the loop is on its way back to a region of a lower level
+uint64_t jump_level   = 0; // the level of that region, at most
+uint64_t jumps        = 0; // times it jumped
+uint64_t region_depth = 0; // number of splits on the way to the region
+
 uint64_t* model_values = (uint64_t*) 0; // per variable: its value in the first world found
 
 uint64_t model_found = 0;
@@ -305,6 +312,13 @@ uint64_t trace_fd   = 0;
 
 uint64_t scan_clauses();
 uint64_t find_pure_literal();
+
+void     imply_by(uint64_t literal, uint64_t clause);
+void     attach(uint64_t literal, uint64_t clause);
+uint64_t literal_rank(uint64_t literal);
+uint64_t examine(uint64_t clause);
+uint64_t propagate();
+uint64_t is_full();
 
 uint64_t bracket();
 
@@ -327,6 +341,13 @@ uint64_t bracket_propagates = 1; // switch propagate: unit propagation
 uint64_t bracket_pure       = 1; // switch pure: pure literals, only if asking whether
 uint64_t bracket_learns     = 1; // switch learn: a clause from every region found empty
 uint64_t bracket_reduces    = 1; // switch reduce: learned clauses are forgotten again
+uint64_t bracket_watches    = 1; // switch watch: look only at clauses of which a watched literal became false
+
+uint64_t bracket_from = 0; // the first clause the region has not been bracketed with
+
+uint64_t* watch_lists      = (uint64_t*) 0; // per literal: the clauses that watch it
+uint64_t* watch_sizes      = (uint64_t*) 0;
+uint64_t* watch_capacities = (uint64_t*) 0;
 
 uint64_t* variable_seen = (uint64_t*) 0; // per variable: part of the clause being learned
 uint64_t* seen_stack    = (uint64_t*) 0; // the variables seen, to forget them again
@@ -364,6 +385,7 @@ uint64_t estimate();
 uint64_t estimate_branches = 1; // switch branch: split on the open variable that learned clauses name most
 uint64_t estimate_phases   = 1; // switch phase: first the half with the value the variable had last
 uint64_t estimate_restarts = 1; // switch restart: begin again after a number of empty regions, only if asking whether
+uint64_t estimate_jumps    = 1; // switch jump: go back to where a learned clause implies a literal, only if asking whether
 
 uint64_t* variable_activities = (uint64_t*) 0; // per variable: how much learned clauses name it, the recent ones more
 
@@ -1262,6 +1284,11 @@ void load_formula(char* name) {
   clause_literals = smalloc(literal_capacity * sizeof(uint64_t));
   clause_glues    = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
   clause_deleted  = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
+  clause_attached = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
+
+  watch_lists      = zmalloc(2 * number_of_variables * sizeof(uint64_t));
+  watch_sizes      = zmalloc(2 * number_of_variables * sizeof(uint64_t));
+  watch_capacities = zmalloc(2 * number_of_variables * sizeof(uint64_t));
 
   variable_values  = zmalloc(number_of_variables * sizeof(uint64_t));
   variable_levels  = zmalloc(number_of_variables * sizeof(uint64_t));
@@ -1377,6 +1404,18 @@ void add_clause(uint64_t* literals, uint64_t size) {
     }
 
     clause_deleted = bigger;
+
+    bigger = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
+
+    i = 0;
+
+    while (i <= number_of_all_clauses) {
+      *(bigger + i) = *(clause_attached + i);
+
+      i = i + 1;
+    }
+
+    clause_attached = bigger;
   }
 
   if (first + size > literal_capacity) {
@@ -1493,6 +1532,9 @@ void unassign_to(uint64_t mark) {
     trail_level = 0;
   else
     trail_level = *(variable_levels + literal_variable(*(trail + trail_size - 1)));
+
+  if (propagated > trail_size)
+    propagated = trail_size;
 }
 
 void formula_reference() {
@@ -1689,7 +1731,8 @@ void trace(char* event, uint64_t literal, uint64_t clause) {
   // e for a region that a clause makes empty; f for a full region; o for
   // a region not looked at; and, between regions, l for a clause learned,
   // see learn(), which is from then on a clause as the others, numbered
-  // after them, and r for a restart, after which the run begins again
+  // after them, r for a restart, after which the run begins again, and j for a
+  // jump back to a region, which follows again
 
   if (trace_name == (char*) 0)
     return;
@@ -1724,94 +1767,160 @@ uint64_t is_answered() {
 void count_region() {
   uint64_t mark;
   uint64_t split;
+  uint64_t first_new;
   uint64_t outcome;
   uint64_t literal;
   uint64_t variable;
+  uint64_t again;
 
   // brackets the region the trail describes and, if the bracket is
-  // undecided, splits it; leaves the trail as it found it
+  // undecided, splits it; leaves the trail as it found it. If the loop
+  // jumps back to this region, the region is bracketed and split again,
+  // with what was learned since.
 
   mark = trail_size;
 
-  outcome = bracket();
+  region_depth = region_depth + 1;
 
-  // the trail of the region as the bracket left it
-  split = trail_size;
+  again = 1;
 
-  if (outcome == BRACKET_EMPTY) {
-    if (bracket_clause < number_of_clauses)
-      enter(ledger_empty, open_variables());
-    else
-      // empty by a clause that was learned
-      enter(ledger_learn, open_variables());
+  while (again) {
+    again = 0;
 
-    trace("e", 0, bracket_clause);
+    outcome = bracket();
 
-    if (bracket_learns)
-      learn(bracket_clause);
+    // the trail of the region as the bracket left it, and the clauses it knows
+    split     = trail_size;
+    first_new = number_of_all_clauses;
 
-    if (estimate_restarts)
-      if (asking_whether)
-        if (trail_level > 0) {
-          empty_since_restart = empty_since_restart + 1;
+    if (outcome == BRACKET_EMPTY) {
+      if (bracket_clause < number_of_clauses)
+        enter(ledger_empty, open_variables());
+      else
+        // empty by a clause that was learned
+        enter(ledger_learn, open_variables());
 
-          if (empty_since_restart >= restart_limit)
-            // the open regions are given up, what was learned is kept
-            restarting = 1;
+      trace("e", 0, bracket_clause);
+
+      if (bracket_learns)
+        learn(bracket_clause);
+
+      if (estimate_restarts)
+        if (asking_whether)
+          if (trail_level > 0) {
+            empty_since_restart = empty_since_restart + 1;
+
+            if (empty_since_restart >= restart_limit) {
+              // the open regions are given up, what was learned is kept
+              restarting = 1;
+
+              jumping = 0;
+            }
+          }
+
+      if (jumping)
+        if (region_depth == 1) {
+          // the region of all worlds is empty by what its bracket supposed:
+          // there is no region to jump back to, the loop begins again
+          jumping = 0;
+
+          restarting = 1;
         }
-  } else if (outcome == BRACKET_FULL) {
-    enter(ledger_full, open_variables());
+    } else if (outcome == BRACKET_FULL) {
+      enter(ledger_full, open_variables());
 
-    found_regions = found_regions + 1;
+      found_regions = found_regions + 1;
 
-    trace("f", 0, 0);
+      trace("f", 0, 0);
 
-    if (model_found == 0) {
-      // the first world found, with the open variables true
-      model_found = 1;
+      if (model_found == 0) {
+        // the first world found, with the open variables true
+        model_found = 1;
 
-      variable = 0;
+        variable = 0;
 
-      while (variable < number_of_variables) {
-        if (*(variable_values + variable) == VALUE_FALSE)
-          *(model_values + variable) = VALUE_FALSE;
-        else
-          *(model_values + variable) = VALUE_TRUE;
+        while (variable < number_of_variables) {
+          if (*(variable_values + variable) == VALUE_FALSE)
+            *(model_values + variable) = VALUE_FALSE;
+          else
+            *(model_values + variable) = VALUE_TRUE;
 
-        variable = variable + 1;
+          variable = variable + 1;
+        }
       }
-    }
-  } else {
-    undecided_regions = undecided_regions + 1;
-
-    literal = estimate();
-
-    trace("s", literal, 0);
-
-    suppose_literal(literal);
-
-    count_region();
-
-    unassign_to(split);
-
-    if (restarting) {
-      unassign_to(mark);
-
-      return;
-    }
-
-    if (is_answered()) {
-      // the other half is not looked at
-      enter(ledger_open, open_variables() - 1);
-
-      trace("o", 0, 0);
     } else {
-      // the other half: the literal is false
-      suppose_literal(negation(literal));
+      undecided_regions = undecided_regions + 1;
+
+      literal = estimate();
+
+      trace("s", literal, 0);
+
+      suppose_literal(literal);
+
+      bracket_from = number_of_all_clauses;
 
       count_region();
+
+      unassign_to(split);
+
+      if (restarting == 0) {
+        if (jumping) {
+          if (trail_level <= jump_level)
+            // the jump ends here: this region again
+            again = 1;
+          else if (region_depth == 1) {
+            // no region to jump back to: the level is one of this bracket's
+            // own suppositions, so the loop begins again instead
+            jumping = 0;
+
+            restarting = 1;
+          }
+        } else if (is_answered()) {
+          // the other half is not looked at
+          enter(ledger_open, open_variables() - 1);
+
+          trace("o", 0, 0);
+        } else {
+          // the other half: the literal is false, and what was learned in
+          // the first half may say more about it
+          suppose_literal(negation(literal));
+
+          bracket_from = first_new;
+
+          count_region();
+
+          unassign_to(split);
+
+          if (restarting == 0)
+            if (jumping) {
+              if (trail_level <= jump_level)
+                again = 1;
+              else if (region_depth == 1) {
+                jumping = 0;
+
+                restarting = 1;
+              }
+            }
+        }
+      }
+
+      if (again) {
+        // what was learned since this region was bracketed is new to it
+        jumping = 0;
+
+        jumps = jumps + 1;
+
+        bracket_from = first_new;
+
+        if (trace_name != (char*) 0)
+          // j for a jump back to the region so many splits deep, which
+          // follows again: what the trace said of it since is void
+          dprintf(trace_fd, "j %lu\n", region_depth);
+      }
     }
   }
+
+  region_depth = region_depth - 1;
 
   unassign_to(mark);
 }
@@ -1903,6 +2012,13 @@ void print_ledger() {
   print_count(count_of_ledger(ledger_open));
   printf(" open: ");
 
+  if (jumps > 0) {
+    // regions were given up without being taken out of the ledger
+    printf("a report, after %lu jumps\n", jumps);
+
+    return;
+  }
+
   if (ledgers_account())
     printf("all ");
   else
@@ -1918,8 +2034,8 @@ void print_ledger() {
 void print_measure() {
   printf("%s: %lu regions undecided, %lu brackets, %lu clauses visited, ", selfie_name,
     undecided_regions, brackets_taken, clauses_visited);
-  printf("%lu clauses learned with %lu literals, %lu forgotten, %lu restarts\n",
-    learned_clauses, learned_literals, forgotten_clauses, restarts);
+  printf("%lu clauses learned with %lu literals, %lu forgotten, %lu restarts, %lu jumps\n",
+    learned_clauses, learned_literals, forgotten_clauses, restarts, jumps);
 }
 
 void loop() {
@@ -1942,6 +2058,8 @@ void loop() {
 
   if (reduce_limit == 0)
     reduce_limit = number_of_clauses / 2 + 100;
+
+  bracket_from = 0;
 
   count_region();
 
@@ -1968,6 +2086,8 @@ void loop() {
     if (trace_name != (char*) 0)
       // r for a restart: what follows is a run from the region of all worlds
       dprintf(trace_fd, "r\n");
+
+    bracket_from = 0;
 
     count_region();
   }
@@ -2142,8 +2262,342 @@ uint64_t find_pure_literal() {
   return 0;
 }
 
+void imply_by(uint64_t literal, uint64_t clause) {
+  // the clause has no true literal and only this one open: the half of
+  // the region in which the literal is false is empty
+
+  if (clause < number_of_clauses)
+    enter(ledger_propagate, open_variables() - 1);
+  else
+    // by a clause that was learned
+    enter(ledger_learn, open_variables() - 1);
+
+  trace("u", literal, clause);
+
+  imply_literal(literal, clause);
+}
+
+void attach(uint64_t literal, uint64_t clause) {
+  uint64_t* list;
+  uint64_t* bigger;
+  uint64_t size;
+  uint64_t i;
+
+  // the clause watches the literal: it is looked at when the literal
+  // becomes false
+
+  list = (uint64_t*) *(watch_lists + literal);
+  size = *(watch_sizes + literal);
+
+  if (size == *(watch_capacities + literal)) {
+    *(watch_capacities + literal) = 2 * size + 4;
+
+    bigger = smalloc(*(watch_capacities + literal) * sizeof(uint64_t));
+
+    i = 0;
+
+    while (i < size) {
+      *(bigger + i) = *(list + i);
+
+      i = i + 1;
+    }
+
+    list = bigger;
+
+    *(watch_lists + literal) = (uint64_t) list;
+  }
+
+  *(list + size) = clause;
+
+  *(watch_sizes + literal) = size + 1;
+}
+
+uint64_t literal_rank(uint64_t literal) {
+  uint64_t value;
+
+  // which literals of a clause to watch: a true one before an open one
+  // before a false one, and of the false ones the one of the highest level,
+  // which is open again first
+
+  value = literal_value(literal);
+
+  if (value == VALUE_TRUE)
+    return number_of_variables + 2;
+  else if (value == VALUE_OPEN)
+    return number_of_variables + 1;
+  else
+    return *(variable_levels + literal_variable(literal));
+}
+
+uint64_t examine(uint64_t clause) {
+  uint64_t first;
+  uint64_t last;
+  uint64_t i;
+  uint64_t best;
+  uint64_t literal;
+  uint64_t before0;
+  uint64_t before1;
+
+  // looks at all literals of a clause, as a region does that has not seen
+  // the clause yet; with watch, the two literals to watch become its first
+
+  first = *(clause_starts + clause);
+  last  = *(clause_starts + clause + 1);
+
+  clauses_visited = clauses_visited + 1;
+
+  if (first == last)
+    return BRACKET_EMPTY;
+
+  before0 = *(clause_literals + first);
+
+  // the best literal first
+
+  best = first;
+
+  i = first + 1;
+
+  while (i < last) {
+    if (literal_rank(*(clause_literals + i)) > literal_rank(*(clause_literals + best)))
+      best = i;
+
+    i = i + 1;
+  }
+
+  literal = *(clause_literals + first);
+
+  *(clause_literals + first) = *(clause_literals + best);
+  *(clause_literals + best)  = literal;
+
+  if (first + 1 == last) {
+    // one literal: nothing to watch
+    literal = *(clause_literals + first);
+
+    if (literal_value(literal) == VALUE_FALSE)
+      return BRACKET_EMPTY;
+    else if (literal_value(literal) == VALUE_OPEN) {
+      bracket_literal = literal;
+
+      return BRACKET_UNIT;
+    } else
+      return BRACKET_UNDECIDED;
+  }
+
+  before1 = *(clause_literals + first + 1);
+
+  if (best == first + 1)
+    // the literal that was first is second now
+    before1 = before0;
+
+  // the second best literal second
+
+  best = first + 1;
+
+  i = first + 2;
+
+  while (i < last) {
+    if (literal_rank(*(clause_literals + i)) > literal_rank(*(clause_literals + best)))
+      best = i;
+
+    i = i + 1;
+  }
+
+  literal = *(clause_literals + first + 1);
+
+  *(clause_literals + first + 1) = *(clause_literals + best);
+  *(clause_literals + best)      = literal;
+
+  if (bracket_watches) {
+    // a literal that was watched before stays in its list; lists are
+    // cleaned of clauses that watch another literal now when they are used
+
+    if (*(clause_attached + clause) == 0) {
+      attach(*(clause_literals + first), clause);
+      attach(*(clause_literals + first + 1), clause);
+
+      *(clause_attached + clause) = 1;
+    } else {
+      // before0 and before1 are not the literals that were watched, only
+      // two literals of the clause: attaching once more is harmless
+      if (*(clause_literals + first) != before0)
+        if (*(clause_literals + first) != before1)
+          attach(*(clause_literals + first), clause);
+
+      if (*(clause_literals + first + 1) != before0)
+        if (*(clause_literals + first + 1) != before1)
+          attach(*(clause_literals + first + 1), clause);
+    }
+  }
+
+  literal = *(clause_literals + first);
+
+  if (literal_value(literal) == VALUE_FALSE)
+    // the best literal is false: all are
+    return BRACKET_EMPTY;
+  else if (literal_value(literal) == VALUE_OPEN)
+    if (literal_value(*(clause_literals + first + 1)) == VALUE_FALSE) {
+      bracket_literal = literal;
+
+      return BRACKET_UNIT;
+    }
+
+  return BRACKET_UNDECIDED;
+}
+
+uint64_t propagate() {
+  uint64_t false_literal;
+  uint64_t* list;
+  uint64_t size;
+  uint64_t i;
+  uint64_t j;
+  uint64_t clause;
+  uint64_t first;
+  uint64_t last;
+  uint64_t other;
+  uint64_t k;
+  uint64_t found;
+  uint64_t empty;
+
+  // unit propagation by two watched literals: a clause is looked at only
+  // when one of the two literals it watches becomes false. It then watches
+  // another literal that is not false, if there is one; if not, its other
+  // watched literal is all that is left of it: true, and the clause is
+  // satisfied; open, and the clause implies it; false, and the region is
+  // empty. Returns BRACKET_EMPTY, with the clause, or BRACKET_UNDECIDED.
+
+  while (propagated < trail_size) {
+    false_literal = negation(*(trail + propagated));
+
+    propagated = propagated + 1;
+
+    list = (uint64_t*) *(watch_lists + false_literal);
+    size = *(watch_sizes + false_literal);
+
+    empty = 0;
+
+    i = 0;
+    j = 0;
+
+    while (i < size) {
+      clause = *(list + i);
+
+      i = i + 1;
+
+      first = *(clause_starts + clause);
+      last  = *(clause_starts + clause + 1);
+
+      // the literal is the second of the clause, if the clause watches it
+
+      if (*(clause_literals + first) == false_literal) {
+        *(clause_literals + first)     = *(clause_literals + first + 1);
+        *(clause_literals + first + 1) = false_literal;
+      }
+
+      if (*(clause_deleted + clause))
+        // forgotten: out of the list
+        found = 1;
+      else if (*(clause_literals + first + 1) != false_literal)
+        // the clause watches another literal by now: out of the list
+        found = 1;
+      else if (empty) {
+        // the region is empty already: the rest of the list stays
+        *(list + j) = clause;
+
+        j = j + 1;
+
+        found = 1;
+      } else
+        found = 0;
+
+      if (found == 0) {
+        clauses_visited = clauses_visited + 1;
+
+        other = *(clause_literals + first);
+
+        if (literal_value(other) == VALUE_TRUE) {
+          *(list + j) = clause;
+
+          j = j + 1;
+        } else {
+          k = first + 2;
+
+          while (k < last) {
+            if (literal_value(*(clause_literals + k)) != VALUE_FALSE) {
+              // watch this literal instead
+              *(clause_literals + first + 1) = *(clause_literals + k);
+              *(clause_literals + k)         = false_literal;
+
+              attach(*(clause_literals + first + 1), clause);
+
+              found = 1;
+
+              k = last;
+            } else
+              k = k + 1;
+          }
+
+          if (found == 0) {
+            *(list + j) = clause;
+
+            j = j + 1;
+
+            if (literal_value(other) == VALUE_FALSE) {
+              bracket_clause = clause;
+
+              empty = 1;
+            } else
+              imply_by(other, clause);
+          }
+        }
+      }
+    }
+
+    *(watch_sizes + false_literal) = j;
+
+    if (empty)
+      return BRACKET_EMPTY;
+  }
+
+  return BRACKET_UNDECIDED;
+}
+
+uint64_t is_full() {
+  uint64_t clause;
+  uint64_t i;
+  uint64_t satisfied;
+
+  // every clause that is not forgotten has a true literal
+
+  clause = 0;
+
+  while (clause < number_of_all_clauses) {
+    clauses_visited = clauses_visited + 1;
+
+    satisfied = *(clause_deleted + clause);
+
+    i = *(clause_starts + clause);
+
+    while (i < *(clause_starts + clause + 1)) {
+      if (literal_value(*(clause_literals + i)) == VALUE_TRUE) {
+        satisfied = 1;
+
+        i = *(clause_starts + clause + 1);
+      } else
+        i = i + 1;
+    }
+
+    if (satisfied == 0)
+      return 0;
+
+    clause = clause + 1;
+  }
+
+  return 1;
+}
+
 uint64_t bracket() {
   uint64_t outcome;
+  uint64_t clause;
 
   // the bracket of the region the trail describes; propagation and pure
   // literals make the region smaller, and the ledger and the trace say by
@@ -2151,21 +2605,61 @@ uint64_t bracket() {
 
   brackets_taken = brackets_taken + 1;
 
+  if (bracket_watches) {
+    // the clauses that are new to the region are looked at as a whole, the
+    // others only where a watched literal became false; without propagate
+    // the same, since watching is how a violated clause is found
+
+    clause = bracket_from;
+
+    while (clause < number_of_all_clauses) {
+      if (*(clause_deleted + clause) == 0) {
+        outcome = examine(clause);
+
+        if (outcome == BRACKET_EMPTY) {
+          bracket_clause = clause;
+
+          return BRACKET_EMPTY;
+        } else if (outcome == BRACKET_UNIT)
+          imply_by(bracket_literal, clause);
+      }
+
+      clause = clause + 1;
+    }
+
+    while (1) {
+      if (propagate() == BRACKET_EMPTY)
+        return BRACKET_EMPTY;
+
+      if (open_variables() == 0)
+        return BRACKET_FULL;
+
+      if (asking_whether == 0) {
+        // a full region counts all its worlds at once
+        if (is_full())
+          return BRACKET_FULL;
+        else
+          return BRACKET_UNDECIDED;
+      } else if (bracket_pure == 0)
+        return BRACKET_UNDECIDED;
+      else if (find_pure_literal()) {
+        // the half in which the literal is false is not looked at
+        enter(ledger_pure, open_variables() - 1);
+
+        trace("p", bracket_literal, 0);
+
+        suppose_literal(bracket_literal);
+      } else
+        return BRACKET_UNDECIDED;
+    }
+  }
+
   while (1) {
     outcome = scan_clauses();
 
-    if (outcome == BRACKET_UNIT) {
-      // the half in which the literal is false is empty
-      if (bracket_clause < number_of_clauses)
-        enter(ledger_propagate, open_variables() - 1);
-      else
-        // by a clause that was learned
-        enter(ledger_learn, open_variables() - 1);
-
-      trace("u", bracket_literal, bracket_clause);
-
-      imply_literal(bracket_literal, bracket_clause);
-    } else if (outcome == BRACKET_UNDECIDED) {
+    if (outcome == BRACKET_UNIT)
+      imply_by(bracket_literal, bracket_clause);
+    else if (outcome == BRACKET_UNDECIDED) {
       if (bracket_pure == 0)
         return outcome;
       else if (asking_whether == 0)
@@ -2341,6 +2835,26 @@ void learn(uint64_t conflict) {
         dprintf(trace_fd, "0\n");
       }
 
+      if (estimate_jumps)
+        if (asking_whether) {
+          // back to the highest level of the other literals, where the
+          // clause implies its first literal; 0 if it has no others
+          jump_level = 0;
+
+          i = 1;
+
+          while (i < size) {
+            variable = literal_variable(*(learned + i));
+
+            if (*(variable_levels + variable) > jump_level)
+              jump_level = *(variable_levels + variable);
+
+            i = i + 1;
+          }
+
+          jumping = 1;
+        }
+
       if (bracket_reduces)
         if (remembered_clauses > reduce_limit)
           forget();
@@ -2495,6 +3009,10 @@ uint64_t set_switch(char* name, uint64_t value) {
     bracket_learns = value;
   else if (string_compare(name, "reduce"))
     bracket_reduces = value;
+  else if (string_compare(name, "watch"))
+    bracket_watches = value;
+  else if (string_compare(name, "jump"))
+    estimate_jumps = value;
   else if (string_compare(name, "branch"))
     estimate_branches = value;
   else if (string_compare(name, "phase"))
@@ -2533,10 +3051,12 @@ uint64_t entr_formula() {
       bracket_pure       = 0;
       bracket_learns     = 0;
       bracket_reduces    = 0;
+      bracket_watches    = 0;
 
       estimate_branches = 0;
       estimate_phases   = 0;
       estimate_restarts = 0;
+      estimate_jumps    = 0;
     } else if (string_compare(argument, "-O")) {
       if (number_of_remaining_arguments() == 0)
         return EXITCODE_BADARGUMENTS;

@@ -98,11 +98,15 @@ entr -cnf formula { -first | -count | -reference | -O0 | -O switch | -no switch 
 | `pure` | bracket | zero or not | a literal whose negation occurs in no open clause; off when counting |
 | `learn` | bracket | the count | a clause from every region found empty, by resolution to the first unique implication point |
 | `reduce` | bracket | the count | learned clauses of more than average glue are forgotten |
+| `watch` | bracket | the count | a clause is looked at only when one of two literals it watches becomes false; without it every clause is looked at in every bracket |
 | `branch` | estimate | the answer | split on the open variable that learned clauses name most |
 | `phase` | estimate | the answer | first the half with the value the variable had last |
 | `restart` | estimate | the answer | give up all open regions and begin again with what was learned; off when counting |
+| `jump` | estimate | the answer | after an empty region, go back to the region in which the learned clause implies a literal, and bracket and split that region again; off when counting |
 
-With all switches off (`-O0`) the loop is babysat with counts, and finds babysat's first world. The loop goes back one region at a time and never jumps over open regions, which keeps the ledger a check; a restart clears the ledger, so that the last run accounts for all worlds. The trace is the run as a file, and `tests/entr-trace.c` replays it trusting only the formula: an empty region must violate the clause named, a full one satisfy all clauses, and a learned clause must follow, by making its literals false and propagating to a conflict.
+With all switches off (`-O0`) the loop is babysat with counts, and finds babysat's first world. Without `jump` the loop goes back one region at a time, which keeps the ledger a check; a restart clears the ledger, so that the last run accounts for all worlds. A jump gives up the regions between a region found empty and the region it goes back to, without taking them out of the ledger, so with `jump` the ledger is a report, and the checker of traces is what holds the run to the theorem. With `watch` and the question whether, a region is full only when nothing is open, as in a CDCL solver; counting, a region is full as soon as every clause has a true literal, which the bracket finds by looking at all clauses once.
+
+Two things about `watch` and `jump` in a loop that goes back one region at a time. A clause that was learned in one half of a region may imply a literal in the other half, or violate it, without any of its literals having become false since; so every region looks once, as a whole, at the clauses that are new to it (`examine`), and only then at watched clauses. And a jump must end in a region: if the level a learned clause asks for lies inside the suppositions that the first bracket made, by pure literals, there is no region to go back to, and the loop begins again instead. The first version gave up the second half of the region of all worlds there and said unsatisfiable; the checker of traces refused the trace. The trace is the run as a file, and `tests/entr-trace.c` replays it trusting only the formula: an empty region must violate the clause named, a full one satisfy all clauses, and a learned clause must follow, by making its literals false and propagating to a conflict.
 
 ## Checks
 
@@ -113,7 +117,8 @@ With all switches off (`-O0`) the loop is babysat with counts, and finds babysat
 | `make cdcl` | bitr's CDCL solver and babysat agree on `examples/sat` and on the formulas of model checking with at most 100 variables |
 | `make identity` | the inverse RISC-R machine model undoes the forward model and the forward model the inverse, on all states |
 | `make count` | the reference refuses an undeclared open state, counts the inputs that `bitr -bmc -all` enumerates, the same number as RISC-U and as RISC-R, and the counts that the families of `examples/entropy` are built to have |
-| `make ledger` | on 23 formulas and every setting of the switches the ledger accounts for all worlds, the trace replays to the count, the counts are the reference's and the answers bitr's and babysat's; wrong traces are refused |
+| `make ledger` | on 23 formulas and every setting of the switches the ledger accounts for all worlds, or is a report where the loop jumps, the trace replays to the count, the counts are the reference's and the answers bitr's and babysat's; wrong traces are refused |
+| `make solver` | on the 431 formulas that bitr generates when it model checks three examples, of up to 160,000 variables, entr's loop and bitr's CDCL solver give the same answer |
 | `make baselines` | not a check: a table of the reference and bitr on the examples and the families |
 
 All but the last are part of `make reversible`, and all tools also run on mipster.
@@ -125,17 +130,16 @@ All but the last are part of `make reversible`, and all tools also run on mipste
 - **Translated code costs time, not conflicts.** With rotor's model of `read` corrected, see `riscr.md`, bitr has a median of 2 conflicts on the examples as RISC-R and 2.5 as RISC-U. The slowest example still takes 37 seconds as RISC-R against 2 as RISC-U, for 3.4 times the instructions: the time is in building and evaluating paths.
 - **What is hard for bitr today** (`examples/entropy`, each family with a size and a known count): paths, `branch` with 12 input bytes is 4,095 forks and 18 seconds; arithmetic, `factor` with two 24-bit primes has no answer in a minute; depth, `loop` costs RISC-R eight times what it costs RISC-U; and enumeration, `branch` with 2 bytes has 16,384 bad inputs that `-all` does not list in a minute, while the first takes a tenth of a second. The last is what counting by regions is for.
 - **Learning helps counting; the heuristics do not help on pigeons.** Counting the pigeonhole formula with 7 pigeons takes 3,245 undecided regions without `learn` and 424 with it. Asking whether for 8 pigeons: 393 regions with `propagate`, `pure`, and `learn` in the order of the formula, 17,012 with `branch`, `phase`, `restart`, and `reduce` on as well, and 4,373 decisions for bitr's CDCL.
-- **The loop is not yet a solver for model checking.** The 431 formulas that bitr generates for three examples, up to 161,000 variables, take bitr's CDCL 25 seconds together. Entr's loop looks at every clause in every bracket and does not finish them in two minutes.
+- **The loop is a solver for model checking with `watch`.** The 431 formulas that bitr generates for three examples, up to 161,000 variables and 9 million clauses together, take bitr's CDCL solver 27 seconds, reading them included. Entr's loop without `watch` looks at every clause in every bracket and does not finish them in two minutes; with `watch` it takes 60 seconds and gives bitr's answer on every one. `jump` and `pure` make no difference to that time: these formulas are decided by propagation, and what is left of the factor of two is reading the formula and looking at every clause once.
+- **`watch` on the pigeons:** counting 7 pigeons, 1.5 million clauses visited without it and 120,000 with it, for about the same regions.
 
 ## Next
 
 In this order, each as a switch, each checked by `make ledger` before the next:
 
-1. `watch`: two watched literals, so that a bracket looks only at the clauses a new value touches.
-2. `jump`: going back over regions that a learned clause has made pointless. It gives regions up, as a restart does, so it is a switch of the estimate, and the ledger is a report while it is on.
-3. The loop as bitr's solver: the model checker's questions go to the loop instead of the CDCL solver, `make bmc` and `make identity` pass with it, and the CDCL solver and entr as a separate tool go. One file, one engine.
-4. Words: the bracket at the level of BTOR2 operators, constant folding, structural hashing, and the cancellation of what an instruction and its inverse do, as switches.
-5. Counting in the checker: the count of the bad inputs of a model, by regions, checked against the reference.
+1. The loop as bitr's solver: the model checker's questions go to the loop instead of the CDCL solver, `make bmc` and `make identity` pass with it, and the CDCL solver and entr as a separate tool go. One file, one engine.
+2. Words: the bracket at the level of BTOR2 operators, constant folding, structural hashing, and the cancellation of what an instruction and its inverse do, as switches.
+3. Counting in the checker: the count of the bad inputs of a model, by regions, checked against the reference.
 
 Deliberately not there: backward checking and cellfie. Bitr checked backward from a bad state with the inverse model, and lost to forward checking by orders of magnitude; that code, cellfie (a reversible cellular machine that runs RISC-R, with its layout compiler), bitr's product of two models, and the plans and measurements of both are in this repository at commit `62593875eecf` of the branch `RISC-R`.
 
