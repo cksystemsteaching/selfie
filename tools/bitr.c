@@ -257,6 +257,8 @@ uint64_t  memo_hash(uint64_t a, uint64_t* index);
 void      memo_rehash();
 uint64_t* arr_read(uint64_t a, uint64_t* index);
 
+uint64_t* choice_ite(uint64_t c, uint64_t* x, uint64_t* y);
+
 // ------------------------ GLOBAL CONSTANTS -----------------------
 
 uint64_t AIG_FALSE = 0;
@@ -270,6 +272,32 @@ uint64_t blast_hashes  = 1; // switch hash: a conjunction that was built before 
 uint64_t blast_cancels = 1; // switch cancel: what an operation and its inverse do is nothing, in the proof of identity
 
 uint64_t blast_asks    = 0; // switch ask: the loop is asked whether a word is a constant, and what follows from it is not built
+
+uint64_t blast_chooses = 0; // switch choose: a word that is a choice between a few constants is known to be one
+
+uint64_t MAX_CHOICES = 4; // constants that a word may be a choice between
+
+uint64_t* choice_words = (uint64_t*) 0; // words that are a choice between constants
+uint64_t* choice_lists = (uint64_t*) 0; // and per word the number of constants, and per constant a literal that
+                                        // is true in the worlds in which the word is that constant, and the constant
+uint64_t choice_size = 0;
+
+uint64_t words_chosen = 0; // words found to be a choice
+
+uint64_t words_asked_on_paths = 0; // values of a word on a path that the loop was asked for
+
+uint64_t MAX_CONJUNCTS = 64; // literals of a conjunction that are looked at
+
+uint64_t* conjuncts_a = (uint64_t*) 0;
+uint64_t* conjuncts_b = (uint64_t*) 0;
+
+uint64_t frame_guard = 0; // the guard of the path of the current frame, false if there is none
+
+uint64_t* address_guards    = (uint64_t*) 0; // the constants that an address is one of on a path
+uint64_t* address_constants = (uint64_t*) 0;
+
+uint64_t* through_guards = (uint64_t*) 0; // what an operation makes of the constants of its operands
+uint64_t* through_values = (uint64_t*) 0;
 
 uint64_t aig_zero = 0; // without fold: the literal of the input that stands for false, known to the loop only
 
@@ -784,6 +812,20 @@ uint64_t  ask_hash(uint64_t* a);
 void      ask_remember(uint64_t* a, uint64_t* answer);
 uint64_t* ask(uint64_t* a);
 
+uint64_t  choice_hash(uint64_t* a);
+uint64_t* choice_of(uint64_t* a);
+void      choice_remember(uint64_t* a, uint64_t* list);
+uint64_t  choice_count(uint64_t* a);
+uint64_t  choice_add(uint64_t* list, uint64_t guard, uint64_t* constant);
+uint64_t  choice_add_all(uint64_t* list, uint64_t guard, uint64_t* a);
+uint64_t* choice_ite(uint64_t c, uint64_t* x, uint64_t* y);
+uint64_t  conjuncts_of(uint64_t l, uint64_t* conjuncts, uint64_t n);
+uint64_t  conjuncts_disjoint(uint64_t a, uint64_t b);
+uint64_t* choice_through(uint64_t* line);
+uint64_t  address_values(uint64_t* index);
+uint64_t* choice_read(uint64_t a, uint64_t* index);
+uint64_t  choice_write(uint64_t a, uint64_t* index, uint64_t* value);
+
 uint64_t sym_bit(uint64_t* line);
 uint64_t sym_eval(uint64_t* line);
 void     sym_init(uint64_t all_symbolic);
@@ -815,6 +857,7 @@ uint64_t  paths_account();
 void      print_path_ledger();
 void      print_path_count();
 
+uint64_t path_values(uint64_t* value, uint64_t guard, uint64_t* guards, uint64_t* values, uint64_t most);
 void     path_successors(uint64_t guard, uint64_t* states);
 uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* cases);
 
@@ -3749,8 +3792,10 @@ uint64_t* arr_read(uint64_t a, uint64_t* index) {
       r = arr_read(*(arr_y + a), index);
     else if (e == AIG_FALSE)
       r = arr_read(*(arr_z + a), index);
-    else
+    else if (deciding)
       r = bv_ite(e, arr_read(*(arr_y + a), index), arr_read(*(arr_z + a), index));
+    else
+      r = choice_ite(e, arr_read(*(arr_y + a), index), arr_read(*(arr_z + a), index));
   }
 
   // on a path only reads of bases are independent of the path
@@ -6950,6 +6995,565 @@ uint64_t* ask(uint64_t* a) {
   return answer;
 }
 
+uint64_t choice_hash(uint64_t* a) {
+  return ((uint64_t) a / sizeof(uint64_t)) % choice_size;
+}
+
+uint64_t* choice_of(uint64_t* a) {
+  uint64_t h;
+
+  // the constants that the word a is a choice between, if it is known to be one
+
+  if (choice_size == 0)
+    return (uint64_t*) 0;
+
+  h = choice_hash(a);
+
+  while (*(choice_words + h) != 0) {
+    if (*(choice_words + h) == (uint64_t) a)
+      return (uint64_t*) *(choice_lists + h);
+
+    h = h + 1;
+
+    if (h == choice_size)
+      h = 0;
+  }
+
+  return (uint64_t*) 0;
+}
+
+void choice_remember(uint64_t* a, uint64_t* list) {
+  uint64_t* words;
+  uint64_t* lists;
+  uint64_t size;
+  uint64_t h;
+
+  if (2 * (words_chosen + 1) > choice_size) {
+    // twice the table, with all that is in it
+
+    words = choice_words;
+    lists = choice_lists;
+    size  = choice_size;
+
+    choice_size = 2 * size;
+
+    if (choice_size == 0)
+      choice_size = 1024;
+
+    choice_words = zmalloc(choice_size * sizeof(uint64_t));
+    choice_lists = zmalloc(choice_size * sizeof(uint64_t));
+
+    h = words_chosen;
+
+    words_chosen = 0;
+
+    while (size > 0) {
+      size = size - 1;
+
+      if (*(words + size) != 0)
+        choice_remember((uint64_t*) *(words + size), (uint64_t*) *(lists + size));
+    }
+
+    words_chosen = h;
+  }
+
+  h = choice_hash(a);
+
+  while (*(choice_words + h) != 0) {
+    h = h + 1;
+
+    if (h == choice_size)
+      h = 0;
+  }
+
+  *(choice_words + h) = (uint64_t) a;
+  *(choice_lists + h) = (uint64_t) list;
+}
+
+uint64_t choice_count(uint64_t* a) {
+  uint64_t* list;
+
+  // the number of constants that a is known to be one of: 1 for a
+  // constant, 0 if it is not known
+
+  if (bv_is_constant(a))
+    return 1;
+
+  list = choice_of(a);
+
+  if (list == (uint64_t*) 0)
+    return 0;
+
+  return *list;
+}
+
+uint64_t choice_add(uint64_t* list, uint64_t guard, uint64_t* constant) {
+  uint64_t i;
+
+  // one more constant, or more worlds for a constant that is there; 0 if
+  // there are too many
+
+  if (guard == AIG_FALSE)
+    return 1;
+
+  i = 0;
+
+  while (i < *list) {
+    if (*(list + 2 * i + 2) == (uint64_t) constant) {
+      *(list + 2 * i + 1) = aig_or(*(list + 2 * i + 1), guard);
+
+      return 1;
+    }
+
+    i = i + 1;
+  }
+
+  if (i == MAX_CHOICES)
+    return 0;
+
+  *(list + 2 * i + 1) = guard;
+  *(list + 2 * i + 2) = (uint64_t) constant;
+
+  *list = i + 1;
+
+  return 1;
+}
+
+uint64_t choice_add_all(uint64_t* list, uint64_t guard, uint64_t* a) {
+  uint64_t* others;
+  uint64_t i;
+
+  // the constants of a, in the worlds of the guard; 0 if a is not known
+  // or there are too many
+
+  if (bv_is_constant(a))
+    return choice_add(list, guard, a);
+
+  others = choice_of(a);
+
+  if (others == (uint64_t*) 0)
+    return 0;
+
+  i = 0;
+
+  while (i < *others) {
+    if (choice_add(list, aig_and(guard, *(others + 2 * i + 1)), (uint64_t*) *(others + 2 * i + 2)) == 0)
+      return 0;
+
+    i = i + 1;
+  }
+
+  return 1;
+}
+
+uint64_t* choice_ite(uint64_t c, uint64_t* x, uint64_t* y) {
+  uint64_t* r;
+  uint64_t* list;
+
+  // x if c and y if not, as bv_ite builds it; with choose, if x and y
+  // are constants or choices between constants, the word is known to be
+  // a choice between theirs. The literals of a choice are true in
+  // disjoint sets of worlds that are all worlds, and that holds in all
+  // worlds, so it is remembered.
+
+  r = bv_ite(c, x, y);
+
+  if (blast_chooses == 0)
+    return r;
+
+  if (bv_is_constant(r))
+    return r;
+
+  if (choice_of(r) != (uint64_t*) 0)
+    return r;
+
+  list = zmalloc((2 * MAX_CHOICES + 1) * sizeof(uint64_t));
+
+  if (choice_add_all(list, c, x))
+    if (choice_add_all(list, aig_not(c), y))
+      if (*list > 1) {
+        choice_remember(r, list);
+
+        words_chosen = words_chosen + 1;
+      }
+
+  return r;
+}
+
+uint64_t conjuncts_of(uint64_t l, uint64_t* conjuncts, uint64_t n) {
+  // the literals that l is a conjunction of, from the n-th on; returns
+  // their number, or one more than fit if they are too many
+
+  if (n > MAX_CONJUNCTS)
+    return n;
+
+  if (l % 2 == 0)
+    if (l / 2 != 0)
+      if (aig_is_input(l / 2) == 0) {
+        n = conjuncts_of(*(aig_left + l / 2), conjuncts, n);
+
+        return conjuncts_of(*(aig_right + l / 2), conjuncts, n);
+      }
+
+  if (n == MAX_CONJUNCTS)
+    return n + 1;
+
+  *(conjuncts + n) = l;
+
+  return n + 1;
+}
+
+uint64_t conjuncts_disjoint(uint64_t a, uint64_t b) {
+  uint64_t m;
+  uint64_t n;
+  uint64_t i;
+  uint64_t j;
+
+  // no world in which a and b are both true, as far as that is seen
+  // without asking: a literal that a is a conjunction of is false if b is
+  // true. Two literals of choices that the same condition made are.
+
+  if (aig_and(a, b) == AIG_FALSE)
+    return 1;
+
+  if (conjuncts_a == (uint64_t*) 0) {
+    conjuncts_a = zmalloc(MAX_CONJUNCTS * sizeof(uint64_t));
+    conjuncts_b = zmalloc(MAX_CONJUNCTS * sizeof(uint64_t));
+  }
+
+  m = conjuncts_of(a, conjuncts_a, 0);
+  n = conjuncts_of(b, conjuncts_b, 0);
+
+  if (m > MAX_CONJUNCTS)
+    return 0;
+
+  if (n > MAX_CONJUNCTS)
+    return 0;
+
+  i = 0;
+
+  while (i < m) {
+    j = 0;
+
+    while (j < n) {
+      if (*(conjuncts_a + i) == aig_not(*(conjuncts_b + j)))
+        return 1;
+
+      j = j + 1;
+    }
+
+    i = i + 1;
+  }
+
+  return 0;
+}
+
+uint64_t* choice_through(uint64_t* line) {
+  uint64_t* a;
+  uint64_t* b;
+  uint64_t* x;
+  uint64_t* y;
+  uint64_t* constant;
+  uint64_t* r;
+  uint64_t nid;
+  uint64_t nid1;
+  uint64_t nid2;
+  uint64_t value1;
+  uint64_t value2;
+  uint64_t stamp2;
+  uint64_t binary;
+  uint64_t gi;
+  uint64_t gj;
+  uint64_t i;
+  uint64_t j;
+  uint64_t m;
+  uint64_t n;
+  uint64_t pairs;
+  char* op;
+
+  // an operation goes through a choice: if the operands of a line are
+  // constants or choices between constants, its value is a choice between
+  // what the operation makes of theirs, which is found by evaluating the
+  // line on each of them, and is built from that instead of from the
+  // bits of the operands. Returns 0 if the line is not of that kind.
+
+  if (width_of(line) == 1)
+    // a condition is a literal as it is
+    return (uint64_t*) 0;
+
+  op = get_op(line);
+
+  if (op == OP_STATE)
+    return (uint64_t*) 0;
+  else if (op == OP_INPUT)
+    return (uint64_t*) 0;
+  else if (is_constant_op(op))
+    return (uint64_t*) 0;
+  else if (op == OP_ITE)
+    return (uint64_t*) 0;
+  else if (op == OP_READ)
+    return (uint64_t*) 0;
+  else if (op == OP_WRITE)
+    return (uint64_t*) 0;
+
+  binary = 1;
+
+  if (op == OP_SEXT)
+    binary = 0;
+  else if (op == OP_UEXT)
+    binary = 0;
+  else if (op == OP_SLICE)
+    binary = 0;
+  else if (op == OP_NOT)
+    binary = 0;
+  else if (op == OP_INC)
+    binary = 0;
+  else if (op == OP_DEC)
+    binary = 0;
+  else if (op == OP_NEG)
+    binary = 0;
+
+  nid  = get_nid(line);
+  nid1 = get_nid(get_arg1(line));
+
+  a = (uint64_t*) sym_eval(get_arg1(line));
+
+  m = choice_count(a);
+
+  if (m == 0)
+    return (uint64_t*) 0;
+
+  x = choice_of(a);
+
+  n = 1;
+
+  if (binary) {
+    if (get_arg1(line) == get_arg2(line))
+      return (uint64_t*) 0;
+
+    nid2 = get_nid(get_arg2(line));
+
+    b = (uint64_t*) sym_eval(get_arg2(line));
+
+    n = choice_count(b);
+
+    if (n == 0)
+      return (uint64_t*) 0;
+
+    y = choice_of(b);
+  } else {
+    nid2 = nid1;
+
+    b = a;
+    y = (uint64_t*) 0;
+  }
+
+  if (m * n == 1)
+    return (uint64_t*) 0;
+
+  // of m * n pairs most are impossible if both choices are made by the same conditions
+
+  if (through_guards == (uint64_t*) 0) {
+    through_guards = zmalloc(MAX_CHOICES * MAX_CHOICES * sizeof(uint64_t));
+    through_values = zmalloc(MAX_CHOICES * MAX_CHOICES * sizeof(uint64_t));
+  }
+
+  value1 = *(sym_values + nid1);
+  value2 = *(sym_values + nid2);
+  stamp2 = *(sym_stamps + nid2);
+
+  pairs = 0;
+
+  i = 0;
+
+  while (i < m) {
+    if (x == (uint64_t*) 0)
+      gi = AIG_TRUE;
+    else {
+      gi = *(x + 2 * i + 1);
+
+      *(sym_values + nid1) = *(x + 2 * i + 2);
+    }
+
+    j = 0;
+
+    while (j < n) {
+      if (y == (uint64_t*) 0)
+        gj = AIG_TRUE;
+      else {
+        gj = *(y + 2 * j + 1);
+
+        *(sym_values + nid2) = *(y + 2 * j + 2);
+      }
+
+      if (conjuncts_disjoint(gi, gj) == 0) {
+        // the line is not evaluated yet, and not after this either
+
+        *(sym_stamps + nid) = 0;
+
+        constant = (uint64_t*) sym_eval(line);
+
+        *(sym_stamps + nid) = 0;
+
+        if (pairs == MAX_CHOICES * MAX_CHOICES)
+          constant = a;
+
+        if (bv_is_constant(constant)) {
+          *(through_guards + pairs) = aig_and(gi, gj);
+          *(through_values + pairs) = (uint64_t) constant;
+
+          pairs = pairs + 1;
+        } else {
+          // no choice between constants
+          pairs = 0;
+
+          j = n;
+          i = m;
+        }
+      }
+
+      j = j + 1;
+    }
+
+    i = i + 1;
+  }
+
+  *(sym_values + nid1) = value1;
+  *(sym_values + nid2) = value2;
+  *(sym_stamps + nid2) = stamp2;
+
+  if (pairs == 0)
+    return (uint64_t*) 0;
+
+  // the last constant where none of the others is
+
+  pairs = pairs - 1;
+
+  r = (uint64_t*) *(through_values + pairs);
+
+  while (pairs > 0) {
+    pairs = pairs - 1;
+
+    r = choice_ite(*(through_guards + pairs), (uint64_t*) *(through_values + pairs), r);
+  }
+
+  return r;
+}
+
+uint64_t address_values(uint64_t* index) {
+  // the constants that an address is one of on the path of the current
+  // frame, if it is not known in any other way, in address_guards and
+  // address_constants; 0 if it is a constant, they are too many, or
+  // there is no path
+
+  if (blast_chooses == 0)
+    return 0;
+
+  if (frame_guard == AIG_FALSE)
+    return 0;
+
+  if (address_guards == (uint64_t*) 0) {
+    address_guards    = zmalloc(MAX_CHOICES * sizeof(uint64_t));
+    address_constants = zmalloc(MAX_CHOICES * sizeof(uint64_t));
+  }
+
+  return path_values(index, frame_guard, address_guards, address_constants, MAX_CHOICES);
+}
+
+uint64_t* choice_read(uint64_t a, uint64_t* index) {
+  uint64_t* list;
+  uint64_t* r;
+  uint64_t i;
+
+  // a read at an address that is a choice between constants is a choice
+  // between reads at constants
+
+  list = (uint64_t*) 0;
+
+  if (blast_chooses)
+    if (bv_is_constant(index) == 0)
+      list = choice_of(index);
+
+  if (list == (uint64_t*) 0) {
+    i = address_values(index);
+
+    if (i == 0)
+      return arr_read(a, index);
+
+    // true on the path only: a choice as bv_ite builds it, and not known to be one
+
+    i = i - 1;
+
+    r = arr_read(a, (uint64_t*) *(address_constants + i));
+
+    while (i > 0) {
+      i = i - 1;
+
+      r = bv_ite(*(address_guards + i), arr_read(a, (uint64_t*) *(address_constants + i)), r);
+    }
+
+    return r;
+  }
+
+  i = *list - 1;
+
+  r = arr_read(a, (uint64_t*) *(list + 2 * i + 2));
+
+  while (i > 0) {
+    i = i - 1;
+
+    r = choice_ite(*(list + 2 * i + 1), arr_read(a, (uint64_t*) *(list + 2 * i + 2)), r);
+  }
+
+  return r;
+}
+
+uint64_t choice_write(uint64_t a, uint64_t* index, uint64_t* value) {
+  uint64_t* list;
+  uint64_t r;
+  uint64_t i;
+
+  // a write at an address that is a choice between constants is a choice
+  // between writes at constants
+
+  list = (uint64_t*) 0;
+
+  if (blast_chooses)
+    if (bv_is_constant(index) == 0)
+      list = choice_of(index);
+
+  if (list == (uint64_t*) 0) {
+    i = address_values(index);
+
+    if (i == 0)
+      return arr_write(a, index, value);
+
+    i = i - 1;
+
+    r = arr_write(a, (uint64_t*) *(address_constants + i), value);
+
+    while (i > 0) {
+      i = i - 1;
+
+      r = arr_ite(*(address_guards + i), arr_write(a, (uint64_t*) *(address_constants + i), value), r);
+    }
+
+    return r;
+  }
+
+  i = *list - 1;
+
+  r = arr_write(a, (uint64_t*) *(list + 2 * i + 2), value);
+
+  while (i > 0) {
+    i = i - 1;
+
+    r = arr_ite(*(list + 2 * i + 1), arr_write(a, (uint64_t*) *(list + 2 * i + 2), value), r);
+  }
+
+  return r;
+}
+
 uint64_t sym_bit(uint64_t* line) {
   // literal of a Boolean line in the current frame, true or false if it is known
   return aig_known(bv_lit((uint64_t*) sym_eval(line), 0));
@@ -6974,6 +7578,18 @@ uint64_t sym_eval(uint64_t* line) {
 
   op = get_op(line);
 
+  if (blast_chooses)
+    if (is_bitvector(get_sid(line))) {
+      value = (uint64_t) choice_through(line);
+
+      if (value != 0) {
+        *(sym_values + nid) = value;
+        *(sym_stamps + nid) = sym_frame;
+
+        return value;
+      }
+    }
+
   if (op == OP_STATE)
     value = *(sym_states + nid);
   else if (op == OP_INPUT)
@@ -6990,11 +7606,11 @@ uint64_t sym_eval(uint64_t* line) {
     else if (is_array(get_sid(line)))
       value = arr_ite(c, sym_eval(get_arg2(line)), sym_eval(get_arg3(line)));
     else
-      value = (uint64_t) bv_ite(c, (uint64_t*) sym_eval(get_arg2(line)), (uint64_t*) sym_eval(get_arg3(line)));
+      value = (uint64_t) choice_ite(c, (uint64_t*) sym_eval(get_arg2(line)), (uint64_t*) sym_eval(get_arg3(line)));
   } else if (op == OP_READ)
-    value = (uint64_t) arr_read(sym_eval(get_arg1(line)), (uint64_t*) sym_eval(get_arg2(line)));
+    value = (uint64_t) choice_read(sym_eval(get_arg1(line)), (uint64_t*) sym_eval(get_arg2(line)));
   else if (op == OP_WRITE)
-    value = arr_write(sym_eval(get_arg1(line)), (uint64_t*) sym_eval(get_arg2(line)), (uint64_t*) sym_eval(get_arg3(line)));
+    value = choice_write(sym_eval(get_arg1(line)), (uint64_t*) sym_eval(get_arg2(line)), (uint64_t*) sym_eval(get_arg3(line)));
   else if (op == OP_SEXT)
     value = (uint64_t) bv_ext((uint64_t*) sym_eval(get_arg1(line)), (uint64_t) get_arg2(line), 1);
   else if (op == OP_UEXT)
@@ -7101,6 +7717,7 @@ uint64_t sym_eval(uint64_t* line) {
   if (blast_asks)
     if (is_bitvector(get_sid(line)))
       value = (uint64_t) ask((uint64_t*) value);
+
 
   *(sym_values + nid) = value;
   *(sym_stamps + nid) = sym_frame;
@@ -7780,7 +8397,18 @@ uint64_t same_known_elements(uint64_t a, uint64_t b) {
     y = arr_read(b, index);
 
     if (x != y) {
-      if (bv_is_constant(x))
+      if (blast_chooses) {
+        // a constant here and another there is a choice between the two,
+        // if these are not too many
+
+        if (choice_count(x) == 0) {
+          if (choice_count(y) != 0)
+            return 0;
+        } else if (choice_count(y) == 0)
+          return 0;
+        else if (choice_count(x) + choice_count(y) > MAX_CHOICES)
+          return 0;
+      } else if (bv_is_constant(x))
         return 0;
       else if (bv_is_constant(y))
         return 0;
@@ -7980,9 +8608,51 @@ uint64_t check_bads(uint64_t guard) {
   return found;
 }
 
+uint64_t path_values(uint64_t* value, uint64_t guard, uint64_t* guards, uint64_t* values, uint64_t most) {
+  uint64_t* constant;
+  uint64_t rest;
+  uint64_t e;
+  uint64_t n;
+
+  // the constants that a word is a choice between in the worlds of a
+  // guard, by asking the loop for a world of the guard, taking the value
+  // of the word in it, and asking again without the worlds in which the
+  // word has that value; returns their number, 0 if the word is a
+  // constant or they are too many. This is true on the path only and not
+  // remembered.
+
+  if (bv_is_constant(value))
+    return 0;
+
+  n = 0;
+
+  rest = guard;
+
+  while (aig_solve(rest)) {
+    if (n == most)
+      return 0;
+
+    constant = bv_constant(bv_model(value), *value);
+
+    e = bv_eq(value, constant);
+
+    *(guards + n) = e;
+    *(values + n) = (uint64_t) constant;
+
+    n = n + 1;
+
+    words_asked_on_paths = words_asked_on_paths + 1;
+
+    rest = aig_and(rest, aig_not(e));
+  }
+
+  return n;
+}
+
 void path_successors(uint64_t guard, uint64_t* states) {
   uint64_t nid;
   uint64_t* line;
+  uint64_t* choice;
   uint64_t* successor;
   uint64_t slot;
   uint64_t value;
@@ -8018,6 +8688,29 @@ void path_successors(uint64_t guard, uint64_t* states) {
           cases_visited  = 0;
 
           sym_cases(get_arg2(line), AIG_TRUE);
+
+          if (cases_constant == 0)
+            // not a choice between constants as a whole: no case may be taken for all
+            number_of_cases = 0;
+
+          if (number_of_cases == 0)
+            if (blast_chooses) {
+              // not by the lines of the model, but its value may be known to be one
+
+              choice = choice_of((uint64_t*) sym_eval(get_arg2(line)));
+
+              if (choice != (uint64_t*) 0) {
+                while (number_of_cases < *choice) {
+                  *(case_guards + number_of_cases) = *(choice + 2 * number_of_cases + 1);
+                  *(case_values + number_of_cases) = *(choice + 2 * number_of_cases + 2);
+
+                  number_of_cases = number_of_cases + 1;
+                }
+              } else if (control_known)
+                if (slot == control_slot)
+                  // where the path is must be known: the loop is asked
+                  number_of_cases = path_values((uint64_t*) sym_eval(get_arg2(line)), guard, case_guards, case_values, MAX_CASES);
+            }
         }
 
         if (number_of_cases > 1) {
@@ -8157,6 +8850,8 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
   frame_steps = steps;
   frame_cases = cases;
 
+  frame_guard = guard;
+
   unconstrained = guard;
 
   // one step of a path: its frame, its constraints, its bad states, and its
@@ -8219,8 +8914,12 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
       guard = AIG_FALSE;
   }
 
+  frame_guard = guard;
+
   if (guard != AIG_FALSE)
     path_successors(guard, states);
+
+  frame_guard = AIG_FALSE;
 
   return n;
 }
@@ -8633,6 +9332,9 @@ void print_bmc_statistics() {
 
   if (path_joins)
     printf("%s: %lu paths joined\n", selfie_name, joined_paths);
+
+  if (blast_chooses)
+    printf("%s: %lu words are a choice between constants, %lu values asked for on a path\n", selfie_name, words_chosen, words_asked_on_paths);
 
   if (blast_asks)
     printf("%s: %lu words asked, %lu are constants\n", selfie_name, words_asked, words_answered);
@@ -9385,6 +10087,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     blast_cancels = value;
   else if (string_compare(name, "ask"))
     blast_asks = value;
+  else if (string_compare(name, "choose"))
+    blast_chooses = value;
   else if (string_compare(name, "join"))
     path_joins = value;
   else if (string_compare(name, "wait"))

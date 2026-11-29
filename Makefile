@@ -480,7 +480,7 @@ bmc: bitr selfie riscr rotor
 	    if [ $$x = m ]; then run="./selfie -l $$b.m -m 1"; model=$$b-rotorized-riscuonly.btor2; isa=-riscuonly; \
 	    else run="./riscr -l $$b.r -m 1"; model=$$b-rotorized-riscr.btor2; isa=; fi; \
 	    ./rotor -l $$b.$$x - 0 -Pnobadexitcode -Pgoodexitcode -heapallowance 2097152 -stackallowance 65536 $$isa > /dev/null || exit 1; \
-	    for w in "-no wait" "-O wait"; do \
+	    for w in "-no wait" "-O wait" "-O choose"; do \
 	    bad=$$(./bitr $$model -l $$b.$$x -bmc 5000 $$w -w $$b.witness | sed -n 's/.*: bad core-0-\([a-z-]*\) after \([0-9]*\) instructions/\1 \2/p' | head -1); \
 	    [ -n "$$bad" ] || { echo "$$model: no bad state found"; exit 1; }; \
 	    out=$$($$run < $$b.witness 2>&1); \
@@ -612,7 +612,8 @@ families := sum-1-1 sum-2-4 password-1-1 password-2-1 loop-1-1 loop-4-1 branch-1
 # and the model checker counts what the reference counts, by paths and regions
 # instead of by worlds, and what the families are built to have at sizes of up to
 # 128 open bits, as RISC-U and as RISC-R, with and without joining paths and with paths
-# that wait; with wait it also counts the same within a bound that paths reach;
+# that wait, and where a word may be a choice between constants (choose); with wait and with
+# choose it also counts the same within a bound that paths reach;
 # on the symbolic examples and on branch the model checker keeps the ledger of paths, and has
 # no count if the worlds that are bad, halted, constrained, and open are not all worlds
 count: bitr selfie riscr rotor
@@ -634,11 +635,15 @@ count: bitr selfie riscr rotor
 	  sed -n 's/.*: world [0-9]*: bad \(.*\) after \([0-9]*\) instructions/\1 \2/p' $$b.count | sort -u > $$b.worlds; \
 	  for k in 150 300; do \
 	    ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -ledger $(over-riscu) | grep ": count " > bitr-count.txt; \
-	    ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -ledger $(over-riscu) -O wait | grep ": count " | cmp -s - bitr-count.txt || \
-	      { echo "$$b: with wait the model checker does not count the same as RISC-U within $$k instructions"; exit 1; }; \
+	    for o in "-O wait" "-O choose" "-O wait -O choose"; do \
+	      ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -ledger $(over-riscu) $$o | grep ": count " | cmp -s - bitr-count.txt || \
+	        { echo "$$b: with $$o the model checker does not count the same as RISC-U within $$k instructions"; exit 1; }; \
+	    done; \
 	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -ledger $(over-riscr) | grep ": count " > bitr-count.txt; \
-	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -ledger $(over-riscr) -O wait | grep ": count " | cmp -s - bitr-count.txt || \
-	      { echo "$$b: with wait the model checker does not count the same as RISC-R within $$((4 * k)) instructions"; exit 1; }; \
+	    for o in "-O wait" "-O choose"; do \
+	      ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -ledger $(over-riscr) $$o | grep ": count " | cmp -s - bitr-count.txt || \
+	        { echo "$$b: with $$o the model checker does not count the same as RISC-R within $$((4 * k)) instructions"; exit 1; }; \
+	    done; \
 	  done; \
 	  case "$$u$$r" in \
 	    *to*) \
@@ -706,6 +711,13 @@ count: bitr selfie riscr rotor
 	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 $$led $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -O wait | grep -q ": count $$c of " || \
 	    { echo "$$b: the model checker with wait does not count $$c as RISC-R"; exit 1; }; \
 	  echo "$$b: the same count with wait, with$$(sed -n 's/.*: \([0-9]* paths forked\).*/ \1/p' bitr-count.txt) as RISC-U"; \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 $$led $$over -zero input-buffer -O choose | grep -q ": count $$c of " || \
+	    { echo "$$b: the model checker with choose does not count $$c as RISC-U"; exit 1; }; \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 $$led $$over -zero input-buffer -O wait -O choose | grep -q ": count $$c of " || \
+	    { echo "$$b: the model checker with wait and choose does not count $$c as RISC-U"; exit 1; }; \
+	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 $$led $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -O choose | grep -q ": count $$c of " || \
+	    { echo "$$b: the model checker with choose does not count $$c as RISC-R"; exit 1; }; \
+	  echo "$$b: the same count with choose"; \
 	done
 	for x in sum-2-0-0-4 factor-1-156-180-1; do \
 	  c=$${x##*-}; b=examples/entropy/$${x%%-*}-$$(echo $$x | cut -d- -f2); first=$$(echo $$x | cut -d- -f3); second=$$(echo $$x | cut -d- -f4); \
