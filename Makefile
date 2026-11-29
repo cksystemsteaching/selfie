@@ -596,13 +596,19 @@ over-riscr := -over input-tapes 0 8 -zero input-tapes -fix tape-ends 0 1 -zero t
 
 model-options := -Pnobadexitcode -Pgoodexitcode -heapallowance 2097152 -stackallowance 65536
 
+# the families of examples/entropy at sizes that only the model checker counts, by paths: family, size, count
+counted := branch-4-268435456 branch-8-72057594037927936 sum-8-120 sum-16-816 password-8-1
+
 # the families of examples/entropy at the sizes that are checked: family, size, count
 families := sum-1-1 sum-2-4 password-1-1 password-2-1 loop-1-1 loop-4-1 branch-1-128 branch-2-16384 factor-1-2
 
 # The reference refuses a model with an open state that is not declared, counts
 # what bitr enumerates on the symbolic examples, the same as RISC-U and as RISC-R,
 # counts what the families of examples/entropy are built to have, also where a
-# program reads twice, a byte each, a word of the tape per read, and runs on mipster
+# program reads twice, a byte each, a word of the tape per read, and runs on mipster;
+# and the model checker counts what the reference counts, by paths and regions
+# instead of by worlds, and what the families are built to have at sizes of up to
+# 128 open bits, as RISC-U and as RISC-R
 count: bitr selfie riscr rotor
 	b=examples/symbolic/division-by-zero-3-35; \
 	./selfie -c $$b.c -o $$b.m > /dev/null && \
@@ -627,6 +633,9 @@ count: bitr selfie riscr rotor
 	      echo "$$b: count $$u as RISC-U and $$r as RISC-R of 256 worlds, open at 5000 instructions, with the bad state bitr finds" ;; \
 	    *) \
 	      [ "$$u" = "$$r" ] || { echo "$$b: count $$u as RISC-U and $$r as RISC-R"; exit 1; }; \
+	      cu=$$(./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5001 -count $(over-riscu) | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
+	      cr=$$(./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 5001 -count $(over-riscr) | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
+	      [ "$$cu" = "$$u" ] && [ "$$cr" = "$$u" ] || { echo "$$b: the reference counts $$u, the model checker $$cu as RISC-U and $$cr as RISC-R"; exit 1; }; \
 	      ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000 -all > $$b.bitr; \
 	      sed -n 's/.*: bad \(.*\) after \([0-9]*\) instructions/\1 \2/p' $$b.bitr | sort -u | comm -13 - $$b.worlds | grep -q . && \
 	        { echo "$$b: the reference reaches a bad state that bitr does not"; exit 1; }; \
@@ -654,6 +663,21 @@ count: bitr selfie riscr rotor
 	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -k 20000 $(over-riscr) | grep "count $$c of " || \
 	      { echo "$$b: the count as RISC-R is not $$c"; exit 1; }; \
 	  fi; \
+	done
+	for x in $(counted); do \
+	  f=$${x%%-*}; c=$${x##*-}; n=$${x#*-}; n=$${n%-*}; \
+	  b=examples/entropy/$$f-$$n; \
+	  sed "s/n = 1; \/\/ size/n = $$n; \/\/ size/" examples/entropy/$$f.c > $$b.c; \
+	  case $$f in factor) bytes=$$((2 * n)) ;; *) bytes=$$n ;; esac; \
+	  over=; tape=; i=0; while [ $$i -lt $$bytes ]; do over="$$over -over input-buffer $$i 8"; tape="$$tape -over input-tapes $$i 8"; i=$$((i + 1)); done; \
+	  ./selfie -c $$b.c -o $$b.m > /dev/null && \
+	  ./riscr -l $$b.m -history 1 -t $$b.r > /dev/null && \
+	  ./rotor -l $$b.m - 0 $(model-options) -bytestoread $$bytes -riscuonly > /dev/null && \
+	  ./rotor -l $$b.r - 0 $(model-options) > /dev/null || exit 1; \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 -count $$over -zero input-buffer | grep ": count $$c of " || \
+	    { echo "$$b: the model checker does not count $$c as RISC-U"; exit 1; }; \
+	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 -count $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer | grep ": count $$c of " || \
+	    { echo "$$b: the model checker does not count $$c as RISC-R"; exit 1; }; \
 	done
 	for x in sum-2-0-0-4 factor-1-156-180-1; do \
 	  c=$${x##*-}; b=examples/entropy/$${x%%-*}-$$(echo $$x | cut -d- -f2); first=$$(echo $$x | cut -d- -f3); second=$$(echo $$x | cut -d- -f4); \

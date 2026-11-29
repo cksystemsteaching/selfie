@@ -776,6 +776,10 @@ void     init_paths();
 void     add_next_path(uint64_t guard, uint64_t* states);
 uint64_t check_bads(uint64_t guard, uint64_t t);
 
+uint64_t* declared_bits(uint64_t* state_nid, uint64_t index, uint64_t width);
+uint64_t* count_formula(uint64_t root);
+void      print_path_count();
+
 uint64_t bmc();
 void     print_bmc_statistics();
 
@@ -833,6 +837,15 @@ uint64_t* fork_guards = (uint64_t*) 0;
 uint64_t* fork_values = (uint64_t*) 0;
 
 uint64_t blocked = 1; // literal that excludes all witnesses found so far
+
+// counting: how many worlds reach a bad state, over the bits declared
+
+uint64_t counting_paths = 0; // count the worlds that reach a bad state instead of listing them
+
+uint64_t* path_found = (uint64_t*) 0; // worlds that reach a bad state, on all paths so far
+uint64_t* path_open  = (uint64_t*) 0; // worlds on paths that reached the bound
+
+uint64_t bad_any = 0; // literal that is true iff some bad state holds in the current frame
 
 uint64_t forked_paths = 0;
 uint64_t halted_paths = 0;
@@ -3510,7 +3523,7 @@ uint64_t* arr_element(uint64_t a, uint64_t index) {
     element = (uint64_t*) *(elements + index);
 
     if (element == (uint64_t*) 0) {
-      element = bv_fresh(*(arr_ew + a));
+      element = declared_bits((uint64_t*) *(arr_x + a), index, *(arr_ew + a));
 
       *(elements + index) = (uint64_t) element;
     }
@@ -4033,12 +4046,6 @@ void check_declarations() {
     bits_over = bits_over + *(over_bits + i);
 
     i = i + 1;
-  }
-
-  if (bits_over > MAX_BITS_OVER) {
-    printf("%s: %lu bits are more than the %lu the reference counts over\n", selfie_name, bits_over, MAX_BITS_OVER);
-
-    exit(EXITCODE_BADARGUMENTS);
   }
 
   i = 0;
@@ -6900,7 +6907,7 @@ void sym_init(uint64_t all_symbolic) {
 
         if (is_bitvector(get_sid(line))) {
           if (*(sym_free + nid))
-            *(sym_states + nid) = (uint64_t) bv_fresh(width_of(line));
+            *(sym_states + nid) = (uint64_t) declared_bits(line, 0, width_of(line));
           else
             *(sym_states + nid) = (uint64_t) bv_constant(get_state(line), width_of(line));
 
@@ -7292,6 +7299,18 @@ uint64_t check_bads(uint64_t guard, uint64_t t) {
       nid = nid + 1;
     }
 
+    bad_any = any;
+
+    if (counting_paths) {
+      // how many worlds of the path are in a bad state now, and no question
+      // which: the worlds of the paths are disjoint, and so are the worlds
+      // of a path that reach a bad state in different frames, since the
+      // path goes on without them
+      count_add(path_found, count_formula(aig_and(guard, any)));
+
+      return aig_and(guard, any) != AIG_FALSE;
+    }
+
     if (aig_solve(aig_and(aig_and(guard, blocked), any))) {
       nid = 1;
 
@@ -7414,7 +7433,16 @@ uint64_t bmc() {
 
       found = found + n;
 
-      if (n > 0) {
+      if (counting_paths) {
+        if (n > 0) {
+          // the path goes on with the worlds that are in no bad state
+
+          guard = aig_and(guard, aig_not(bad_any));
+
+          if (not(aig_solve(guard)))
+            guard = AIG_FALSE;
+        }
+      } else if (n > 0) {
         if (stop_at_first)
           return found;
 
@@ -7599,11 +7627,202 @@ uint64_t bmc() {
       if (t >= max_steps) {
         printf("%s: bound of %lu instructions reached on %lu paths\n", selfie_name, max_steps, number_of_paths);
 
+        if (counting_paths) {
+          // the worlds of these paths are open: they may still reach a bad state
+
+          p = 0;
+
+          while (p < number_of_paths) {
+            count_add(path_open, count_formula(*(path_guards + p)));
+
+            p = p + 1;
+          }
+        }
+
         number_of_paths = 0;
       }
   }
 
+  if (counting_paths)
+    print_path_count();
+
   return found;
+}
+
+uint64_t* declared_bits(uint64_t* state_nid, uint64_t index, uint64_t width) {
+  uint64_t* r;
+  uint64_t value;
+  uint64_t bits;
+  uint64_t i;
+
+  // the bits of an open state, or of an element of one: all open, unless
+  // the state is declared; then its lowest bits are open if they are
+  // counted over, and the others are the bits of the value the element is
+  // fixed to, or zero
+
+  if (number_of_overs + number_of_fixed + number_of_zeros == 0)
+    return bv_fresh(width);
+
+  value = 0;
+
+  i = 0;
+
+  while (i < number_of_fixed) {
+    if (*(fixed_states + i) == (uint64_t) state_nid)
+      if (*(fixed_indices + i) == index)
+        value = *(fixed_values + i);
+
+    i = i + 1;
+  }
+
+  bits = 0;
+
+  i = 0;
+
+  while (i < number_of_overs) {
+    if (*(over_states + i) == (uint64_t) state_nid)
+      if (*(over_indices + i) == index)
+        bits = *(over_bits + i);
+
+    i = i + 1;
+  }
+
+  // the bits of the value, as a constant has them, with or without fold
+  r = bv_constant(value, width);
+
+  if (bits == 0)
+    return r;
+
+  value = (uint64_t) r;
+
+  r = bv_new(width);
+
+  i = 0;
+
+  while (i < width) {
+    if (i < bits)
+      bv_set(r, i, aig_input());
+    else
+      bv_set(r, i, bv_lit((uint64_t*) value, i));
+
+    i = i + 1;
+  }
+
+  return bv_intern(r);
+}
+
+uint64_t* count_formula(uint64_t root) {
+  uint64_t* count;
+  uint64_t whether;
+  uint64_t inputs;
+  uint64_t i;
+  uint64_t n;
+
+  // the number of worlds, over all bits counted over, in which root is true.
+  // The loop counts over the variables of the formula of root's cone, of
+  // which the inputs are bits counted over and all others are determined by
+  // them; every bit counted over that the cone does not reach doubles the
+  // count.
+
+  if (root == AIG_FALSE)
+    return new_count(0);
+
+  if (root == AIG_TRUE)
+    return count_of_power(bits_over);
+
+  sat_calls = sat_calls + 1;
+
+  cnf_build(root);
+
+  cnf_solver(root);
+
+  whether = asking_whether;
+
+  asking_whether = 0;
+
+  solve();
+
+  asking_whether = whether;
+
+  sat_total_variables = sat_total_variables + number_of_variables;
+  sat_total_clauses   = sat_total_clauses + number_of_clauses;
+  sat_total_conflicts = sat_total_conflicts + empty_regions;
+  sat_total_decisions = sat_total_decisions + undecided_regions;
+
+  if (number_of_variables > sat_max_variables)
+    sat_max_variables = number_of_variables;
+
+  if (ledgers_account() == 0) {
+    printf("%s: the ledger of a count does not account for all worlds\n", selfie_name);
+
+    exit(EXITCODE_SYSTEMERROR);
+  }
+
+  inputs = 0;
+
+  i = 0;
+
+  while (i < cone_size) {
+    n = *(cone_nodes + i);
+
+    if (aig_is_input(n))
+      if (2 * n != aig_zero)
+        // the input that stands for false is no bit counted over
+        inputs = inputs + 1;
+
+    i = i + 1;
+  }
+
+  if (inputs > bits_over) {
+    printf("%s: a formula has %lu open bits, %lu are counted over\n", selfie_name, inputs, bits_over);
+
+    exit(EXITCODE_SYSTEMERROR);
+  }
+
+  count = count_of_ledger(ledger_full);
+
+  if (count_mantissa(count) > 0)
+    *(count + 1) = *(count + 1) + bits_over - inputs;
+
+  return count;
+}
+
+void print_path_count() {
+  uint64_t* total;
+  uint64_t* top;
+
+  // the count is between the worlds found and the worlds found plus the
+  // worlds on paths that reached the bound
+
+  total = count_of_power(bits_over);
+
+  printf("%s: count ", selfie_name);
+  print_count(path_found);
+
+  if (count_mantissa(path_open) > 0) {
+    top = new_count(0);
+
+    count_add(top, path_found);
+    count_add(top, path_open);
+
+    printf(" to ");
+    print_count(top);
+  } else
+    top = path_found;
+
+  printf(" of ");
+  print_count(total);
+  printf(" worlds, entropy ");
+  print_entropy(path_found);
+
+  if (top != path_found) {
+    printf(" to ");
+    print_entropy(top);
+  }
+
+  printf(" of ");
+  print_entropy(total);
+  printf(" bits\n");
 }
 
 void print_bmc_statistics() {
@@ -8482,6 +8701,12 @@ uint64_t bitr() {
         return EXITCODE_BADARGUMENTS;
     } else if (string_compare(argument, "-all"))
       stop_at_first = 0;
+    else if (string_compare(argument, "-count")) {
+      // with -bmc: count the worlds that reach a bad state, over the bits declared
+      counting_paths = 1;
+
+      stop_at_first = 0;
+    }
     else if (string_compare(argument, "-v")) {
       verbose = verbose + 1;
 
@@ -8582,10 +8807,47 @@ uint64_t bitr() {
   if (input_file != (char*) 0)
     load_input(input_file);
 
+  if (counting_paths) {
+    // counting by the model checker needs the model checker and what to count over
+    if (checking_bmc == 0)
+      return EXITCODE_BADARGUMENTS;
+
+    if (number_of_overs + number_of_fixed + number_of_zeros == 0)
+      return EXITCODE_BADARGUMENTS;
+  }
+
+  if (checking_bmc)
+    if (number_of_overs + number_of_fixed + number_of_zeros > 0) {
+      // the model checker on the worlds declared
+      collect_lines();
+
+      check_declarations();
+
+      printf("%s: %lu bits are open\n", selfie_name, bits_over);
+
+      path_found = new_count(0);
+      path_open  = new_count(0);
+
+      bmc();
+
+      print_bmc_statistics();
+
+      printf("%s: ################################################################################\n", selfie_name);
+
+      return EXITCODE_NOERROR;
+    }
+
   if (number_of_overs + number_of_fixed + number_of_zeros > 0) {
     collect_lines();
 
     check_declarations();
+
+    // the reference enumerates
+    if (bits_over > MAX_BITS_OVER) {
+      printf("%s: %lu bits are more than the %lu the reference counts over\n", selfie_name, bits_over, MAX_BITS_OVER);
+
+      exit(EXITCODE_BADARGUMENTS);
+    }
 
     take_snapshot();
 
