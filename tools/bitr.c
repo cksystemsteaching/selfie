@@ -9,42 +9,48 @@ in Austria. For further information and code please refer to:
 
 selfie.cs.uni-salzburg.at
 
-Bitr is a bounded model checker for BTOR2 models in C*, built up in
-layers, see bitr.md. It reads BTOR2 and nothing else: models come from
-rotor, programs and input enter only as initial state through its
-loaders. The first layer is a parser for the BTOR2 subset rotor emits,
-loaders that put an ELF binary into the code and data segments and a
-file onto the input tape of a model, and a concrete simulator that runs
-a model step by step until it halts, hits a bad state, or violates a
-constraint. The model data structure and the evaluator are
-tools/btor2.h, shared with rotor.
+Bitr is a bounded model checker for BTOR2 models in C*, on one
+principle: every question it answers is a count, and its one solver is
+a loop that brackets a set of cases and splits it where the bracket is
+undecided. See bitr.md for the principle, the theorem, and the switches.
 
-The second layer is symbolic: a bit-blaster from BTOR2 to an
-and-inverter graph with constant folding and structural hashing, a
-CDCL SAT solver, a bounded model checker that follows the control
-flow of the model path by path and asks the solver only where a path
-forks or may reach a bad state, and a prover that one model undoes
-another, by cases over all choices the two models make.
+Bitr reads BTOR2 and nothing else: models come from rotor, programs and
+input enter only as initial state through its loaders. It has, in this
+order, a parser for the BTOR2 subset rotor emits; loaders that put an
+ELF binary into the code and data segments and a file onto the input
+tape of a model; a concrete simulator that runs a model step by step
+until it halts, hits a bad state, or violates a constraint; a
+bit-blaster from BTOR2 to an and-inverter graph with constant folding
+and structural hashing; the arithmetic of counts; the reference, which
+counts by running the simulator on every value of declared bits; the
+loop, with its bracket, its estimate, a ledger, and a trace; a bounded
+model checker that follows the control flow of the model path by path
+and asks the loop only where a path forks or may reach a bad state;
+and a prover that one model undoes another, by cases over all choices
+the two models make. The model data structure and the evaluator are
+tools/btor2.h, shared with rotor.
 
 Usage: bitr model.btor2 [ -l binary ] [ -i file ] [ -k steps ] [ -p ]
        bitr model.btor2 [ -l binary ] -bmc steps [ -all ] [ -w file ] [ -dimacs prefix limit ] [ -v ]
        bitr model.btor2 -identity inverse.btor2 [ -k steps ] [ -all ] [ -v ]
-       bitr -sat file.cnf
+       bitr model.btor2 [ -l binary ] [ -k steps ] { -over state index bits | -fix state index value | -zero state } [ -v ]
+       bitr -cnf formula { -first | -count | -reference | -O0 | -O switch | -no switch | -trace file }
+       bitr -sat formula
 
 -l loads the code and data of binary into the model's code and data
 segment states, checking them against words the model holds already;
 -i puts file onto the model's input tape (RISC-R) or input buffer
 (RISC-U); -k bounds the number of steps; -p prints the program counter
-at every step. Bitr reports the first bad state or violated
-constraint and the number of instructions executed until then.
+at every step. Bitr reports the first bad state or violated constraint
+and the number of instructions executed until then.
 
 -bmc checks all inputs at once: state that the model leaves
-uninitialized and no loader fills is free. Bitr reports the first
+uninitialized and no loader fills is open. Bitr reports the first
 bad state reachable within the given number of steps with an input
 that reaches it, which -w writes to a file to replay in an emulator;
 -all reports a bad state for every such input and whether all other
-inputs halt; -dimacs writes each SAT instance with at most limit
-variables as prefix-n.cnf; -v reports progress.
+inputs halt; -dimacs writes each formula with at most limit variables
+as prefix-n.cnf; -v reports progress.
 
 -identity proves that steps of the model followed by as many steps
 of the inverse model lead back to the state they started in, for
@@ -52,7 +58,17 @@ every state that satisfies the constraints of the model and is not
 bad; the models share their states by name. One step is the default.
 Bitr reports the first state it finds not restored, with -all all.
 
--sat runs the CDCL solver on a DIMACS CNF file.
+-over, -fix, and -zero declare the open bits of a model and have the
+reference count the worlds in which a bad state is reached: the lowest
+bits of an element counted over, an element fixed to a value, all
+other bits of a state zero. An open state that is not declared is
+refused.
+
+-cnf runs the loop on a formula in DIMACS format and reports the count
+of its worlds, or with -first whether it has one; -reference counts by
+enumeration; -O and -no turn a switch of the loop on and off, also for
+-bmc and -identity, and -O0 all of them off; -trace writes the run as a
+file that tests/bitr-trace.c replays. -sat is -cnf with -first.
 */
 
 // *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~
@@ -620,7 +636,7 @@ uint64_t BRACKET_UNIT      = 3; // a clause has one open literal and no true one
 // ------------------------ GLOBAL VARIABLES -----------------------
 
 uint64_t bracket_propagates = 1; // switch propagate: unit propagation
-uint64_t bracket_pure       = 1; // switch pure: pure literals, only if asking whether
+uint64_t bracket_pure       = 0; // switch pure: pure literals, only if asking whether; off unless asked for
 uint64_t bracket_learns     = 1; // switch learn: a clause from every region found empty
 uint64_t bracket_reduces    = 1; // switch reduce: learned clauses are forgotten again
 uint64_t bracket_watches    = 1; // switch watch: look only at clauses of which a watched literal became false
@@ -8418,6 +8434,20 @@ uint64_t bitr() {
         return EXITCODE_BADARGUMENTS;
 
       declare_zero(get_argument());
+    } else if (string_compare(argument, "-O")) {
+      // a switch of the loop, on
+      if (number_of_remaining_arguments() == 0)
+        return EXITCODE_BADARGUMENTS;
+
+      if (set_switch(get_argument(), 1) == 0)
+        return EXITCODE_BADARGUMENTS;
+    } else if (string_compare(argument, "-no")) {
+      // a switch of the loop, off
+      if (number_of_remaining_arguments() == 0)
+        return EXITCODE_BADARGUMENTS;
+
+      if (set_switch(get_argument(), 0) == 0)
+        return EXITCODE_BADARGUMENTS;
     }
     else if (string_compare(argument, "-w")) {
       if (number_of_remaining_arguments() > 0)

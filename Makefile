@@ -497,7 +497,7 @@ bmc: bitr selfie riscr rotor
 	[ $$(grep -c "bad core-0-good-exit-code" division-by-zero.bmc) = 1 ]
 	grep -q "halted after 107 instructions on all inputs that reach no bad state" division-by-zero.bmc
 
-# CDCL and babysat agree: on the instances in examples/sat and on every CNF with
+# The loop and babysat agree: on the instances in examples/sat and on every CNF with
 # at most 100 variables that bitr generates when model checking the symbolic examples, which is as far as
 # babysat's enumeration reaches
 cdcl: bitr babysat selfie rotor
@@ -512,9 +512,9 @@ cdcl: bitr babysat selfie rotor
 	n=0; for f in examples/sat/*.cnf examples/symbolic/*.cnf; do \
 	  a=$$(./babysat $$f | grep -o "is [un]*satisfiable"); \
 	  c=$$(./bitr -sat $$f | grep -o "is [un]*satisfiable"); \
-	  [ -n "$$a" ] && [ "$$a" = "$$c" ] || { echo "$$f: babysat says it $$a, CDCL says it $$c"; exit 1; }; \
+	  [ -n "$$a" ] && [ "$$a" = "$$c" ] || { echo "$$f: babysat says it $$a, the loop says it $$c"; exit 1; }; \
 	  n=$$((n + 1)); \
-	done; echo "$@: babysat and CDCL agree on $$n instances"
+	done; echo "$@: babysat and the loop agree on $$n instances"
 
 # Inverse after forward is the identity: proven symbolically by bitr for one step
 # of the RISC-R machine model from every state that satisfies the model's constraints, and forward after inverse
@@ -582,8 +582,9 @@ solver: bitr bitr-trace selfie rotor
 	n=0; for f in bitr-formulas/*.cnf; do \
 	  a=$$(./bitr -sat $$f -trace bitr.trace | grep -o "is [un]*satisfiable"); \
 	  [ -n "$$a" ] || { echo "$$f: no answer"; exit 1; }; \
-	  case "$$a" in "is unsatisfiable") c="count 0 of" ;; *) c="count at least" ;; esac; \
-	  ./bitr-trace $$f bitr.trace | grep -q "replays to $$c" || { echo "$$f: the trace does not replay to that it $$a"; exit 1; }; \
+	  c=$$(./bitr-trace $$f bitr.trace | sed -n 's/.* replays to count \(.*\) worlds, with .*/\1/p'); \
+	  case "$$c" in "") r="does not replay" ;; "0 of "*) r="is unsatisfiable" ;; *) r="is satisfiable" ;; esac; \
+	  [ "$$a" = "$$r" ] || { echo "$$f: the loop says it $$a, its trace that it $$r"; exit 1; }; \
 	  n=$$((n + 1)); \
 	done; echo "$@: the loop answers $$n formulas of model checking, and every answer replays"
 
@@ -711,7 +712,7 @@ ledger: bitr bitr-trace babysat selfie rotor
 	  done; \
 	  case "$$c" in "0 of"*) [ "$$a" = "is unsatisfiable" ] ;; *) [ "$$a" = "is satisfiable" ] ;; esac || \
 	    { echo "$$f: the count is $$c, but bitr says it $$a"; exit 1; }; \
-	  for o in "-first" "-first -limits 4 8" "-first -no jump" "-first -no watch" "-first -no jump -no watch" "-first -no restart" "-first -no branch" "-first -no phase" "-first -no reduce" "-first -no pure" "-first -no learn" "-first -no propagate" "-first -O0"; do \
+	  for o in "-first" "-first -limits 4 8" "-first -no jump" "-first -no watch" "-first -no jump -no watch" "-first -no restart" "-first -no branch" "-first -no phase" "-first -no reduce" "-first -O pure" "-first -O pure -no jump" "-first -no learn" "-first -no propagate" "-first -O0"; do \
 	    if [ $$v -gt 20 ]; then case "$$o" in *propagate|*O0) continue ;; esac; fi; \
 	    ./bitr -cnf $$f $$o -trace bitr.trace > bitr-ledger.txt; \
 	    grep -q "ledger: .* open: a" bitr-ledger.txt && [ "$$(grep -o 'is [un]*satisfiable' bitr-ledger.txt)" = "$$a" ] || \
