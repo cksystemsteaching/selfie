@@ -56,7 +56,38 @@ If T is only a function, |T^(k+1)(I)| ≤ |T^k(I)| ≤ |I|: the entropy of the s
 
 RISC-R's step is a bijection on the states that satisfy the constraints of rotor's model, proven by bitr for all states (`make identity`), but for `exit`, which stops in place. RISC-U's step erases, and riscr's translation moves what it erases onto a history stack, which is what makes the translated step a bijection: the history is the erased entropy, kept.
 
-None of this is new. Theorem 1 and 2 are the self-reducibility of satisfiability and counting as search (Davis, Logemann, Loveland; Bacchus, Dalmao, Pitassi 2003; Jerrum, Valiant, Vazirani 1986), Theorem 3 is that a permutation preserves cardinality. What bitr adds is that the statements are executable: one loop, the known solvers as settings of it, and a ledger and a checker of traces that hold every run to Theorem 1.
+### Direction: the loop on a model
+
+A formula is a relation: constraints without an order, and a region of it can turn out to be empty by following them. A model is a function. Its step maps a state to the next state, and its open bits are bits of the initial state, so the state after any number of steps is a function of the world. That is the one difference in principle between solving a formula and exploring a model, and everything a path-by-path checker does rests on it: following a model forward is evaluation, which neither splits a region nor empties it. Only a condition on the state does: a bad state, a constraint, the bound, and where the estimate wants it, a choice of the next state.
+
+Let T be the step, s_t(w) = T^t(s_0(w)) the state of world w after t steps, B the bad states, C the states that satisfy the constraints, and k the bound. Every world is exactly one of four things: *bad*, if its run reaches a bad state within k steps without violating a constraint on the way; *constrained*, if it violates a constraint first; *halted*, if it reaches a state that the step does not change, without either; and *open* otherwise, when it is still running at the bound.
+
+A **path** is a region given by a **guard**, any condition on the open bits, with a number of steps n(w) and a state for each of its worlds w, such that the state is s_n(w)(w) and the run of w was neither bad nor constrained before. A region of the loop, bits fixed, is a guard; a path of symbolic execution, branch conditions fixed, is a guard too, over bits that are derived. The **frontier** is a set of paths, and the **ledger of paths** a set of regions, each entered as bad, constrained, halted, or open.
+
+```
+explore(model)
+  frontier = { the path of all worlds, in the initial state, after 0 steps }
+  while the frontier is not empty
+    path = estimate(frontier)
+    enter the worlds of path that are at the bound as open, violate a constraint as constrained, are in a bad state as bad
+    if the step does not change the state of path
+      enter path as halted
+    else
+      evaluate the step on path, and split it where the estimate says so
+    join paths of the frontier, where the bracket sees that they are one
+```
+
+**Theorem 4 (the loop on a model).** At every point of a run of explore, the guards of the paths in the frontier and the regions of the ledger of paths are a partition of all 2^n worlds, every path is a path as defined, and every world in the ledger is what it was entered as. So when the frontier is empty, the worlds entered as bad are exactly the bad worlds if none is open, and otherwise the count is between the bad and the bad plus the open; for every estimate, which path it picks and where it splits, and whatever is joined.
+
+*Proof.* It holds at the start. Evaluation maps the state of every world of a path to its next state and adds one to its steps: the path stays a path with the same guard, since T is a function. That is where direction is used, and it is all that is used of it. A split by a condition c on the state gives two paths whose guards, the worlds of the path in which c holds and in which it does not, are disjoint and cover it. The worlds entered as open, constrained, and bad are what they are entered as by the definition of a path, and are taken out of the guard. If the step does not change the state of a path, its worlds stay forever in a state that is not bad and satisfies the constraints: halted. Two paths with disjoint guards are one path with the union as guard and, in each world, the steps and the state of the path the world came from. ∎
+
+**Corollary (the ledger of paths).** The regions entered as bad, constrained, halted, and open sum to 2^n. Bitr checks that with `-ledger`, exactly, since the regions come from the ledger of the loop, and has no count if it fails; a join that drops the worlds of one of its paths still counts the bad worlds right and is caught by nothing else, which was tried. The check has a price that the count has not: the worlds that reach no bad state have to be counted as well, and they can be the harder count. `sum` with 8 bytes has 120 bad worlds of 2^64, counted in a tenth of a second, and the other 2^64 - 120 were not counted in five minutes. So the ledger of paths is asked for, where the ledger of the loop is always there.
+
+**Corollary (one loop, with a boundary).** Explore does not say how the worlds of a guard that are in a bad state are entered, or whether a guard has a world at all. Those are questions about a formula, the guard and the condition as functions of the open bits, without direction, and Theorem 1 answers them. So there is one loop with a boundary in it: outside, a formula that is generated by evaluation, as far as the region at hand needs it, and split on conditions in the order of time; inside, a formula that is there as a whole and split on bits in any order. The count of a model is Theorem 4 with Theorem 1 as its bracket. Where the boundary is drawn is a choice of the estimate, and the known ways of checking a model are positions of it: split on every open bit before the first step and nothing is left inside (the reference, concrete simulation of every world); split wherever the next program counter is a choice, and control is outside and data inside (symbolic execution, which is what bitr does); never split, and everything is inside (bounded model checking by unrolling). And join is the inverse of split, which the loop on a formula has no use for as long as it goes depth first and has one region at a time; it is what state merging, visited states, the nodes of a decision diagram, and dynamic programming have in common: two regions with the same future are one.
+
+The two knobs are the same two. A rule of the bracket concludes something about a path without splitting it, evaluation, the questions to the loop, `join`; a rule of the estimate chooses, which path takes a step, `wait`, and where a path is split.
+
+None of this is new. Theorem 1 and 2 are the self-reducibility of satisfiability and counting as search (Davis, Logemann, Loveland; Bacchus, Dalmao, Pitassi 2003; Jerrum, Valiant, Vazirani 1986), Theorem 3 is that a permutation preserves cardinality, and Theorem 4 is that the path conditions of symbolic execution partition the inputs (King 1976), with merged states (Kuznetsov, Kinder, Bucur, Candea 2012). What bitr adds is that the statements are executable: one loop, the known solvers as settings of it, a ledger and a checker of traces that hold every run on a formula to Theorem 1, and a ledger of paths that holds a counting run on a model to Theorem 4 where it is asked for.
 
 ## Known techniques as settings
 
@@ -70,6 +101,7 @@ None of this is new. Theorem 1 and 2 are the self-reducibility of satisfiability
 | Abstract interpretation | whether | a domain per word | nothing | never splits, and may stay undecided |
 | BMC by unrolling | whether | unit propagation over all steps | empty regions | the most active bit, at any step |
 | Symbolic execution | whether | execution where the pc is known | nothing across paths | the bits the pc depends on |
+| State merging | whether | execution, and that two paths at one pc are one | nothing across paths | the bits the pc depends on, and which path goes first |
 | Explicit-state model checking | whether | everything | the states visited | all bits of the state |
 
 Two machines that do not exist frame the picture. A machine whose run can be set at its end as well as at its beginning (postselection) would have the exact bracket: n splits. A quantum computer holds all worlds and reads out one at random; Grover's search finds one of N marked worlds among 2^n in about the square root of 2^n / N runs forward and backward, which a reversible model allows as it is. Counting with postselection is exactly as hard as counting (Aaronson 2005). A solver simulates setting the end, and its search is what that costs on a machine that cannot.
@@ -83,7 +115,7 @@ bitr model.btor2 [ -l binary ] [ -i file ] [ -k steps ] [ -p ]                  
 bitr model.btor2 [ -l binary ] -bmc steps [ -all ] [ -w file ] [ -dimacs prefix limit ] [ -v ]   model check
 bitr model.btor2 -identity inverse.btor2                                                prove that one model undoes the other
 bitr model.btor2 [ -l binary ] [ -k steps ] { -over state index bits | -fix state index value | -zero state } [ -v ]   count by the reference
-bitr model.btor2 [ -l binary ] -bmc steps -count { -over ... | -fix ... | -zero ... }      count by the model checker
+bitr model.btor2 [ -l binary ] -bmc steps -count [ -ledger ] { -over ... | -fix ... | -zero ... }   count by the model checker, with the ledger of paths
 bitr -cnf formula { -first | -count | -reference | -O0 | -O switch | -no switch | -trace file }   the loop on a formula
 bitr -sat formula                                                                       the same, asking whether
 ```
@@ -109,7 +141,7 @@ The switches above are of the loop, on formulas. Four more are of the words, wha
 | `cancel` | what an operation and its inverse do is nothing: `(x + v) - v`, `(x ^ v) ^ v`, constants added in a row | sums, differences, and exclusive ors are built as they are |
 | `ask` | the loop is asked whether a word is the same constant in all worlds: for a world, in which the word has a value, and for a world in which it has another; if there is none, the word is that constant from then on, on all paths. Off by default | a word is a constant only if `fold` sees it |
 
-And two are of the paths. A fork is a split of a region, and `join` is its inverse: two paths that have the same value in every bit-vector state, such as the program counter, become one path whose worlds are the worlds of both, and whose array states are the arrays of the one path where its guard is true and of the other where it is not. The count is kept, since the guards of paths are disjoint and the guard of the joined path is their disjunction. Paths are not joined if that made a known word unknown: an element of a small array state, a register, that is a constant on one of them and something else on the other. Memory is not looked at. Without that condition two paths at different depths of a recursion join, the stack pointer becomes a choice, and every access to memory after it a choice over the stack: the nested recursion ran out of memory. `join` is on by default.
+And two are of the paths, the regions of the loop on a model (Theorem 4): `join`, a rule of its bracket, and `wait`, a rule of its estimate. A fork is a split of a region, and `join` is its inverse: two paths that have the same value in every bit-vector state, such as the program counter, become one path whose worlds are the worlds of both, and whose array states are the arrays of the one path where its guard is true and of the other where it is not. The count is kept, since the guards of paths are disjoint and the guard of the joined path is their disjunction. Paths are not joined if that made a known word unknown: an element of a small array state, a register, that is a constant on one of them and something else on the other. Memory is not looked at. Without that condition two paths at different depths of a recursion join, the stack pointer becomes a choice, and every access to memory after it a choice over the stack: the nested recursion ran out of memory. `join` is on by default.
 
 Without `wait`, every path takes a step in every round, so paths meet only if they are at the same instruction after the same number of instructions. With `wait`, a path does not take a step while a path is behind it, at a lower value of the first state that forked, the program counter, that has executed at most 64 instructions more than it has (`WAIT_STEPS`): the short side of a branch waits where the long side arrives. The limit is what keeps it fair. Without it a path that has returned from a call waits for all the paths that are still in a recursion at lower addresses, and the nested recursion did not find its bad state in five minutes. Paths then have steps of their own. A path that is joined from paths with different numbers of instructions has cases, a literal per number, of which exactly one is true in each of its worlds; the instructions of a witness are those of its case, and at the bound the worlds of the cases that reached it are open and the others go on, so that the count within a bound is the same with and without `wait`. `wait` is off by default.
 
@@ -127,7 +159,7 @@ Two things about `watch` and `jump` in a loop that goes back one region at a tim
 | `make bmc` | bitr finds the bug in every symbolic example, as RISC-U and as RISC-R, and the witness replays in mipster or riscr; every witness also with `wait` |
 | `make cdcl` | the loop and babysat agree on `examples/sat` and on the formulas of model checking with at most 100 variables |
 | `make identity` | the inverse RISC-R machine model undoes the forward model and the forward model the inverse, on all states |
-| `make count` | the reference refuses an open state that is declared only in part, counts the inputs that `bitr -bmc -all` enumerates, the same number as RISC-U and as RISC-R, and the counts that the families of `examples/entropy` are built to have; the model checker with `-count` counts what the reference counts, and what the families are built to have at up to 128 open bits; the families at the larger sizes also without `join` and with `wait`; with `wait` the same counts on the symbolic examples, also within bounds that paths reach |
+| `make count` | the reference refuses an open state that is declared only in part, counts the inputs that `bitr -bmc -all` enumerates, the same number as RISC-U and as RISC-R, and the counts that the families of `examples/entropy` are built to have; the model checker with `-count` counts what the reference counts, and what the families are built to have at up to 128 open bits; the families at the larger sizes also without `join` and with `wait`; with `wait` the same counts on the symbolic examples, also within bounds that paths reach; on the symbolic examples and on `branch` the model checker keeps the ledger of paths (`-ledger`), which must account for all worlds |
 | `make ledger` | on 23 formulas and every setting of the switches the ledger accounts for all worlds, or is a report where the loop jumps, the trace replays to the count, the counts are the reference's and the answers babysat's; wrong traces are refused |
 | `make solver` | the 431 formulas that bitr generates when it model checks three examples, of up to 160,000 variables, are solved again from their files, and the checker of traces replays every run to its answer |
 | `make words` | on two models of one operator each bitr finds the same bad inputs with and without `fold`, `hash`, and `cancel`, as many as the reference counts; on a model of a binary, with and without `hash`, with `ask`, and with `ask` instead of `fold`; without `fold` also on mipster, with and without `ask` |
@@ -153,11 +185,12 @@ All but the last are part of `make reversible`, and all tools also run on mipste
 
 ## Next
 
-In this order, each as a switch, each checked by `make ledger` before the next:
+Each as a switch, each with its ledger and its check:
 
 1. `cancel` in the model checker, where today it only matters to the proof of identity: a translated program computes and uncomputes, and RISC-R takes 3.4 times the instructions and up to 18 times the time of RISC-U on the same example.
-2. Brackets of a word between `fold`, which costs nothing and sees constants only, and `ask`, which sees every constant and costs two questions: known bits and intervals, and asking only about the words that decide structure, an address, a condition, the program counter. And the value of a word on a path, not in all worlds: a program counter that is one of a few constants on a path without being a choice between them in the model is still not seen.
-3. Waiting for the right paths. `wait` waits for every path behind it for 64 instructions, whether or not that path can arrive, which is a gain where branches are short and a loss in loops and calls. What a path should wait for is a path that will be joined with it: one that comes from the same fork and is in the same call. And what keeps paths of a translated program apart. And paths that do not cost memory per step.
+2. Words that are a choice between a few constants, each with the condition under which it is the one, and operations that go through the choice: a read at such an address is a choice between reads, a sum with a constant a choice between sums. That is the bracket of a word between `fold`, which sees constants only, and `ask`, which costs two questions, and it is what moves the boundary of Theorem 4: with it paths that differ in a register can be joined, a path can go on with a program counter that is one of a few, and how many is a number the estimate sets, from one, as today, towards unrolling.
+3. Remembering across paths. Every question to the loop starts from an empty formula, and what the loop learned about a guard is forgotten when the path forks, though both sides have that guard in theirs.
+4. Waiting for the right paths. `wait` waits for every path behind it for 64 instructions, whether or not that path can arrive, which is a gain where branches are short and a loss in loops and calls. What a path should wait for is a path that will be joined with it: one that comes from the same fork and is in the same call. And what keeps paths of a translated program apart. And paths that do not cost memory per step.
 
 Deliberately not there: backward checking and cellfie. Bitr checked backward from a bad state with the inverse model, and lost to forward checking by orders of magnitude; that code, cellfie (a reversible cellular machine that runs RISC-R, with its layout compiler), bitr's product of two models, and the plans and measurements of both are in this repository at commit `62593875eecf` of the branch `RISC-R`.
 
@@ -170,5 +203,7 @@ Deliberately not there: backward checking and cellfie. Bitr checked backward fro
 - Huang, Darwiche: DPLL with a trace, from SAT to knowledge compilation, IJCAI 2005.
 - Aaronson: Quantum computing, postselection, and probabilistic polynomial-time, 2005.
 - Bennett: Logical reversibility of computation, 1973.
+- King: Symbolic execution and program testing, 1976.
+- Kuznetsov, Kinder, Bucur, Candea: Efficient state merging in symbolic execution, PLDI 2012.
 
 The references are from memory and are to be checked before they are cited elsewhere.

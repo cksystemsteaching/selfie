@@ -612,7 +612,9 @@ families := sum-1-1 sum-2-4 password-1-1 password-2-1 loop-1-1 loop-4-1 branch-1
 # and the model checker counts what the reference counts, by paths and regions
 # instead of by worlds, and what the families are built to have at sizes of up to
 # 128 open bits, as RISC-U and as RISC-R, with and without joining paths and with paths
-# that wait; with wait it also counts the same within a bound that paths reach
+# that wait; with wait it also counts the same within a bound that paths reach;
+# on the symbolic examples and on branch the model checker keeps the ledger of paths, and has
+# no count if the worlds that are bad, halted, constrained, and open are not all worlds
 count: bitr selfie riscr rotor
 	b=examples/symbolic/division-by-zero-3-35; \
 	./selfie -c $$b.c -o $$b.m > /dev/null && \
@@ -631,11 +633,11 @@ count: bitr selfie riscr rotor
 	  [ -n "$$u" ] && [ -n "$$r" ] || { echo "$$b: no count"; exit 1; }; \
 	  sed -n 's/.*: world [0-9]*: bad \(.*\) after \([0-9]*\) instructions/\1 \2/p' $$b.count | sort -u > $$b.worlds; \
 	  for k in 150 300; do \
-	    ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -count $(over-riscu) | grep ": count " > bitr-count.txt; \
-	    ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -count $(over-riscu) -O wait | grep ": count " | cmp -s - bitr-count.txt || \
+	    ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -ledger $(over-riscu) | grep ": count " > bitr-count.txt; \
+	    ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc $$k -ledger $(over-riscu) -O wait | grep ": count " | cmp -s - bitr-count.txt || \
 	      { echo "$$b: with wait the model checker does not count the same as RISC-U within $$k instructions"; exit 1; }; \
-	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -count $(over-riscr) | grep ": count " > bitr-count.txt; \
-	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -count $(over-riscr) -O wait | grep ": count " | cmp -s - bitr-count.txt || \
+	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -ledger $(over-riscr) | grep ": count " > bitr-count.txt; \
+	    ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc $$((4 * k)) -ledger $(over-riscr) -O wait | grep ": count " | cmp -s - bitr-count.txt || \
 	      { echo "$$b: with wait the model checker does not count the same as RISC-R within $$((4 * k)) instructions"; exit 1; }; \
 	  done; \
 	  case "$$u$$r" in \
@@ -645,11 +647,11 @@ count: bitr selfie riscr rotor
 	      echo "$$b: count $$u as RISC-U and $$r as RISC-R of 256 worlds, open at 5000 instructions, with the bad state bitr finds" ;; \
 	    *) \
 	      [ "$$u" = "$$r" ] || { echo "$$b: count $$u as RISC-U and $$r as RISC-R"; exit 1; }; \
-	      cu=$$(./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5001 -count $(over-riscu) | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
-	      cr=$$(./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 5001 -count $(over-riscr) | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
+	      cu=$$(./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5001 -ledger $(over-riscu) | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
+	      cr=$$(./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 5001 -ledger $(over-riscr) | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
 	      [ "$$cu" = "$$u" ] && [ "$$cr" = "$$u" ] || { echo "$$b: the reference counts $$u, the model checker $$cu as RISC-U and $$cr as RISC-R"; exit 1; }; \
-	      cu=$$(./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5001 -count $(over-riscu) -O wait | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
-	      cr=$$(./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 5001 -count $(over-riscr) -O wait | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
+	      cu=$$(./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5001 -ledger $(over-riscu) -O wait | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
+	      cr=$$(./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 5001 -ledger $(over-riscr) -O wait | sed -n 's/.*: count \(.*\) of 256 worlds.*/\1/p'); \
 	      [ "$$cu" = "$$u" ] && [ "$$cr" = "$$u" ] || { echo "$$b: the reference counts $$u, the model checker with wait $$cu as RISC-U and $$cr as RISC-R"; exit 1; }; \
 	      ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000 -all > $$b.bitr; \
 	      sed -n 's/.*: bad \(.*\) after \([0-9]*\) instructions/\1 \2/p' $$b.bitr | sort -u | comm -13 - $$b.worlds | grep -q . && \
@@ -684,23 +686,24 @@ count: bitr selfie riscr rotor
 	  b=examples/entropy/$$f-$$n; \
 	  sed "s/n = 1; \/\/ size/n = $$n; \/\/ size/" examples/entropy/$$f.c > $$b.c; \
 	  case $$f in factor) bytes=$$((2 * n)) ;; *) bytes=$$n ;; esac; \
+	  case $$f in branch) led=-ledger ;; *) led=-count ;; esac; \
 	  over=; tape=; i=0; while [ $$i -lt $$bytes ]; do over="$$over -over input-buffer $$i 8"; tape="$$tape -over input-tapes $$i 8"; i=$$((i + 1)); done; \
 	  ./selfie -c $$b.c -o $$b.m > /dev/null && \
 	  ./riscr -l $$b.m -history 1 -t $$b.r > /dev/null && \
 	  ./rotor -l $$b.m - 0 $(model-options) -bytestoread $$bytes -riscuonly > /dev/null && \
 	  ./rotor -l $$b.r - 0 $(model-options) > /dev/null || exit 1; \
-	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 -count $$over -zero input-buffer | grep ": count $$c of " || \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 $$led $$over -zero input-buffer | grep ": count $$c of " || \
 	    { echo "$$b: the model checker does not count $$c as RISC-U"; exit 1; }; \
-	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 -count $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer | grep ": count $$c of " || \
+	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 $$led $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer | grep ": count $$c of " || \
 	    { echo "$$b: the model checker does not count $$c as RISC-R"; exit 1; }; \
-	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 -count $$over -zero input-buffer -no join | tee bitr-count.txt | grep -q ": count $$c of " || \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 $$led $$over -zero input-buffer -no join | tee bitr-count.txt | grep -q ": count $$c of " || \
 	    { echo "$$b: the model checker without join does not count $$c as RISC-U"; exit 1; }; \
-	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 -count $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -no join | grep -q ": count $$c of " || \
+	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 $$led $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -no join | grep -q ": count $$c of " || \
 	    { echo "$$b: the model checker without join does not count $$c as RISC-R"; exit 1; }; \
 	  echo "$$b: the same count without join, with$$(sed -n 's/.*: \([0-9]* paths forked\).*/ \1/p' bitr-count.txt) as RISC-U"; \
-	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 -count $$over -zero input-buffer -O wait | tee bitr-count.txt | grep -q ": count $$c of " || \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 20000 $$led $$over -zero input-buffer -O wait | tee bitr-count.txt | grep -q ": count $$c of " || \
 	    { echo "$$b: the model checker with wait does not count $$c as RISC-U"; exit 1; }; \
-	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 -count $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -O wait | grep -q ": count $$c of " || \
+	  ./bitr $$b-rotorized-riscr.btor2 -l $$b.r -bmc 20000 $$led $$tape -zero input-tapes -fix tape-ends 0 $$((8 * bytes - 7)) -zero tape-ends -zero tape-opens -zero input-buffer -O wait | grep -q ": count $$c of " || \
 	    { echo "$$b: the model checker with wait does not count $$c as RISC-R"; exit 1; }; \
 	  echo "$$b: the same count with wait, with$$(sed -n 's/.*: \([0-9]* paths forked\).*/ \1/p' bitr-count.txt) as RISC-U"; \
 	done

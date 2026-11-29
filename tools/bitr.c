@@ -32,7 +32,7 @@ tools/btor2.h, shared with rotor.
 
 Usage: bitr model.btor2 [ -l binary ] [ -i file ] [ -k steps ] [ -p ]
        bitr model.btor2 [ -l binary ] -bmc steps [ -all ] [ -w file ] [ -dimacs prefix limit ] [ -v ]
-       bitr model.btor2 [ -l binary ] -bmc steps -count { -over state index bits | -fix state index value | -zero state }
+       bitr model.btor2 [ -l binary ] -bmc steps -count [ -ledger ] { -over state index bits | -fix state index value | -zero state }
        bitr model.btor2 -identity inverse.btor2 [ -k steps ] [ -all ] [ -v ]
        bitr model.btor2 [ -l binary ] [ -k steps ] { -over state index bits | -fix state index value | -zero state } [ -v ]
        bitr -cnf formula { -first | -count | -reference | -O0 | -O switch | -no switch | -trace file }
@@ -65,7 +65,10 @@ bits of an element counted over, an element fixed to a value, all
 other bits of a state zero. An open state that is not declared is
 refused. With -bmc and -count the model checker counts these worlds
 instead, by paths and regions, and the worlds of the paths that reach
-the bound are reported as open.
+the bound are reported as open. With -ledger it also counts the worlds
+that halt and that violate a constraint, and checks that these and the
+bad and the open worlds are all worlds, each once; that costs a count
+of the worlds that reach no bad state, which can be the harder one.
 
 -cnf runs the loop on a formula in DIMACS format and reports the count
 of its worlds, or with -first whether it has one; -reference counts by
@@ -562,6 +565,7 @@ uint64_t  propagated  = 0; // literals on the trail whose watched clauses were l
 uint64_t* count_of_power(uint64_t exponent);
 
 void      enter(uint64_t* ledger, uint64_t exponent);
+uint64_t* count_of_regions(uint64_t* ledger, uint64_t largest);
 uint64_t* count_of_ledger(uint64_t* ledger);
 uint64_t  ledgers_account();
 
@@ -806,7 +810,9 @@ void     join_paths();
 uint64_t check_bads(uint64_t guard);
 
 uint64_t* declared_bits(uint64_t* state_nid, uint64_t index, uint64_t width);
-uint64_t* count_formula(uint64_t root);
+uint64_t* count_formula(uint64_t root, uint64_t* ledger);
+uint64_t  paths_account();
+void      print_path_ledger();
 void      print_path_count();
 
 void     path_successors(uint64_t guard, uint64_t* states);
@@ -864,7 +870,7 @@ uint64_t* next_waited = (uint64_t*) 0; // per path of the next frame: it waited 
 
 uint64_t* path_controls = (uint64_t*) 0; // per path: where it is, the value of the first state that forked
 
-uint64_t path_waits = 0; // switch wait: a path waits for the paths behind it
+uint64_t path_waits = 0; // switch wait, a rule of the estimate: a path waits for the paths behind it
 uint64_t waiting    = 0; // the path that is added to the next frame waited
 
 uint64_t control_known = 0; // a state has forked
@@ -904,9 +910,19 @@ uint64_t counting_paths = 0; // count the worlds that reach a bad state instead 
 uint64_t* path_found = (uint64_t*) 0; // worlds that reach a bad state, on all paths so far
 uint64_t* path_open  = (uint64_t*) 0; // worlds on paths that reached the bound
 
+// the ledger of paths: where every world went, as the number of regions of
+// each size, as in the ledger of the loop, from which the regions come
+
+uint64_t keeping_ledger = 0; // with the count: enter the worlds that reach no bad state as well, and check that none is lost
+
+uint64_t* paths_bad         = (uint64_t*) 0; // worlds that reach a bad state
+uint64_t* paths_halted      = (uint64_t*) 0; // worlds in which the machine halts and no bad state is reached
+uint64_t* paths_constrained = (uint64_t*) 0; // worlds that violate a constraint before they reach a bad state
+uint64_t* paths_open        = (uint64_t*) 0; // worlds on paths that reached the bound
+
 uint64_t bad_any = 0; // literal that is true iff some bad state holds in the current frame
 
-uint64_t path_joins = 1; // switch join: paths that differ only in data are one path
+uint64_t path_joins = 1; // switch join, a rule of the bracket: paths that differ only in data are one path
 
 uint64_t forked_paths = 0;
 uint64_t joined_paths = 0;
@@ -5076,6 +5092,10 @@ void enter(uint64_t* ledger, uint64_t exponent) {
 }
 
 uint64_t* count_of_ledger(uint64_t* ledger) {
+  return count_of_regions(ledger, number_of_variables);
+}
+
+uint64_t* count_of_regions(uint64_t* ledger, uint64_t largest) {
   uint64_t* count;
   uint64_t* regions;
   uint64_t exponent;
@@ -5085,7 +5105,7 @@ uint64_t* count_of_ledger(uint64_t* ledger) {
 
   count = new_count(0);
 
-  exponent = number_of_variables + 1;
+  exponent = largest + 1;
 
   while (exponent > 0) {
     exponent = exponent - 1;
@@ -7730,7 +7750,7 @@ uint64_t path_before_bound(uint64_t p) {
     bound_paths = bound_paths + 1;
 
     if (counting_paths)
-      count_add(path_open, count_formula(open));
+      count_add(path_open, count_formula(open, paths_open));
   }
 
   if (guard != AIG_FALSE)
@@ -7918,7 +7938,7 @@ uint64_t check_bads(uint64_t guard) {
       // which: the worlds of the paths are disjoint, and so are the worlds
       // of a path that reach a bad state in different frames, since the
       // path goes on without them
-      count_add(path_found, count_formula(aig_and(guard, any)));
+      count_add(path_found, count_formula(aig_and(guard, any), paths_bad));
 
       return aig_and(guard, any) != AIG_FALSE;
     }
@@ -8043,10 +8063,13 @@ void path_successors(uint64_t guard, uint64_t* states) {
       control_slot  = *fork_slots;
     }
 
-  if (changed == 0)
-    // the machine halted on this path
+  if (changed == 0) {
+    // the machine halted on this path: its worlds reach no bad state anymore
     halted_paths = halted_paths + 1;
-  else if (forks == 0)
+
+    if (keeping_ledger)
+      count_formula(guard, paths_halted);
+  } else if (forks == 0)
     add_next_path(guard, successor, frame_steps + 1, frame_cases);
   else {
     // one successor per combination of cases that is reachable
@@ -8127,11 +8150,14 @@ void path_successors(uint64_t guard, uint64_t* states) {
 uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* cases) {
   uint64_t nid;
   uint64_t* line;
+  uint64_t unconstrained;
   uint64_t n;
   uint64_t i;
 
   frame_steps = steps;
   frame_cases = cases;
+
+  unconstrained = guard;
 
   // one step of a path: its frame, its constraints, its bad states, and its
   // successors; returns the number of witnesses found in the frame
@@ -8161,6 +8187,11 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
 
     nid = nid + 1;
   }
+
+  if (keeping_ledger)
+    if (guard != unconstrained)
+      // the worlds of the path that violate a constraint are no worlds of it anymore
+      count_formula(aig_and(unconstrained, aig_not(guard)), paths_constrained);
 
   // bad states
 
@@ -8203,16 +8234,30 @@ uint64_t bmc() {
   uint64_t guard;
   uint64_t* swap;
 
-  // forward bounded model checking: executes the model over symbolic state,
-  // path by path, and asks in every frame of a path whether a bad state is
-  // reachable under all constraints so far. Where the next value of a
-  // bit-vector state is a choice between constants, such as the program
-  // counter after a branch on input, the path forks, one path per constant
-  // that the solver finds reachable, so that control stays concrete on
-  // every path and only data is symbolic. In a round every path takes a
-  // step; with wait, a path does not if there is a path behind it, by the
-  // value of the first state that forked, that may still arrive and be
-  // joined with it. Returns the number of witnesses found.
+  // the loop on a model, see bitr.md: a frontier of paths, each a region of
+  // worlds given by a guard, with the state that each of its worlds is in.
+  // A model has a direction, which a formula has not: the next state is a
+  // function of the state, so a step of a path is evaluation and neither
+  // splits nor empties it. In a round,
+  //
+  //   the estimate says which paths take a step: all, or with wait not
+  //   the ones with a path behind them that may still arrive;
+  //
+  //   the bracket of a path that takes a step enters in the ledger of
+  //   paths the worlds that reached the bound as open, the worlds that
+  //   violate a constraint, the worlds in a bad state as bad, by asking
+  //   the loop on the formula of the guard, and the path as halted if
+  //   its state does not change; else it evaluates the step;
+  //
+  //   the estimate splits the path where the next value of a bit-vector
+  //   state is a choice between constants, such as the program counter
+  //   after a branch on input, so that control is known on every path
+  //   and only data is open, which is what makes the bracket evaluation;
+  //
+  //   the bracket joins paths that it sees to be one but for data.
+  //
+  // The guards of the paths and the regions of the ledger are a partition
+  // of all worlds at all times. Returns the number of witnesses found.
 
   printf("%s: ********************************************************************************\n", selfie_name);
 
@@ -8306,8 +8351,13 @@ uint64_t bmc() {
   else
     printf("%s: halted after %lu instructions on all inputs that reach no bad state\n", selfie_name, last_step + 1);
 
-  if (counting_paths)
+  if (counting_paths) {
+    if (keeping_ledger)
+      // the ledger first: if it does not account for all worlds, there is no count
+      print_path_ledger();
+
     print_path_count();
+  }
 
   return found;
 }
@@ -8374,7 +8424,7 @@ uint64_t* declared_bits(uint64_t* state_nid, uint64_t index, uint64_t width) {
   return bv_intern(r);
 }
 
-uint64_t* count_formula(uint64_t root) {
+uint64_t* count_formula(uint64_t root, uint64_t* ledger) {
   uint64_t* count;
   uint64_t whether;
   uint64_t inputs;
@@ -8385,13 +8435,17 @@ uint64_t* count_formula(uint64_t root) {
   // The loop counts over the variables of the formula of root's cone, of
   // which the inputs are bits counted over and all others are determined by
   // them; every bit counted over that the cone does not reach doubles the
-  // count.
+  // count. The regions that the loop found full are entered in the ledger
+  // of paths given, each as a region that is larger by the bits not reached.
 
   if (root == AIG_FALSE)
     return new_count(0);
 
-  if (root == AIG_TRUE)
+  if (root == AIG_TRUE) {
+    *(ledger + bits_over) = *(ledger + bits_over) + 1;
+
     return count_of_power(bits_over);
+  }
 
   sat_calls = sat_calls + 1;
 
@@ -8447,7 +8501,87 @@ uint64_t* count_formula(uint64_t root) {
   if (count_mantissa(count) > 0)
     *(count + 1) = *(count + 1) + bits_over - inputs;
 
+  i = 0;
+
+  while (i <= inputs) {
+    // a full region has no more open variables than the formula has inputs
+    *(ledger + i + bits_over - inputs) = *(ledger + i + bits_over - inputs) + *(ledger_full + i);
+
+    i = i + 1;
+  }
+
+  while (i <= number_of_variables) {
+    if (*(ledger_full + i) > 0) {
+      printf("%s: a full region of a formula has more open variables than the formula has inputs\n", selfie_name);
+
+      exit(EXITCODE_SYSTEMERROR);
+    }
+
+    i = i + 1;
+  }
+
   return count;
+}
+
+uint64_t paths_account() {
+  uint64_t exponent;
+  uint64_t regions;
+
+  // every world is in exactly one region of the ledger of paths: two
+  // regions of a size are one region of the next size, from the smallest
+  // up, and what is left is one region of all worlds
+
+  regions = 0;
+
+  exponent = 0;
+
+  while (exponent < bits_over) {
+    regions = regions
+      + *(paths_bad + exponent)
+      + *(paths_halted + exponent)
+      + *(paths_constrained + exponent)
+      + *(paths_open + exponent);
+
+    if (regions % 2 == 1)
+      return 0;
+
+    regions = regions / 2;
+
+    exponent = exponent + 1;
+  }
+
+  regions = regions
+    + *(paths_bad + exponent)
+    + *(paths_halted + exponent)
+    + *(paths_constrained + exponent)
+    + *(paths_open + exponent);
+
+  return regions == 1;
+}
+
+void print_path_ledger() {
+  // where every world went: the conservation law of the loop on a model
+
+  printf("%s: ledger of paths: ", selfie_name);
+  print_count(count_of_regions(paths_bad, bits_over));
+  printf(" bad, ");
+  print_count(count_of_regions(paths_halted, bits_over));
+  printf(" halted, ");
+  print_count(count_of_regions(paths_constrained, bits_over));
+  printf(" constrained, ");
+  print_count(count_of_regions(paths_open, bits_over));
+  printf(" open: ");
+
+  if (paths_account())
+    printf("all ");
+  else
+    printf("ledger error: not all ");
+
+  print_count(count_of_power(bits_over));
+  printf(" worlds\n");
+
+  if (paths_account() == 0)
+    exit(EXITCODE_SYSTEMERROR);
 }
 
 void print_path_count() {
@@ -9382,6 +9516,12 @@ uint64_t bitr() {
       counting_paths = 1;
 
       stop_at_first = 0;
+    } else if (string_compare(argument, "-ledger")) {
+      // with -bmc and -count: count the worlds that reach no bad state as well
+      counting_paths = 1;
+      keeping_ledger = 1;
+
+      stop_at_first = 0;
     }
     else if (string_compare(argument, "-v")) {
       verbose = verbose + 1;
@@ -9503,6 +9643,11 @@ uint64_t bitr() {
 
       path_found = new_count(0);
       path_open  = new_count(0);
+
+      paths_bad         = zmalloc((bits_over + 1) * sizeof(uint64_t));
+      paths_halted      = zmalloc((bits_over + 1) * sizeof(uint64_t));
+      paths_constrained = zmalloc((bits_over + 1) * sizeof(uint64_t));
+      paths_open        = zmalloc((bits_over + 1) * sizeof(uint64_t));
 
       bmc();
 
