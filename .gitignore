@@ -85,3 +85,8 @@ baselines*
 /others/
 others.txt
 bitr-example.txt
+
+# models that are written by hand, for make words and make example
+!tests/bitr-words-product.btor2
+!tests/bitr-words-sum.btor2
+!tests/bitr-example.btor2

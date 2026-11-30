@@ -1,0 +1,43 @@
+; the running example of bitr.md: a machine with a program counter, a sum, and an open byte x
+;
+;   0: s = x; if x >= 128 goto 1 else goto 2
+;   1: s = s + s; goto 3
+;   2: s = s + 1; goto 3
+;   3: halt
+;
+; bad if it halts with s == 78: for x = 77, by way of 2, and for x = 167, by way of 1,
+; 2 of 256 worlds; make example
+1 sort bitvec 1 ; Boolean
+2 sort bitvec 8 ; byte
+3 sort bitvec 2 ; program counter
+10 constd 2 0 ; zero
+11 constd 2 1 ; one
+12 constd 2 78 ; the sum that is bad
+13 constd 2 128 ; the smallest byte that goes by way of 1
+20 constd 3 0 ; at 0
+21 constd 3 1 ; at 1
+22 constd 3 2 ; at 2
+23 constd 3 3 ; at 3, halted
+30 state 2 x ; open
+31 state 2 s ; the sum
+32 state 3 pc ; the program counter
+40 init 2 31 10 ; no sum yet
+41 init 3 32 20 ; begin at 0
+50 eq 1 32 20 ; pc == 0
+51 eq 1 32 21 ; pc == 1
+52 eq 1 32 22 ; pc == 2
+53 eq 1 32 23 ; pc == 3
+60 ugte 1 30 13 ; x >= 128
+61 ite 3 60 21 22 ; to 1 if x >= 128, else to 2
+62 ite 3 50 61 23 ; from 0 to 1 or 2, from everywhere else to 3
+63 next 3 32 62 ; the next program counter
+70 add 2 31 31 ; s + s
+71 add 2 31 11 ; s + 1
+72 ite 2 52 71 31 ; at 2 s + 1, else s
+73 ite 2 51 70 72 ; at 1 s + s
+74 ite 2 50 30 73 ; at 0 x
+75 next 2 31 74 ; the next sum
+76 next 2 30 30 ; x stays
+80 eq 1 31 12 ; s == 78
+81 and 1 53 80 ; halted with s == 78
+82 bad 81 halted-with-78 ; the sum is 78 when the machine halts

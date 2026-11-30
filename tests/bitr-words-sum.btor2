@@ -1,0 +1,14 @@
+; an open byte added to a sum in every step, until the sum is 77: counted by bitr with
+; and without folding and hashing, and by the reference; make words
+1 sort bitvec 1 ; Boolean
+2 sort bitvec 8 ; byte
+10 constd 2 0 ; zero
+11 constd 2 77 ; the sum
+20 state 2 x ; open
+22 state 2 s ; the sum so far
+30 init 2 22 10 ; no sum yet
+40 add 2 22 20 ; s + x
+41 next 2 22 40 ; s becomes s + x
+42 next 2 20 20 ; x stays
+50 eq 1 22 11 ; s == 77
+51 bad 50 sum-is-77 ; the sum is 77

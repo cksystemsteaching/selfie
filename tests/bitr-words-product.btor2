@@ -1,0 +1,16 @@
+; two open bytes whose product, as a byte, is 143: counted by bitr with and without
+; folding and hashing, and by the reference; make words
+1 sort bitvec 1 ; Boolean
+2 sort bitvec 8 ; byte
+10 constd 2 0 ; zero
+11 constd 2 143 ; the product
+20 state 2 x ; open
+21 state 2 y ; open
+22 state 2 p ; the product so far
+30 init 2 22 10 ; no product yet
+40 mul 2 20 21 ; x * y
+41 next 2 22 40 ; p becomes x * y
+42 next 2 20 20 ; x stays
+43 next 2 21 21 ; y stays
+50 eq 1 22 11 ; p == 143
+51 bad 50 product-is-143 ; the product is 143
