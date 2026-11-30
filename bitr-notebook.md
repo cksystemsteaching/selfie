@@ -105,6 +105,39 @@ In the repository since the profile above: the limit on remembered learned claus
   - **What the gates are in proportion to is the reads.** In steps 95 to 99 the gates built per read that is resolved are 193.5, 196.3, 195.1, 194.3, 193.7. A choice between two words of 64 bits is 192 and-gates. So on this run the cost is one choice of a word per cell that an access may mean, as far as the checker knows, and nothing else: about 195 gates times the number of such cells, summed over the accesses of a step; zero where every address has one known value, which is every step with `fork`.
   - One program, and the proportion holds over five steps before the run is stopped. It is the first number that says what a decision not to split costs before it is taken: the cells that the accesses of the next step may mean.
 
+## An invariant is slack taken away
+
+Predicted: if the backward checker is told what the translation knows about a word of history, the rows of the table above that take 12 to 45 seconds take a tenth of a second. Run on the parked checker, with one addition made there and not in the repository: of an unknown word, only some bits are unknown, and the others are what they are. The 5th and the 6th word from the top of the history, the two stack addresses, seconds on `simple-assignment` and on `nested-if-else`:
+
+| what is known of the word | unknown bits | the 5th | the 6th |
+| --- | --- | --- | --- |
+| nothing | 64 | 11.2, none in 60 | 33.9, 42.5 |
+| it is below 4GB | 32 | 15.4 | |
+| it is in the 64KB of the stack segment | 16 | 0.17, 0.17 | , 1.13 |
+| and a multiple of 8 | 13 | 0.13, 0.13 | 1.00, 1.14 |
+| and within 256 bytes | 5 | 0.11 | 0.12 |
+| all of it | 0 | 0.10 | 0.10 |
+
+- **Confirmed.** That the word is an address in the stack segment takes 84 times off the one row and 34 times off the other, and makes the row that had no answer in a minute one of 0.13 seconds. And-gates go with it: 26,734 instead of 1,358,178 for the 5th word.
+- **The step is between 16 and 32 unknown bits,** which is between knowing the segment and not knowing it. With the segment known, an access through the word may mean the cells written in the stack, which are few; without, the cells of every segment, the history in the heap among them. That is the count of the section before: the cells an access may mean.
+- **So an invariant, here, is slack taken away from a word that decides the shape:** 48 of its 64 unknown bits, none of which was entropy, since the word has one value. What it buys does not depend on how many bits it takes away but on which.
+
+## What a program erases
+
+Predicted: of the instructions a program executes, well over half are bijective and affine, and most of what the others erase is of no consequence. Counted on the traces of selfie's emulator (`-d`), by a script that is not in the repository: an instruction is *bijective in place* if it is `x += c`, `x += y`, or `x -= y` on a register; *erasing* if it overwrites a register or a word of memory; and a word *comes from what was read* if it was computed from the bytes of a `read`, by way of registers, memory, and addresses. On the 18 symbolic examples with the input `1`, five of the families, and the first 3 million instructions of selfie compiling one of the examples:
+
+| | bijective in place | erasing | control | of the erasing: the old value comes from what was read |
+| --- | --- | --- | --- | --- |
+| the 18 examples | 13% to 27% | 62% to 73% | 4% to 12% | 0% to 33%, 11% in the middle |
+| `branch`, `sum`, `password`, `factor` | 18% to 21% | 65% to 69% | 8% to 11% | 3% to 11% |
+| `loop` with 64 iterations | 10% | 81% | 10% | 24% |
+| selfie compiling | 24% | 67% | 9% | 1.3% |
+
+- **The first half is wrong.** A fifth of the executed instructions is bijective in place, not well over half. Two thirds overwrite: selfie's code loads, computes into a temporary, and stores. A bijective core in the sense of the instructions is small in this code.
+- **The second half holds.** Of what is overwritten, nine tenths in the middle, and 98.7% in the real run, does not depend on what was read: it is the same in all worlds that take this way, and erasing it erases nothing that a checker of all inputs has to keep. What is left, the overwrites of words that come from what was read, the branches on such words, and the reads, is 10 of the 109 instructions of `simple-if-else`, and 1% of the 3 million of selfie.
+- **So the boundary is narrow, and it is not where the instructions say it is.** By instructions, two thirds of a run is irreversible; by entropy, a hundredth to a fifth. The translation to RISC-R keeps history for the two thirds, which is the slack that the bit-length loop showed as 768 bits kept for 1 bit destroyed.
+- **What this does not say:** a word that comes from what was read may still be determined by the rest, so the fifth is an upper bound; and the count is of one input a program, on one way through it.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
