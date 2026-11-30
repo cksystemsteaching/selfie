@@ -837,7 +837,7 @@ words: bitr selfie rotor
 # a family of examples/entropy. The last two rows are the instances answered per column and the seconds over the
 # instances that all columns answer.
 # a part of the table: make yardstick yardstick-models="branch-8 factor-2" yardstick-formulas= yardstick-table=part.txt
-yardstick-formulas := $(wildcard examples/sat/*.cnf) $(sort $(wildcard examples/entropy/*.cnf))
+yardstick-formulas := $(wildcard examples/sat/*.cnf) $(sort $(wildcard examples/entropy/*.cnf)) $(sort $(wildcard examples/yardstick/*.cnf))
 yardstick-models   := $(wildcard examples/symbolic/*.c) branch-8 branch-12 sum-8 sum-16 password-8 loop-64 factor-2
 yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -no+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+join -O+wait
 yardstick-seconds  := 20
