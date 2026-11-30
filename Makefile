@@ -794,6 +794,35 @@ ledger: bitr bitr-trace babysat selfie rotor
 	./selfie -c selfie.h tools/btor2.h bitr.h tests/bitr-trace.c -m 64 examples/sat/pigeonhole-4-3.cnf bitr.trace | tee bitr-ledger.txt; \
 	grep -q "replays to count 0 of 4096 worlds" bitr-ledger.txt || { echo "$@: the checker of traces on mipster does not replay to 0 of 4096"; exit 1; }
 
+# The running example of bitr.md, tests/bitr-example.btor2, 2 of 256 worlds: the reference counts them; bitr
+# counts them as the baseline does, by unrolling, blasting, and a truth table, then without blasting what is
+# known, then without unrolling what is not reached, then without looking at every world, with the numbers
+# that bitr.md has; it lists the two; the baseline runs on mipster; and on rotor's model of a binary, bitr
+# without fork finds a bad state that is reached before the program counter depends on the input
+example-eager := -no fork -no loop -no fold -no hash -no cancel
+
+example: bitr selfie rotor
+	./bitr tests/bitr-example.btor2 -k 10 -over x 0 8 | grep ": count 2 of 256 worlds" || { echo "$@: the reference does not count 2"; exit 1; }
+	check() { \
+	  ./bitr tests/bitr-example.btor2 -bmc 4 -ledger -over x 0 8 $$4 > bitr-example.txt; \
+	  grep -q ": count 2 \(to 256 \)\?of 256 worlds" bitr-example.txt || { echo "$@: with $$4 bitr does not count 2"; exit 1; }; \
+	  grep -q ": $$1 and-nodes" bitr-example.txt && grep -q ": $$2 SAT calls" bitr-example.txt && grep -q "$$3" bitr-example.txt || \
+	    { echo "$@: with $$4 bitr does not take $$1 and-nodes, $$2 questions, $$3, as bitr.md says"; exit 1; }; \
+	  echo "$@: count 2 of 256 with $$1 and-nodes, $$2 questions, $$3 ($${4:-all switches as they are})"; \
+	}; \
+	check 851 7 "1027 rows" "$(example-eager)" && \
+	check 73 3 "513 rows" "-no fork -no loop" && \
+	check 42 8 "1157 rows" "-no loop" && \
+	check 42 8 "146 decisions" ""
+	./bitr tests/bitr-example.btor2 -bmc 4 -all | grep "witness x = " | sort | tr '\n' ' ' | grep "witness x = 167 .*witness x = 77 " || { echo "$@: bitr does not list 77 and 167"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 64 tests/bitr-example.btor2 -bmc 4 -count -over x 0 8 $(example-eager) | tee bitr-example.txt; \
+	grep -q ": count 2 to 256 of 256 worlds" bitr-example.txt || { echo "$@: the baseline on mipster does not count 2"; exit 1; }
+	b=examples/symbolic/division-by-zero-3-35; \
+	./selfie -c $$b.c -o $$b.m > /dev/null && \
+	./rotor -l $$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
+	./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000 -no fork | grep ": bad core-0-division-by-zero after 77 instructions" || \
+	  { echo "$@: without fork bitr does not find the division by zero"; exit 1; }
+
 # The switches of the words: on two models of one operator each, a product and a sum of open bytes, bitr
 # enumerates the same bad inputs with and without fold, hash, and cancel, as many as the reference counts;
 # on a model of a binary it does without hash, and without fold if the loop is asked instead (ask);
@@ -956,7 +985,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -971,6 +1000,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) ledger
 	$(MAKE) solver
 	$(MAKE) words
+	$(MAKE) example
 	$(MAKE) bit-length
 	$(MAKE) cdcl
 	$(MAKE) identity

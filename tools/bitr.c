@@ -75,6 +75,13 @@ of its worlds, or with -first whether it has one; -reference counts by
 enumeration; -O and -no turn a switch of the loop on and off, also for
 -bmc and -identity, and -O0 all of them off; -trace writes the run as a
 file that tests/bitr-trace.c replays. -sat is -cnf with -first.
+
+What bitr does, logically, is unroll the model, make a formula over bits
+of it, and count the worlds in which it is true by a truth table. With
+-no fork -no loop -no fold -no hash -no cancel it does just that: one
+path on which the model is unrolled as it is, every operator as gates,
+and every question to a truth table over the inputs of its formula.
+Every other switch is a way of not doing one of the three; see bitr.md.
 */
 
 // *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~
@@ -734,6 +741,7 @@ void     cnf_print_literal(uint64_t fd, uint64_t l);
 void     cnf_dimacs(uint64_t root);
 
 uint64_t aig_model(uint64_t l);
+uint64_t table(uint64_t root, uint64_t first);
 uint64_t aig_solve(uint64_t root);
 
 // ------------------------ GLOBAL VARIABLES -----------------------
@@ -749,6 +757,14 @@ uint64_t cone_id       = 0;
 uint64_t* cnf_clause = (uint64_t*) 0;
 
 uint64_t model_is_trivial = 0;
+
+uint64_t solving_by_loop = 1; // switch loop: a question about a formula goes to the loop; without it, to the truth
+                              // table over the inputs of the formula, where all else is evaluated
+
+uint64_t TABLE_INPUTS = 24; // inputs of a formula that a truth table is made for
+
+uint64_t table_inputs = 0; // inputs of the formula of the most recent truth table
+uint64_t table_rows   = 0; // rows of all truth tables
 
 char*    dimacs_prefix = (char*) 0; // write each CNF as prefix-n.cnf
 uint64_t dimacs_limit  = 0;         // if it has at most this many variables, 0 for no limit
@@ -923,6 +939,9 @@ uint64_t* paths_constrained = (uint64_t*) 0; // worlds that violate a constraint
 uint64_t* paths_open        = (uint64_t*) 0; // worlds on paths that reached the bound
 
 uint64_t bad_any = 0; // literal that is true iff some bad state holds in the current frame
+
+uint64_t path_forks = 1; // switch fork: a path is split where the next value of a state is a choice between constants;
+                         // without it there is one path, and the model is unrolled
 
 uint64_t path_joins = 1; // switch join, a rule of the bracket: paths that differ only in data are one path
 
@@ -6738,6 +6757,86 @@ uint64_t aig_model(uint64_t l) {
     return l % 2;
 }
 
+uint64_t table(uint64_t root, uint64_t first) {
+  uint64_t world;
+  uint64_t worlds;
+  uint64_t found;
+  uint64_t i;
+  uint64_t j;
+  uint64_t n;
+
+  // the truth table of a formula over its inputs: every input has every
+  // value once, and everything else is evaluated, in the order in which
+  // it was built, which is the direction of the formula. Returns the
+  // number of rows in which root is true, or 1 at the first such row if
+  // that is all that is asked, and leaves the values of that row.
+
+  cnf_build(root);
+
+  table_inputs = 0;
+
+  i = 0;
+
+  while (i < cone_size) {
+    n = *(cone_nodes + i);
+
+    if (aig_is_input(n))
+      if (2 * n != aig_zero)
+        table_inputs = table_inputs + 1;
+
+    i = i + 1;
+  }
+
+  if (table_inputs > TABLE_INPUTS) {
+    printf("%s: a formula has %lu inputs, a truth table is made for %lu at most\n", selfie_name, table_inputs, TABLE_INPUTS);
+
+    exit(EXITCODE_SYSTEMERROR);
+  }
+
+  worlds = two_to_the_power_of(table_inputs);
+
+  found = 0;
+
+  world = 0;
+
+  while (world < worlds) {
+    j = 1;
+
+    i = 0;
+
+    while (i < cone_size) {
+      n = *(cone_nodes + i);
+
+      if (aig_is_input(n)) {
+        if (2 * n == aig_zero)
+          // the input that stands for false
+          *(cone_values + i + 1) = 0;
+        else {
+          *(cone_values + i + 1) = (world / j) % 2;
+
+          j = j * 2;
+        }
+      } else
+        *(cone_values + i + 1) = aig_model(*(aig_left + n)) * aig_model(*(aig_right + n));
+
+      i = i + 1;
+    }
+
+    table_rows = table_rows + 1;
+
+    if (aig_model(root)) {
+      found = found + 1;
+
+      if (first)
+        return 1;
+    }
+
+    world = world + 1;
+  }
+
+  return found;
+}
+
 uint64_t aig_solve(uint64_t root) {
   uint64_t i;
   uint64_t n;
@@ -6757,6 +6856,9 @@ uint64_t aig_solve(uint64_t root) {
   model_is_trivial = 0;
 
   sat_calls = sat_calls + 1;
+
+  if (solving_by_loop == 0)
+    return table(root, 1);
 
   cnf_build(root);
 
@@ -8018,7 +8120,7 @@ void path_successors(uint64_t guard, uint64_t* states) {
 
         number_of_cases = 0;
 
-        if (is_bitvector(get_sid(line))) {
+        if (and(path_forks, is_bitvector(get_sid(line)))) {
           cases_constant = 1;
           cases_visited  = 0;
 
@@ -8458,6 +8560,30 @@ uint64_t* count_formula(uint64_t root, uint64_t* ledger) {
 
   sat_calls = sat_calls + 1;
 
+  if (solving_by_loop == 0) {
+    // by truth table: its rows are worlds of the inputs of the formula
+
+    n = table(root, 0);
+
+    count = new_count(n);
+
+    if (n > 0)
+      *(count + 1) = *(count + 1) + bits_over - table_inputs;
+
+    i = 0;
+
+    while (n > 0) {
+      if (n % 2 == 1)
+        *(ledger + i + bits_over - table_inputs) = *(ledger + i + bits_over - table_inputs) + 1;
+
+      n = n / 2;
+
+      i = i + 1;
+    }
+
+    return count;
+  }
+
   cnf_build(root);
 
   cnf_solver(root);
@@ -8642,6 +8768,9 @@ void print_bmc_statistics() {
 
   if (path_joins)
     printf("%s: %lu paths joined\n", selfie_name, joined_paths);
+
+  if (solving_by_loop == 0)
+    printf("%s: %lu rows of truth tables\n", selfie_name, table_rows);
 
   if (blast_asks)
     printf("%s: %lu words asked, %lu are constants\n", selfie_name, words_asked, words_answered);
@@ -9396,6 +9525,10 @@ uint64_t set_switch(char* name, uint64_t value) {
     blast_asks = value;
   else if (string_compare(name, "join"))
     path_joins = value;
+  else if (string_compare(name, "fork"))
+    path_forks = value;
+  else if (string_compare(name, "loop"))
+    solving_by_loop = value;
   else if (string_compare(name, "wait"))
     path_waits = value;
   else if (string_compare(name, "jump"))

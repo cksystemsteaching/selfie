@@ -84,3 +84,4 @@ baselines*
 # what make others fetches and writes
 /others/
 others.txt
+bitr-example.txt
