@@ -39,11 +39,28 @@ What was measured, what was tried and taken out again, and what is open. `bitr.m
 `make others` fetches kissat and cadical from GitHub and builds them, installs ganak from the Python package index, and runs them and bitr on formulas that were not written for bitr, the 85 of cadical's tests, and on the formulas that bitr's own model checker asks for `factor`, the hardest it has. 20 seconds each, 6.5 minutes in all.
 
 - **Bitr agrees with the others.** On the 85 formulas of cadical's tests it says satisfiable where kissat and cadical do, and its count is ganak's count on all 83 that have a variable. That is the first check of the loop against solvers that bitr's author did not write.
-- **On its hardest formula the loop is the bottleneck.** The formula that the model checker asks for `factor` with 3 bytes has 5,780 variables and 17,197 clauses: kissat answers in 12 seconds, cadical in 10, the loop not in 120. On the two formulas of `factor` with 2 bytes that are not trivial, 2,628 variables, the loop takes 1.1 and 1.2 seconds, kissat 0.2, and cadical 0.5 to 0.6: two to six times.
+- **On its hardest formula the loop looked like the bottleneck, and is not shown to be.** The formula that the model checker asks for `factor` with 3 bytes has 5,780 variables and 17,197 clauses: kissat answers in 12 seconds, cadical in 10, the loop not in 120. That was one run each, and luck; see the profile below.
 - **These tests are too easy to rank anybody.** On the 87 formulas that all three answer, kissat takes 3.5 seconds, cadical 4.6, and bitr 14.9, most of which is starting a process 87 times. A set of formulas that takes the others seconds each is still missing; the hosts of the usual ones are not reachable from here.
 - **A formula without variables has no answer.** `p cnf 0 0` and `p cnf 0 1` with the empty clause: bitr prints nothing. Open.
 - **Bitr does not read the BTOR2 of others.** Of the first 300 of the 536 models that come with AVR (industrial, open source, and crafted hardware designs, as BTOR2), bitr parses 10. The others have a symbol after the operands without a semicolon, operators that rotor does not write, `redand`, `redor`, `redxor`, `zero`, `one`, `ones`, and in 62 files operands with a minus for their negation. What bitr reads is rotor's BTOR2. Open, and the condition for any model that was not written for bitr.
 - **A model checker to compare with is still missing.** rIC3, first in the word-level track of the hardware model checking competition in 2024 and 2025, builds here; its bit-level engines and its portfolio have no answer in two minutes on the model of the division example, which bitr answers in 0.04 seconds, and its word-level bounded model checker needs a library of bitwuzla that was not built. One model and default options: that says that a model of a machine with memory is not what a hardware model checker is made for, and nothing about which of the two is better at what.
+
+## A profile of the loop
+
+Asked for by the gap on `factor`; what it found is about something else.
+
+- **The formula of `factor` is satisfiable, and how long a solver takes for it is luck.** With seeds 1 to 5 kissat answers the formula of 3 bytes twice in 60 seconds, after 31 and 53 seconds; cadical with seeds 1 to 3 not at all; cadical without pre- and inprocessing (`--plain`) not in 150 seconds. The 12 and 10 seconds of the first run were seed 0. On the formula of 2 bytes kissat takes 0.2 to 1.3 seconds over eight seeds and cadical 0.4 to 1.2; the loop takes 1.2, once, since it has no seed. One run on a satisfiable formula ranks nobody, and `make others` does that; to be changed to several seeds, or to formulas that are not satisfiable.
+- **On formulas that are not satisfiable the loop needs fewer empty regions than cadical without inprocessing, and takes longer for each.** Pigeons into holes, where the work does not depend on luck:
+
+  | | cadical `--plain` | kissat | the loop |
+  | --- | --- | --- | --- |
+  | 9 into 8 | 0.43 s, 45,020 conflicts | 0.12 s, 10,737 | 1.73 s, 36,149 |
+  | 10 into 9 | 9.6 s, 493,279 | 0.47 s, 27,359 | 20.3 s, 110,341 |
+  | 11 into 10 | none in 60 s | 3.1 s, 147,461 | none in 60 s |
+
+  The loop looks at 1,956 clauses per empty region for 9 pigeons and at 6,815 for 10. Kissat is in another class here, by what it does to the formula while it runs.
+- **Where the time goes: 95% is `propagate` and what it calls.** For 10 pigeons, 752 million clauses looked at for 1.7 million implied literals, about 450 a literal, since about half of all learned clauses are kept and every one is watched by two literals.
+- **Why: the limit of `reduce` grows by half every time.** So the clauses kept grow with the empty regions, and so does the cost of each. Tried in a copy, one line, not in the repository: with a limit that grows by 300 clauses each time, 9 pigeons take 0.70 seconds instead of 1.78 and 10 take 6.2 instead of 19.2, which is less than cadical `--plain` takes; with a limit that does not grow, neither ends in 90 seconds; with a limit that grows by an eighth, 1.05 and 12.2. The first limit, which `-limits` sets, makes no difference that is not noise. On the satisfiable formula of `factor` the times are 1.2, 2.1, 1.3, and 1.2 seconds, which is luck again.
 
 ## Tried and taken out
 
