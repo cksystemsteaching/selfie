@@ -62,6 +62,28 @@ Asked for by the gap on `factor`; what it found is about something else.
 - **Where the time goes: 95% is `propagate` and what it calls.** For 10 pigeons, 752 million clauses looked at for 1.7 million implied literals, about 450 a literal, since about half of all learned clauses are kept and every one is watched by two literals.
 - **Why: the limit of `reduce` grows by half every time.** So the clauses kept grow with the empty regions, and so does the cost of each. Tried in a copy, one line, not in the repository: with a limit that grows by 300 clauses each time, 9 pigeons take 0.70 seconds instead of 1.78 and 10 take 6.2 instead of 19.2, which is less than cadical `--plain` takes; with a limit that does not grow, neither ends in 90 seconds; with a limit that grows by an eighth, 1.05 and 12.2. The first limit, which `-limits` sets, makes no difference that is not noise. On the satisfiable formula of `factor` the times are 1.2, 2.1, 1.3, and 1.2 seconds, which is luck again.
 
+## Does the number of unknown bits of a frame say what a search from it costs?
+
+The question behind an oracle of entropy that steers a solver: start where the fewest bits are unknown. Asked of the backward checker that is parked at `62593875eecf`, built there with today's rotor, on two examples as RISC-R (`simple-assignment`, 376 instructions and 76 words of history at the bad state; `nested-if-else`, 462 and 95). The bad state is given, all of it, and some words of the history are made unknown; the checker runs the inverse model back to the initial state. Forward, with 64 bits unknown, both take 0.1 seconds. Seconds backward, the first example and the second:
+
+| unknown words, counted from the top of the history | bits | seconds |
+| --- | --- | --- |
+| none | 0 | 0.1, 0.1 |
+| the 1st; the 2nd; the 3rd; the 4th | 64 | 0.1 each, both |
+| the 5th | 64 | 11.9, none in 60 |
+| the 6th | 64 | 35.9, 44.9 |
+| the 7th; the 8th; the 9th; the 10th | 64 | 0.1 each, both |
+| the 1st to the 4th | 256 | 0.1, 0.2 |
+| the 20th to the 23rd; the 40th to the 43rd | 256 | 0.1 to 0.2, both |
+| the 6th to the 9th | 256 | 38.9, 49.1 |
+| the 1st to the 5th | 320 | 17.5, none in 60 |
+| the 1st to the 6th; to the 8th | 384; 512 | none in 120, none in 60 |
+
+- **No.** With the same 64 bits unknown the search takes a tenth of a second or more than half a minute, and with four times as many a tenth of a second again. The 5th and the 6th word are addresses on the stack, 0xffffff98 and 0xffffff90; the others are values, flags, and a return address. A word that is used as an address and is not known makes every access through it a choice over the segment, millions of and-nodes; any other word costs a question or two.
+- **And entropy, the real one, says even less.** Every row has entropy zero: the history is determined by the rest of the state, which is given. What costs is not what is undetermined but what the checker cannot see to be determined.
+- **So** an oracle that counts unknown bits, or computes the entropy of a frame, would not steer anything here. What would is knowing which words are addresses and what they can be, which is the handling of memory that word-level solvers have, reads at unknown addresses as values with constraints instead of a choice over all cells, and the invariants of the translation, that a word popped is the word that was pushed. Neither is entropy.
+- The table of November 26 in the parked notes has the first eight rows of this one, measured before rotor's model of `read` was fixed; the numbers changed little. What is new is the rows that vary which words are unknown and not how many.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
