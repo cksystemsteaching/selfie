@@ -686,6 +686,8 @@ uint64_t* level_stamps = (uint64_t*) 0; // per level: the learned clause it was 
 uint64_t remembered_clauses = 0; // learned clauses not forgotten
 uint64_t forgotten_clauses  = 0; // learned clauses forgotten
 uint64_t reduce_limit       = 0; // learned clauses remembered before some are forgotten
+
+uint64_t REDUCE_STEP = 300; // clauses that the limit grows by each time some are forgotten
 uint64_t first_reduce_limit = 0; // and before the first are, 0 for the default
 
 uint64_t bracket_clause  = 0; // the clause that makes the region empty, or is unit
@@ -6412,7 +6414,10 @@ void forget() {
     clause = clause + 1;
   }
 
-  reduce_limit = reduce_limit + reduce_limit / 2;
+  // the limit grows by a step and not by a share of itself: the clauses
+  // remembered, each watched by two literals, are what an implied literal
+  // costs, and must not grow as the empty regions do
+  reduce_limit = reduce_limit + REDUCE_STEP;
 }
 
 // *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~

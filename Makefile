@@ -837,7 +837,7 @@ words: bitr selfie rotor
 # a family of examples/entropy. The last two rows are the instances answered per column and the seconds over the
 # instances that all columns answer.
 # a part of the table: make yardstick yardstick-models="branch-8 factor-2" yardstick-formulas= yardstick-table=part.txt
-yardstick-formulas := $(wildcard examples/sat/*.cnf) $(wildcard examples/entropy/*.cnf)
+yardstick-formulas := $(wildcard examples/sat/*.cnf) $(sort $(wildcard examples/entropy/*.cnf))
 yardstick-models   := $(wildcard examples/symbolic/*.c) branch-8 branch-12 sum-8 sum-16 password-8 loop-64 factor-2
 yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -no+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+join -O+wait
 yardstick-seconds  := 20
@@ -909,14 +909,23 @@ others-tools:
 # Bitr and the others, a check and a table: on the formulas of cadical's tests bitr says satisfiable where
 # kissat does, and counts what ganak counts; and on the formulas that bitr's model checker asks for factor
 # with 2 and 3 bytes, the hardest it has, what kissat, cadical, and the loop take, "-" for no answer in
-# $(others-seconds) seconds, which is no failure
+# $(others-seconds) seconds, which is no failure; these formulas are satisfiable, and how long a solver takes
+# for one is luck, so kissat and cadical run with five seeds, and the table has the median
 others: bitr selfie rotor others-tools
 	echo "formula | variables | clauses | kissat | cadical | bitr whether | bitr how many | ganak agrees" > $(others-table)
 	seconds() { echo $$(( ($$(date +%s%N) - $$1) / 10000000 )) | awk '{ printf "%.2f", $$1 / 100 }'; }; \
 	row() { \
 	  f=$$1; h=$$(grep -m1 "^p cnf" $$f); \
-	  t=$$(date +%s%N); k=$$(timeout $(others-seconds) $(others-directory)/kissat/build/kissat -q $$f 2> /dev/null | grep -o "^s [A-Z]*"); kt=$$(seconds $$t); [ -n "$$k" ] || kt=-; \
-	  t=$$(date +%s%N); c=$$(timeout $(others-seconds) $(others-directory)/cadical/build/cadical -q $$f 2> /dev/null | grep -o "^s [A-Z]*"); ct=$$(seconds $$t); [ -n "$$c" ] || ct=-; \
+	  if [ $$2 = count ]; then seeds=0; else seeds="0 1 2 3 4"; fi; \
+	  k=; c=; kt=; ct=; \
+	  for seed in $$seeds; do \
+	    t=$$(date +%s%N); o=$$(timeout $(others-seconds) $(others-directory)/kissat/build/kissat -q --seed=$$seed $$f 2> /dev/null | grep -o "^s [A-Z]*"); \
+	    if [ -n "$$o" ]; then k=$$o; kt="$$kt $$(seconds $$t)"; else kt="$$kt 999999"; fi; \
+	    t=$$(date +%s%N); o=$$(timeout $(others-seconds) $(others-directory)/cadical/build/cadical -q --seed=$$seed $$f 2> /dev/null | grep -o "^s [A-Z]*"); \
+	    if [ -n "$$o" ]; then c=$$o; ct="$$ct $$(seconds $$t)"; else ct="$$ct 999999"; fi; \
+	  done; \
+	  kt=$$(echo $$kt | tr ' ' '\n' | sort -n | awk '{ a[NR] = $$1 } END { print a[int((NR + 1) / 2)] }' | sed 's/^999999$$/-/'); \
+	  ct=$$(echo $$ct | tr ' ' '\n' | sort -n | awk '{ a[NR] = $$1 } END { print a[int((NR + 1) / 2)] }' | sed 's/^999999$$/-/'); \
 	  t=$$(date +%s%N); b=$$(timeout $(others-seconds) ./bitr -sat $$f 2> /dev/null | grep -o "is [un]*satisfiable"); bt=$$(seconds $$t); [ -n "$$b" ] || bt=-; \
 	  for o in "$$k" "$$c"; do \
 	    case "$$o $$b" in \
