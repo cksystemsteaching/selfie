@@ -254,24 +254,29 @@ Forking makes more regions of less work each, and the loop makes few regions and
 
 ## What steers it
 
-Each of the three is a decision, taken again and again: go on unrolling here or split, make bits of this word or keep it, ask now or go on. What these decisions should be steered by is the open question of this work, and the fewest numbers that do it would be its result. What was measured so far, in `bitr-notebook.md`: the number of open bits of a region does not say what it costs, and neither does its entropy. What did, in every case in which bitr did not come back, is one thing, how many values a word that decides the shape of the circuit, a program counter or an address, can have in a region as far as the checker knows: one, and it is evaluated; a few, and the region is split; many, and it is blasted and left to the loop. That is a count again, of a word in a region, and a bracket of it; `fold`, `fork`, and `ask` are rules about it. Measured once, on a model of a binary unrolled without `fork`: no gate is built as long as every such word has one known value, and from the first step at which the program counter has two, about 195 and-gates per cell that an access to memory may mean, which is a choice between two words of 64 bits, and nothing else. It is a hypothesis with one measurement.
+Each of the three kinds of laziness is a decision, taken again and again: go on unrolling here or split, make bits of this word or keep it, ask now or go on. What these decisions should be steered by is the open question of this work, and the fewest numbers that do it would be its result. Measured so far (`bitr-notebook.md`): neither the open bits of a region nor its entropy say what it costs. What did, wherever bitr did not come back, is how many values a word that decides the shape of the circuit, a program counter or an address, can have in a region as far as the checker knows: one, and it is evaluated; a few, and the region is split; many, and it is blasted and left to the loop. That is a count again, of a word in a region; `fold`, `fork`, and `ask` are rules about it. Measured once: no gate is built as long as every such word has one known value, and after that about 195 and-gates per cell that an access to memory may mean. It is a hypothesis with one measurement.
 
-## Known techniques as settings
+## Known techniques by rule
 
-| Technique | Question | Bracket sees | Bracket remembers | Estimate splits first on |
-| --- | --- | --- | --- | --- |
-| Truth table (babysat) | any | a region with nothing open | nothing | the next bit |
-| DPLL | whether | unit propagation | nothing | a bit |
-| CDCL | whether | unit propagation | empty regions, generalized by resolution | the most active bit; gives up regions when it jumps back or restarts |
-| Model counting | how many | unit propagation, independent parts | counts of parts | a bit that separates parts |
-| Concrete simulation | whether | everything: nothing is open | nothing | never splits |
-| Abstract interpretation | whether | a domain per word | nothing | never splits, and may stay undecided |
-| BMC by unrolling | whether | unit propagation over all steps | empty regions | the most active bit, at any step |
-| Symbolic execution | whether | execution where the pc is known | nothing across paths | the bits the pc depends on |
-| State merging | whether | execution, and that two paths at one pc are one | nothing across paths | the bits the pc depends on, and which path goes first |
-| Explicit-state model checking | whether | everything | the states visited | all bits of the state |
+A technique is a way of using one of the three rules: what it splits on or takes apart, what closes a goal for it, and what it keeps. The last column says whether bitr has it.
 
-Two machines that do not exist frame the picture. A machine whose run can be set at its end as well as at its beginning (postselection) would have the exact bracket: n splits. A quantum computer holds all worlds and reads out one at random; Grover's search finds one of N marked worlds among 2^n in about the square root of 2^n / N runs forward and backward, which a reversible model allows as it is. Counting with postselection is exactly as hard as counting (Aaronson 2005). A solver simulates setting the end, and its search is what that costs on a machine that cannot.
+| Rule | Technique | How it uses the rule | In bitr |
+| --- | --- | --- | --- |
+| sum | truth table (babysat) | splits on the next bit; a goal is closed when nothing is open | `-no loop` |
+| sum | DPLL | splits on a bit; unit propagation closes goals | `propagate` |
+| sum | CDCL, for whether | splits on the most active bit; keeps a clause for every empty region, generalized by resolution; looks at regions again when it jumps back or restarts | `learn`, `reduce`, `watch`, `branch`, `phase`, `restart`, `jump` |
+| sum | concrete simulation, explicit-state model checking | splits on every bit before the first step; running a world closes it | the reference |
+| sum | symbolic execution | splits on the conditions the program counter depends on, in the order of time | `fork` |
+| sum | bounded model checking by unrolling | never splits outside; all of it is one formula for the loop | `-no fork` |
+| sum | cube and conquer | a split that is handed in | by hand, as clauses |
+| sum | invariants, lemmas | a part that is claimed to be empty | `constraint`, with `-ledger` |
+| sum, from the parts to the whole | state merging, visited states, decision diagrams, dynamic programming | two regions with the same future are one | `join`, `wait` |
+| product | cone of influence | the bits a question does not reach | always |
+| product | components in model counting, independent branches | parts that share no bit are counted apart | no; unit propagation does it for parts of one bit |
+| bijection, by the identity | constant folding, structural hashing, rewriting, partial evaluation | a circuit that is equal on the region | `fold`, `hash`, `cancel`, `ask` |
+| bijection | symmetry breaking, caching of components | a region that corresponds to one that is decided | no |
+| bijection | reversible computing | the step, forward and backward | proven for RISC-R (`make identity`), not used to count |
+| bijection, as a bound | abstract interpretation | a map that is not one to one gives hi and not lo | no |
 
 ## Using bitr
 
@@ -320,7 +325,7 @@ All but `others`, `map`, and `yardstick` are part of `make reversible`, and all 
 
 ## Next
 
-How the work goes on is in `CLAUDE.md`, under Process: a yardstick before the next optimization, a prediction and the cheapest experiment before a mechanism, and a switch stays only if it wins on the yardstick or makes a row of the table above real. What was measured, what was tried and taken out again, and what is open are in `bitr-notebook.md`.
+How the work goes on is in `CLAUDE.md`, under Process: a yardstick before the next optimization, a prediction and the cheapest experiment before a mechanism, and a switch stays only if it wins on the yardstick or makes a row of the table of known techniques real. What was measured, what was tried and taken out again, and what is open are in `bitr-notebook.md`.
 
 `make yardstick` and `make map` say what a switch costs and gains, and `make others` puts bitr next to solvers and formulas that were not written for it. What is missing is models that were not written for bitr, which it cannot read yet, and a model checker to compare with.
 
@@ -335,7 +340,6 @@ Deliberately not there: backward checking and cellfie. Bitr checked backward fro
 - Sang, Bacchus, Beame, Kautz, Pitassi: Combining component caching and clause learning for effective model counting, SAT 2004.
 - Jerrum, Valiant, Vazirani: Random generation of combinatorial structures from a uniform distribution, 1986.
 - Huang, Darwiche: DPLL with a trace, from SAT to knowledge compilation, IJCAI 2005.
-- Aaronson: Quantum computing, postselection, and probabilistic polynomial-time, 2005.
 - Bennett: Logical reversibility of computation, 1973.
 - King: Symbolic execution and program testing, 1976.
 - Kuznetsov, Kinder, Bucur, Candea: Efficient state merging in symbolic execution, PLDI 2012.
