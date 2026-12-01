@@ -62,25 +62,25 @@ two-column treatment: **what it forbids** / **what it opens**.
 | Part | Title | Slides | Plan |
 |---|---|---|---|
 | 0 | Prologue — disclosure, acknowledgement, the question, the short answer up front | 1–5 | 3:51 |
-| I | Vastness — orders of magnitude, units, bits, state spaces, why bugs are geometry | 6–16 | 8:51 |
-| II | Infinity — countability, the diagonal twice over, meaning outnumbers notation | 17–27 | 9:06 |
-| III | Self-Reference — syntax/semantics, Gödelisierung, incompleteness, halting, universality, Rice, law | 28–39 | 10:42 |
-| IV | Cost — decidable ≠ doable, NP-completeness, Landauer's energy floor | 40–45 | 4:36 |
-| V | Everywhere — biology, the self-copying machine, geometry, mind, and the notations that made every field | 46–51 | 5:12 |
-| VI | Machines — what today's AI is, where world models take it, what neither escapes | 52–57 | 3:57 |
-| VII | Practice — six habits, the definition, depth, humour, Goethe | 58–69 | 10:15 |
+| I | Vastness — orders of magnitude, units, bits, state spaces, why bugs are geometry | 6–15 | 8:06 |
+| II | Infinity — countability, the diagonal twice over, meaning outnumbers notation | 16–26 | 9:06 |
+| III | Self-Reference — syntax/semantics, Gödelisierung, incompleteness, halting, universality, Rice, law | 27–38 | 10:42 |
+| IV | Cost — decidable ≠ doable, NP-completeness, Landauer's energy floor | 39–44 | 4:36 |
+| V | Everywhere — biology, the self-copying machine, geometry, mind, and the notations that made every field | 45–50 | 5:12 |
+| VI | Machines — what today's AI is, where world models take it, what neither escapes; outlook on meaning, self-models and substrate | 51–59 | 6:48 |
+| VII | Practice — six habits, the definition, depth, humour, Goethe | 60–71 | 10:15 |
 
-69 slides; the per-slide budget in `data-mins` adds up to **56:30**, and that is what the clock counts
+71 slides; the per-slide budget in `data-mins` adds up to **58:36**, and that is what the clock counts
 down — it is read off the deck at load, not written into it. Press <kbd>t</kbd> to start the clock;
 it turns amber if you are a minute behind the plan and rose if you are three behind.
 
 **Every field in the room.** The audience is undergraduates and graduates from anywhere, so no
-discipline is left as a name-check. Biology gets a worked mechanism (48). Law gets the penumbra and
-Gödel's constitutional loophole (37). Mathematics and physics get the parallel postulate, and
+discipline is left as a name-check. Biology gets a worked mechanism (47). Law gets the penumbra and
+Gödel's constitutional loophole (36). Mathematics and physics get the parallel postulate, and
 chemistry rides along on the same slide, since Mendeleev's gaps and Dirac's positron are the same
-move as Riemann's geometry (49). Psychology opens the talk — operational definitions are why "is it
-intelligent?" is badly posed (3) — and gets its own slide later (50). Medicine's surrogate-endpoint
-disaster is on the metrics slide (45), art's linear perspective on the pattern table (51). The rule
+move as Riemann's geometry (48). Psychology opens the talk — operational definitions are why "is it
+intelligent?" is badly posed (3) — and gets its own slide later (49). Medicine's surrogate-endpoint
+disaster is on the metrics slide (44), art's linear perspective on the pattern table (50). The rule
 each of them follows is the one the DNA slide set: the example has to be a mechanism or a puzzle a
 non-specialist can follow in fifteen seconds, whose general lesson is the thesis of the talk. The
 specialist gets recognition; nobody else gets lost.
@@ -92,16 +92,16 @@ number — 10<sup>80</sup>, 2<sup>266</sup>, a 20-billion-digit state count — 
 who has not first practised turning an exponent into a picture. The last of them also lands the
 thesis in miniature: "GB" is one notation with two meanings, and the notation does not say which.
 
-Part II states the claim once (slide 20) and then earns it slowly. Slide 21 makes the objects
+Part II states the claim once (slide 19) and then earns it slowly. Slide 20 makes the objects
 concrete — a subset of ℕ *is* an infinite answer sheet, and the figure shows the empty set, its
-opposite, the evens, the primes, `{3}` and one with no name at all. Slides 22 and 23 then run
+opposite, the evens, the primes, `{3}` and one with no name at all. Slides 21 and 22 then run
 Cantor's argument twice, in full, on two different kinds of object: once on subsets, building
 `D = { n : n is not in Sn }` column by column, and once on decimal expansions, including the
-trailing-nines patch that most popular accounts leave out. Slide 24 hands over the density picture —
+trailing-nines patch that most popular accounts leave out. Slide 23 hands over the density picture —
 between any two reals there is another, so there is no *next* one — together with the reason not to
 trust it: the fractions are dense too, and they can be listed. Only the diagonal separates the cases.
 
-Part III does not end on the bad news. Slide 35 turns the halting proof over: the move that produced
+Part III does not end on the bad news. Slide 34 turns the halting proof over: the move that produced
 the contradiction — a machine handed a description of a machine — is the identical move that produces
 the computer, and Turing published both in 1936. The figure sets three machines that each *are* their
 job against one machine that becomes any of them, because the job now arrives on the tape as data;
@@ -112,7 +112,7 @@ reference is the positive force here, not the destructive one, and the two readi
 sentence. The slide also sets up Rice on the next page — a machine that can be any machine can have
 any behaviour, so there is nothing general left to decide.
 
-Part V closes its biology stretch on the machine that builds itself (slide 48). The figure runs von
+Part V closes its biology stretch on the machine that builds itself (slide 47). The figure runs von
 Neumann's architecture as a cell runs it: one strand, a **DNA polymerase** head that duplicates it
 letter by letter without ever interpreting it, and a **ribosome** head that *executes* the same
 letters three at a time. Interpreter is meant in its strong sense here, the sense in which a 3D
@@ -123,10 +123,10 @@ visibly running rather than sitting finished. Two things to say out loud. Why th
 so it could never reproduce in turn; copy it only and there is a text with nothing to run it —
 reproduction needs one string used both ways, as instructions and as inert data, which is this
 lecture's distinction, four billion years old. And what the ribosome *is*: one machine that prints
-any protein because which protein is data on the strand, which makes it slide 35's `U` built out of
+any protein because which protein is data on the strand, which makes it slide 34's `U` built out of
 chemistry. Turing did not invent universality. He noticed it.
 
-Slide 49 does the same job for mathematics, physics and chemistry at once. Euclid's fifth postulate
+Slide 48 does the same job for mathematics, physics and chemistry at once. Euclid's fifth postulate
 resisted proof for two thousand years because it was *independent* — a choice, not a fact — and
 Bolyai and Lobachevsky got out by changing it rather than proving it. The figure asks one question
 in three panels: through a point beside a line, how many parallels? One, none, or many, and the only
@@ -136,7 +136,7 @@ particular and Einstein could not have written relativity without it; Mendeleev 
 table and named elements nobody had seen; Dirac's equation had a solution nobody wanted and the
 positron turned up in 1932. Three times, a notation described something before anyone had seen it.
 
-Slide 50 is psychology's turn, and it reads the mind as a computer scientist reads any machine: bounded
+Slide 49 is psychology's turn, and it reads the mind as a computer scientist reads any machine: bounded
 in **space** and in **time**, and getting past both the same way the rest of the talk does. The mechanism
 is a demo the room runs on itself. Thirteen letters — `F B I C I A N A S A U S B` — are shown once and
 nobody can repeat them; the same thirteen letters in the same order, shown as `FBI CIA NASA USB`,
@@ -145,7 +145,7 @@ symbol of a language you already own, and the gain came from the meaning side. T
 name the bounds and the way out. Space: Miller's seven, Cowan's four, a hardware constant that never
 grows — but a chess master shown a real position for five seconds puts nearly every piece back and,
 shown a random board, is barely better than a beginner (Chase & Simon 1973): same registers, tens of
-thousands more patterns to point them at, which is what slide 64 means by depth. Time: Kahneman's two
+thousands more patterns to point them at, which is what slide 66 means by depth. Time: Kahneman's two
 systems as a lookup against a derivation — System 1 returns a stored answer that is cheap and only
 plausible, System 2 computes one that is slow and checkable, Part IV's cost problem inside one head and
 Part VI's plausible-versus-provable split a few slides early. Way out: Piaget's accommodation, where the
@@ -153,22 +153,45 @@ input will not fit and the language itself has to change, is the definition at t
 by a child; Harnad's symbol grounding is the other half and returns in Part VI. The lead lands it: the
 four slots never grow, what grows is what one slot can mean.
 
-Part VI shows rather than states. Slide 53 runs an LLM as a mechanism — context chips, a reserved
+Part VI shows rather than states. Slide 52 runs an LLM as a mechanism — context chips, a reserved
 slot for the next token, the weights, a bar chart of candidates, one sample taken, and a feedback
-path carrying the answer back round as the next question. Slide 54 draws plausible, provable and
+path carrying the answer back round as the next question. Slide 53 draws plausible, provable and
 true as three regions: provable strictly inside true (the Gödel gap, labelled), plausible
 overlapping true and sticking out of it, and that crescent — plausible and not true — is what a
-hallucination is. Slide 55 draws the two routes to the same world: the long way through a transcript
+hallucination is. Slide 54 draws the two routes to the same world: the long way through a transcript
 of it, the short way straight at it, which is the efficiency argument as a picture — and then a
 dashed border around the whole figure, because every box in it is inside the thing being modelled.
 All three used to carry that content as prose.
 
-**Running long?** These four are self-contained and can be dropped without breaking the argument,
-buying 3:06: slide 16 (Borges), 18 (pairing ℕ ↔ evens), 25 (Cantor's theorem in general form),
-61 (bridges and aviation). If you need another two minutes, the two field interludes — 37 (law) and
-49 (geometry) — are written to be liftable: the argument does not depend on either, and which one
-you keep should depend on who is in the room. Do not cut 20, 22, 23, 26, 32, 34, 35, 48, 62–64 —
-they carry the thesis.
+Part VI then ends on an **outlook**: three slides (57–59) that take the talk's own tools one step past
+what is settled, towards consciousness, without claiming to arrive. They exist because the question
+"is it conscious?" is the one the room asks in the corridor, and slide 61 calls it badly posed — the
+outlook says *why* it is badly posed and what would change that, so the claim on slide 61 is earned
+rather than asserted. Slide 57 turns Part II back on itself: Skolem (1922) showed that the very rules
+that prove the reals uncountable also hold in a world that can be listed, so the notation cannot tell
+which world it is about; Putnam (1980) drew the conclusion that no theory fixes its own meaning, which
+makes grounding — Harnad, world models — forced rather than merely useful. The figure is one ochre
+box with two worlds under it, the cyan line it was meant for and an ochre countable world that says
+"no list" inside, both ticked; the colour code clashes on purpose. Slide 58 extends the dashed border
+of slide 54's world-model figure: a planner must model itself, the diagonal makes every self-model
+coarser than the world-model and the regress stop early, and that simplified self-model is where the
+leading theories place consciousness (Baars, Rosenthal, Graziano) — with the catch, from slide 55,
+that such a system would report being conscious whether or not it is. Slide 59 sets universality
+(the emulator tower, which is selfie) against von Neumann's cell from slide 47, where the software
+prints its own hardware, and names the three serious answers: any substrate (functionalism), only the
+physics (Tononi's IIT), only the self-maintaining loop (Maturana & Varela, Hinton's mortal
+computation). Its lead hands over to Part VII: consciousness is where Euclid's fifth was before
+Bolyai — a truth, perhaps, waiting for its notation, which is the definition on slide 65 with the
+hardest case in front of it.
+
+**Running long?** These three are self-contained and can be dropped without breaking the argument,
+buying 2:21: slide 17 (pairing ℕ ↔ evens), 24 (Cantor's theorem in general form), 63 (bridges and
+aviation). If you need another two minutes, the two field interludes — 36 (law) and 48 (geometry) —
+are written to be liftable: the argument does not depend on either, and which one you keep should
+depend on who is in the room. The three outlook slides (57–59) come out as a block for 2:51 if the
+room came for the practical answer only; slide 61 then loses its callback but nothing else breaks.
+Do not cut 19, 21, 22, 25, 31, 33, 34, 47, 64–66 — they carry the thesis. (The Borges interlude that
+used to sit at the end of Part I was cut to make room for the outlook; it is in git history.)
 
 ## Keys
 
@@ -223,7 +246,8 @@ Sources cited on the slides: Cantor 1891, Russell 1901, Gödel 1931, Tarski 1936
 1953, Cook 1971, Karp 1972, Levin 1973; Shannon 1948, Landauer 1961, Bremermann 1962, von Neumann
 1948/1966; Frege 1892, Wittgenstein 1921/1953, Korzybski 1931, Miller 1956, Chomsky 1957, Wigner
 1960, Levinthal 1969, Chase & Simon 1973, Goodhart 1975, Harnad 1990, Cowan 2001, Kahneman 2011,
-Jumper et al. 2021; Borges 1941,
+Jumper et al. 2021; Löwenheim 1915, Skolem 1922, Maturana & Varela 1980, Putnam 1980, Baars
+1988, Tononi 2004, Rosenthal 2005, Graziano 2013, Chalmers 2018, Hinton 2022; Borges 1941,
 Hofstadter 1979, Dijkstra 1969/1984, Knuth 1977, Chaitin on randomness; Pacioli 1494, Guido d'Arezzo
 c. 1025, Mendeleev 1869, Grace Hopper's nanosecond.
 
@@ -245,13 +269,13 @@ meaning, monospace for notation.
 The code is taught rather than assumed. Slide 1 names it in the two colours themselves — *proof,
 notation, syntax* in ochre, *truth, meaning, semantics* in cyan — and from there the words **proof**
 and **truth** carry their colour wherever the distinction is doing work: the short answer (4), the
-result everything hangs on (26), both Gödel slides (32, 33), the definition (63). Note that rose is
+result everything hangs on (25), both Gödel slides (31, 32), the definition (65). Note that rose is
 *not* the truth colour and must not become one: the whole talk is about telling proof, truth and
 contradiction apart, so contradiction needs an ink of its own.
 
 Both themes are designed; the viewer's system preference or the <kbd>d</kbd> key selects one.
 Everything is sized from a single unit (`--u` = deck width ⁄ 100) so the 16:9 stage scales to any
-projector, and all twenty-four figures are drawn on canvas at whatever size they are given. Animation is
+projector, and all twenty-seven figures are drawn on canvas at whatever size they are given. Animation is
 suppressed under `prefers-reduced-motion`, where every build step shows at once.
 
 Two guards keep text off text on machines whose font stacks resolve differently from the author's.
