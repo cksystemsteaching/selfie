@@ -716,6 +716,7 @@ uint64_t* watch_capacities = (uint64_t*) 0;
 uint64_t* variable_seen = (uint64_t*) 0; // per variable: part of the clause being learned
 uint64_t* seen_stack    = (uint64_t*) 0; // the variables seen, to forget them again
 uint64_t* learned       = (uint64_t*) 0; // the clause being learned
+uint64_t* learned_from  = (uint64_t*) 0; // the clauses it was resolved from: the conflict, then the reasons, last implied first
 
 uint64_t learned_clauses  = 0; // clauses learned
 uint64_t learned_literals = 0; // and their literals
@@ -4857,6 +4858,8 @@ void reset_formula(uint64_t variables) {
     level_stamps = zmalloc((variables + 1) * sizeof(uint64_t));
 
     seen_stack = smalloc(variables * sizeof(uint64_t));
+
+    learned_from = smalloc((variables + 1) * sizeof(uint64_t));
     learned    = smalloc((variables + 1) * sizeof(uint64_t));
 
     model_values   = zmalloc(variables * sizeof(uint64_t));
@@ -6378,6 +6381,8 @@ void learn(uint64_t conflict) {
   clause = conflict;
   pivot  = number_of_variables; // no variable
 
+  *learned_from = conflict;
+
   t = trail_size;
 
   while (1) {
@@ -6478,6 +6483,23 @@ void learn(uint64_t conflict) {
         peak_words = remembered_words;
 
       if (trace_name != (char*) 0) {
+        // h for the clauses that the clause to come follows from, and 0:
+        // with its literals false, each of them in this order, the reasons
+        // first implied first, implies a literal, and the conflict, the
+        // last, is violated
+
+        dprintf(trace_fd, "h ");
+
+        i = resolved;
+
+        while (i > 0) {
+          dprintf(trace_fd, "%lu ", *(learned_from + i) + 1);
+
+          i = i - 1;
+        }
+
+        dprintf(trace_fd, "%lu 0\n", *learned_from + 1);
+
         // l for a clause learned, its literals, and 0
         dprintf(trace_fd, "l ");
 
@@ -6527,6 +6549,8 @@ void learn(uint64_t conflict) {
     pivot  = variable;
 
     resolved = resolved + 1;
+
+    *(learned_from + resolved) = clause;
   }
 }
 

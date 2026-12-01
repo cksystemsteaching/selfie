@@ -17,7 +17,12 @@ clause makes true must be the one open literal of that clause with no true
 literal, and a region that the trace says is full must satisfy all
 clauses. A clause that the trace says was learned must follow from the
 clauses before it: with all its literals false, making true what clauses
-imply must end in a clause that is violated. The count is then the sum
+imply must end in a clause that is violated. A trace names the clauses a
+learned clause follows from, in the order in which each implies a literal
+and the last is violated; then nothing is looked for, and checking takes
+less than the run did. Where it names none, all clauses are looked at.
+What clauses imply with nothing supposed is true in all worlds and stays
+while a learned clause is checked. The count is then the sum
 over the full regions, and exact unless the trace has regions that were
 not looked at. After a restart the run begins again and so does the count;
 the learned clauses stay, since they follow whatever the run. After a
@@ -43,7 +48,10 @@ void check_empty(uint64_t clause);
 void check_unit(uint64_t literal, uint64_t clause);
 void check_full();
 
+uint64_t look_at_clause(uint64_t clause);
 uint64_t propagate_to_conflict();
+uint64_t follow_hints();
+void     scan_hints();
 void     check_learned();
 void     replay_learned();
 void     replay_jump();
@@ -64,7 +72,15 @@ uint64_t* replayed_worlds = (uint64_t*) 0; // worlds in the full regions of the 
 uint64_t* saved_trail   = (uint64_t*) 0; // the region, while a learned clause is checked
 uint64_t* learned_check = (uint64_t*) 0; // the learned clause being checked
 
+uint64_t* hints = (uint64_t*) 0; // the clauses that the next learned clause is said to follow from
+
+uint64_t number_of_hints = 0;
+
+uint64_t replay_assumed = 0; // literals supposed on the way to the region
+uint64_t replay_base    = 0; // literals on the trail that clauses imply with nothing supposed: true in all worlds
+
 uint64_t replayed_clauses  = 0; // learned clauses checked
+uint64_t replayed_by_hints = 0; // of which by the clauses they are said to follow from
 uint64_t replayed_restarts = 0; // restarts
 
 uint64_t replay_restarting = 0; // the trace begins again
@@ -250,18 +266,54 @@ void check_full() {
   }
 }
 
-uint64_t propagate_to_conflict() {
-  uint64_t clause;
+uint64_t look_at_clause(uint64_t clause) {
   uint64_t i;
   uint64_t literal;
   uint64_t value;
-  uint64_t satisfied;
   uint64_t open;
   uint64_t unit;
+
+  // a clause with no true and no open literal is violated: returns 1; a
+  // clause with no true and one open literal makes that literal true
+
+  open = 0;
+  unit = 0;
+
+  i = *(clause_starts + clause);
+
+  while (i < *(clause_starts + clause + 1)) {
+    literal = *(clause_literals + i);
+
+    value = literal_value(literal);
+
+    if (value == VALUE_TRUE)
+      return 0;
+    else if (value == VALUE_OPEN) {
+      open = open + 1;
+
+      unit = literal;
+    }
+
+    i = i + 1;
+  }
+
+  if (open == 0)
+    return 1;
+  else if (open == 1)
+    assign_literal(unit);
+
+  return 0;
+}
+
+uint64_t propagate_to_conflict() {
+  uint64_t clause;
+  uint64_t before;
   uint64_t changed;
 
   // makes true what clauses imply until a clause is violated, and returns
-  // 1, or until no clause implies anything more, and returns 0
+  // 1, or until no clause implies anything more, and returns 0; for a
+  // learned clause that names no clauses it follows from: all clauses are
+  // looked at, again and again, which is simple and slow
 
   changed = 1;
 
@@ -271,43 +323,71 @@ uint64_t propagate_to_conflict() {
     clause = 0;
 
     while (clause < number_of_all_clauses) {
-      satisfied = 0;
-      open      = 0;
-      unit      = 0;
+      before = trail_size;
 
-      i = *(clause_starts + clause);
+      if (look_at_clause(clause))
+        return 1;
 
-      while (i < *(clause_starts + clause + 1)) {
-        literal = *(clause_literals + i);
-
-        value = literal_value(literal);
-
-        if (value == VALUE_TRUE)
-          satisfied = 1;
-        else if (value == VALUE_OPEN) {
-          open = open + 1;
-
-          unit = literal;
-        }
-
-        i = i + 1;
-      }
-
-      if (satisfied == 0) {
-        if (open == 0)
-          return 1;
-        else if (open == 1) {
-          assign_literal(unit);
-
-          changed = 1;
-        }
-      }
+      if (trail_size != before)
+        changed = 1;
 
       clause = clause + 1;
     }
   }
 
   return 0;
+}
+
+uint64_t follow_hints() {
+  uint64_t i;
+  uint64_t before;
+
+  // each of the clauses named implies a literal, in their order, until one
+  // is violated: returns 1; no clause is looked for
+
+  i = 0;
+
+  while (i < number_of_hints) {
+    before = trail_size;
+
+    if (look_at_clause(*(hints + i)))
+      return 1;
+
+    if (trail_size == before)
+      replay_error("a clause named implies nothing");
+
+    i = i + 1;
+  }
+
+  return 0;
+}
+
+void scan_hints() {
+  uint64_t c;
+
+  // the clauses that the next learned clause follows from, and 0
+
+  number_of_hints = 0;
+
+  skip_replay_blanks();
+
+  c = replay_character();
+
+  while (c != '0') {
+    if (number_of_hints > number_of_variables)
+      replay_error("too many clauses named");
+
+    *(hints + number_of_hints) = scan_replay_clause();
+
+    number_of_hints = number_of_hints + 1;
+
+    skip_replay_blanks();
+
+    c = replay_character();
+  }
+
+  // the 0
+  replay_pos = replay_pos + 1;
 }
 
 void check_learned() {
@@ -343,11 +423,12 @@ void check_learned() {
   // the 0
   replay_pos = replay_pos + 1;
 
-  // the region is put aside
+  // the region is put aside, but for what clauses imply with nothing
+  // supposed, which is true in all worlds
 
   saved = trail_size;
 
-  i = 0;
+  i = replay_base;
 
   while (i < saved) {
     *(saved_trail + i) = *(trail + i);
@@ -355,7 +436,7 @@ void check_learned() {
     i = i + 1;
   }
 
-  unassign_to(0);
+  unassign_to(replay_base);
 
   tautology = 0;
 
@@ -373,13 +454,21 @@ void check_learned() {
     i = i + 1;
   }
 
-  if (tautology == 0)
-    if (propagate_to_conflict() == 0)
+  if (tautology == 0) {
+    if (number_of_hints > 0) {
+      if (follow_hints() == 0)
+        replay_error("learned clause does not follow from the clauses named");
+
+      replayed_by_hints = replayed_by_hints + 1;
+    } else if (propagate_to_conflict() == 0)
       replay_error("learned clause does not follow");
+  }
 
-  unassign_to(0);
+  number_of_hints = 0;
 
-  i = 0;
+  unassign_to(replay_base);
+
+  i = replay_base;
 
   while (i < saved) {
     assign_literal(*(saved_trail + i));
@@ -397,10 +486,16 @@ void replay_learned() {
 
   skip_replay_blanks();
 
-  while (replay_character() == 'l') {
-    replay_pos = replay_pos + 1;
+  while (or(replay_character() == 'l', replay_character() == 'h')) {
+    if (replay_character() == 'h') {
+      replay_pos = replay_pos + 1;
 
-    check_learned();
+      scan_hints();
+    } else {
+      replay_pos = replay_pos + 1;
+
+      check_learned();
+    }
 
     skip_replay_blanks();
   }
@@ -461,6 +556,9 @@ void replay() {
 
     assign_literal(literal);
 
+    if (replay_assumed == 0)
+      replay_base = trail_size;
+
     replay();
   } else if (event == 'p') {
     literal = scan_replay_literal();
@@ -473,7 +571,11 @@ void replay() {
 
     assign_literal(literal);
 
+    replay_assumed = replay_assumed + 1;
+
     replay();
+
+    replay_assumed = replay_assumed - 1;
   } else if (event == 's') {
     literal = scan_replay_literal();
 
@@ -486,6 +588,8 @@ void replay() {
     exact    = *(replayed_worlds + 2);
 
     replay_depth = replay_depth + 1;
+
+    replay_assumed = replay_assumed + 1;
 
     assign_literal(literal);
 
@@ -508,6 +612,8 @@ void replay() {
 
     replay_depth = replay_depth - 1;
 
+    replay_assumed = replay_assumed - 1;
+
     if (replay_restarting == 0)
       if (replay_jumping) {
         if (replay_target > replay_depth + 1)
@@ -527,6 +633,9 @@ void replay() {
     replay_error("event expected");
 
   unassign_to(mark);
+
+  if (replay_base > mark)
+    replay_base = mark;
 }
 
 // *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~
@@ -557,6 +666,8 @@ int main(int argc, char** argv) {
   saved_trail   = smalloc(number_of_variables * sizeof(uint64_t));
   learned_check = smalloc((number_of_variables + 1) * sizeof(uint64_t));
 
+  hints = smalloc((number_of_variables + 2) * sizeof(uint64_t));
+
   replay();
 
   // the clauses learned from the last region
@@ -577,6 +688,8 @@ int main(int argc, char** argv) {
     replayed_restarts = replayed_restarts + 1;
 
     unassign_to(0);
+
+    replay_base = 0;
 
     replayed_worlds = new_count(0);
 
@@ -599,6 +712,7 @@ int main(int argc, char** argv) {
   printf(" of ");
   print_count(count_of_power(number_of_variables));
   printf(" worlds, with %lu learned clauses that follow, after %lu restarts and %lu jumps\n", replayed_clauses, replayed_restarts, replayed_jumps);
+  printf("%s: %lu of the learned clauses follow from the clauses named\n", selfie_name, replayed_by_hints);
 
   return EXITCODE_NOERROR;
 }

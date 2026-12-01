@@ -350,6 +350,22 @@ The product rule says that a question whose parts share no bit is counted part b
 - **`sum` and `factor` are one part,** as they must be: every byte goes into one sum, or one product.
 - **So on what bitr is measured on, the product has nothing to win,** beyond the bits a question does not reach. It would on a question with two parts that each need search, such as two sums over different bytes. No such model is on the yardstick, and writing one to make a rule win is not a reason to build it. The product stays a rule in `bitr.md` and is not built.
 
+## Checking made cheap: a learned clause names what it follows from
+
+Checking is the trusted operation and took ten times longer than the run, and more. Predicted for watched literals in the checker: under twice the run on the three formulas. Built first, since it is simpler, lists of where a literal occurs: `factor` came back, in 55 seconds, and the pigeons got slower, 0.87 and 22.9 seconds. A profile says why: all of it is looking at clauses, since every literal that becomes false visits every clause it occurs in, and learned clauses are long.
+
+So the checker does not look at all. The loop knows which clauses it resolved a learned clause from, the conflict and the reasons of the literals it replaced, and writes them into the trace, the reasons first implied first and the conflict last. With the literals of the learned clause false, each of them in that order implies a literal and the last is violated: the checker follows them and looks for nothing. What clauses imply with nothing supposed stays while it does, since the loop leaves those literals out of what it learns.
+
+| formula | the run, with its trace | replay before | replay by lists of occurrences | replay by the clauses named |
+| --- | --- | --- | --- | --- |
+| 9 pigeons into 8 holes | 0.04 s | 0.37 s | 0.87 s | 0.013 s |
+| 10 pigeons into 9 holes | 0.19 s | 5.0 s | 22.9 s | 0.034 s |
+| `factor` with 2 bytes, 2,628 variables | 1.5 s | none in 10 minutes | 55 s | 0.54 s |
+
+- **The replay takes a third of the run and less,** where the prediction asked for twice. All 11,794 learned clauses of the three follow from the clauses named, at the first attempt.
+- **The checker got simpler, not more complex:** no watched literals and no lists, one procedure that looks at one clause. A learned clause that names nothing is still checked the slow way, by looking at all clauses.
+- **It is what the theory says a justified claim is:** one that names what justifies it. Looking for the justification is search, and belongs to the loop.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.

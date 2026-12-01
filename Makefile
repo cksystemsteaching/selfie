@@ -785,6 +785,10 @@ ledger: bitr bitr-trace babysat selfie rotor
 	./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -count -no watch | grep "clauses visited"
 	./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -first -limits 4 8 -trace bitr.trace | grep "[1-9][0-9]* forgotten, [1-9][0-9]* restarts" || { echo "$@: no restart, or no clause forgotten"; exit 1; }
 	./bitr-trace examples/entropy/pigeonhole-7-6.cnf bitr.trace | grep "replays to count 0 of .* after [1-9][0-9]* restarts and [1-9][0-9]* jumps" || { echo "$@: the trace with restarts does not replay"; exit 1; }
+	./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -first -trace bitr.trace > /dev/null && \
+	./bitr-trace examples/entropy/pigeonhole-7-6.cnf bitr.trace | grep "[1-9][0-9]* of the learned clauses follow from the clauses named" || { echo "$@: no learned clause is checked by the clauses it names"; exit 1; }
+	sed '0,/^h .*/s//h 1 0/' bitr.trace > bitr-wrong.trace; \
+	./bitr-trace examples/entropy/pigeonhole-7-6.cnf bitr-wrong.trace | grep "learned clause does not follow from the clauses named\|a clause named implies nothing" || { echo "$@: a learned clause is accepted by clauses it does not follow from"; exit 1; }
 	./bitr -cnf examples/sat/rivest.cnf -count -trace bitr.trace > /dev/null && { echo "l 1 0"; cat bitr.trace; } > bitr-wrong.trace; \
 	./bitr-trace examples/sat/rivest.cnf bitr-wrong.trace | grep "learned clause does not follow" || { echo "$@: a clause that does not follow is accepted as learned"; exit 1; }
 	./bitr -cnf examples/sat/rivest.cnf -count -trace bitr.trace > /dev/null && sed 's/^e \([0-9]*\)$$/e 1/' bitr.trace > bitr-wrong.trace; \
