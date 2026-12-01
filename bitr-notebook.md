@@ -138,6 +138,34 @@ Predicted: of the instructions a program executes, well over half are bijective 
 - **So the boundary is narrow, and it is not where the instructions say it is.** By instructions, two thirds of a run is irreversible; by entropy, a hundredth to a fifth. The translation to RISC-R keeps history for the two thirds, which is the slack that the bit-length loop showed as 768 bits kept for 1 bit destroyed.
 - **What this does not say:** a word that comes from what was read may still be determined by the rest, so the fifth is an upper bound; and the count is of one input a program, on one way through it.
 
+## Can the invariant be had from the model?
+
+Predicted: the fact that helped, that an unknown word is an address in the stack segment, can be had from the model, in which an access outside every segment is a bad state; with "no bad state so far" the gain would be the same 30 to 80 times. Tried on the parked checker by taking each segment for the word in turn, which is what a split on the segment would do:
+
+| the word is taken to be | the 5th, two examples | the 6th |
+| --- | --- | --- |
+| in the stack segment | 0.28, 0.18 | 1.13, 1.27 |
+| below 4MB, which is code, data, and heap | 16.3, 114 | 24.2, 27.1 |
+| nothing known, as before | 11.2, none in 60 | 33.9, 42.5 |
+
+- **Wrong.** The model says that the address is in some segment, not in which, and showing that it is not in the heap costs what the whole search cost: the heap holds the history, and every cell of it is a cell the access may mean. A split on the segment gains nothing; the gain of the section before was in knowing the stack, which the translation knows and the model does not say.
+- **What a reversible model does give here is that the wrong half need not be shown wrong.** The state the checker starts from has one past, since the step is a bijection: once the stack is tried and leads back to the initial state, in 0.2 to 1.3 seconds, there is no other history to look for. That is Theorem 3 as a bracket, at most one world, and it turns the question into which half to try first, which is the estimate's. Not built.
+
+## History only where something is erased?
+
+Proposed: let the translation keep history only where the overwritten value depends on what was read, which is a hundredth to a fifth of the overwrites. **That does not follow.** To run backward, the machine has to restore the old value, and for that it has to be recomputable, not merely the same in all worlds: a value that does not depend on the input is known to a checker that runs forward, and to nobody who comes from the end. What the translation can leave out is what it knows itself. Counted on traces, several inputs a program: of the overwritten values, how many are zero, so that the overwrite is an addition, or the same whenever the instruction at that address is executed, so that the translation could know them:
+
+| | zero | the same at its address | either |
+| --- | --- | --- | --- |
+| the examples without a loop or a recursion | 35% to 39% | 89% to 100% | 92% to 100% |
+| with loops | 12% to 26% | 54% to 76% | 55% to 77% |
+| with recursion | 10% to 34% | 21% to 41% | 29% to 50% |
+| `branch`, `sum`, `factor`, `loop` | 0% to 30% | 47% to 60% | 47% to 69% |
+| selfie compiling, the first million instructions | 8% | 18% | 24% |
+
+- In a program that runs straight through, nearly every overwritten value is one the translation could know. In a real run it is a quarter: history would shrink by a third, not by 4 to 50 times.
+- The rest is values that change from one execution to the next without depending on the input, counters and temporaries. They are recomputable, which is what the compound assignments and the loops without history of `riscr.md` are for, at the price of computing twice. How much of a real run they cover was not counted.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
