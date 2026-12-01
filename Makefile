@@ -755,7 +755,7 @@ ledger: bitr bitr-trace babysat selfie rotor
 	    d=$$(./babysat $$f | grep -o "is [un]*satisfiable"); \
 	    [ -n "$$a" ] && [ "$$a" = "$$d" ] || { echo "$$f: bitr says it $$a, babysat says it $$d"; exit 1; }; \
 	  fi; \
-	  for o in "-no learn" "-no watch" "-no reduce -no branch -no phase" "-limits 4 8" "-no propagate"; do \
+	  for o in "-no learn" "-no watch" "-no reduce -O branch -no phase" "-limits 4 8" "-no propagate"; do \
 	    if [ $$v -le 20 ] || [ "$$o" != "-no propagate" ]; then \
 	      ./bitr -cnf $$f -count $$o -trace bitr.trace | tee bitr-ledger.txt | grep -q ": count $$c worlds" && grep -q "ledger: .* open: all " bitr-ledger.txt || \
 	        { echo "$$f: with $$o the count is not $$c, or the ledger does not account for all worlds"; exit 1; }; \
@@ -764,7 +764,7 @@ ledger: bitr bitr-trace babysat selfie rotor
 	  done; \
 	  case "$$c" in "0 of"*) [ "$$a" = "is unsatisfiable" ] ;; *) [ "$$a" = "is satisfiable" ] ;; esac || \
 	    { echo "$$f: the count is $$c, but bitr says it $$a"; exit 1; }; \
-	  for o in "-first" "-first -limits 4 8" "-first -no jump" "-first -no watch" "-first -no jump -no watch" "-first -no restart" "-first -no branch" "-first -no phase" "-first -no reduce" "-first -O pure" "-first -O pure -no jump" "-first -no learn" "-first -no propagate" "-first -O0"; do \
+	  for o in "-first" "-first -limits 4 8" "-first -no jump" "-first -no watch" "-first -no jump -no watch" "-first -no restart" "-first -O branch" "-first -no phase" "-first -no reduce" "-first -O pure" "-first -O pure -no jump" "-first -no learn" "-first -no propagate" "-first -O0"; do \
 	    if [ $$v -gt 20 ]; then case "$$o" in *propagate|*O0) continue ;; esac; fi; \
 	    ./bitr -cnf $$f $$o -trace bitr.trace > bitr-ledger.txt; \
 	    grep -q "ledger: .* open: a" bitr-ledger.txt && [ "$$(grep -o 'is [un]*satisfiable' bitr-ledger.txt)" = "$$a" ] || \
@@ -868,7 +868,7 @@ words: bitr selfie rotor
 # a part of the table: make yardstick yardstick-models="branch-8 factor-2" yardstick-formulas= yardstick-table=part.txt
 yardstick-formulas := $(wildcard examples/sat/*.cnf) $(sort $(wildcard examples/entropy/*.cnf)) $(sort $(wildcard examples/yardstick/*.cnf))
 yardstick-models   := $(wildcard examples/symbolic/*.c) branch-8 branch-12 sum-8 sum-16 password-8 loop-64 factor-2
-yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -no+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+join -O+wait
+yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -O+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+join -O+wait
 yardstick-seconds  := 20
 yardstick-table    := yardstick.txt
 
@@ -951,7 +951,7 @@ measure: bitr selfie rotor
 # turned around; "-" is no answer in $(map-seconds) seconds. After the table, per switch, where turning it
 # around changes a number most, down and up, as a factor of what it is by default. It fails if a switch
 # changes an answer.
-map-switches := -no+fork -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -no+branch -no+phase -no+restart -no+jump
+map-switches := -no+fork -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -O+branch -no+phase -no+restart -no+jump
 map-seconds  := 20
 map-table    := map.txt
 

@@ -187,7 +187,7 @@ The largest of them has no switch yet: an array is kept as the writes that made 
 | `learn` | bracket | the count | a clause from every region found empty, by resolution to the first unique implication point |
 | `reduce` | bracket | the count | learned clauses of more than average glue are forgotten |
 | `watch` | bracket | the count | a clause is looked at only when one of two literals it watches becomes false; without it every clause is looked at in every bracket |
-| `branch` | estimate | the answer | split on the open variable that learned clauses name most |
+| `branch` | estimate | the answer | split on the open variable that learned clauses name most; off unless asked for with `-O branch`, since it has lost wherever it made a difference |
 | `phase` | estimate | the answer | first the half with the value the variable had last |
 | `restart` | estimate | the answer | give up all open regions and begin again with what was learned; off when counting |
 | `jump` | estimate | the answer | after an empty region, go back to the region in which the learned clause implies a literal, and bracket and split that region again; off when counting |

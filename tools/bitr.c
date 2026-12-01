@@ -753,7 +753,7 @@ uint64_t estimate();
 
 // ------------------------ GLOBAL VARIABLES -----------------------
 
-uint64_t estimate_branches = 1; // switch branch: split on the open variable that learned clauses name most
+uint64_t estimate_branches = 0; // switch branch: split on the open variable that learned clauses name most
 uint64_t estimate_phases   = 1; // switch phase: first the half with the value the variable had last
 uint64_t estimate_restarts = 1; // switch restart: begin again after a number of empty regions, only if asking whether
 uint64_t estimate_jumps    = 1; // switch jump: go back to where a learned clause implies a literal, only if asking whether
