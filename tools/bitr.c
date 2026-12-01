@@ -127,12 +127,16 @@ char*    model_name = (char*) 0;
 
 char*    model_text = (char*) 0; // model file in memory
 uint64_t model_size = 0;         // in bytes
+
+uint64_t characters_read = 0; // of all files, as work
 uint64_t model_pos  = 0;         // current character
 uint64_t model_line = 1;         // current line number
 
 uint64_t* nid_lines = (uint64_t*) 0; // line of each nid
 uint64_t  nid_limit = 0;             // size of nid_lines
 uint64_t  max_nid   = 0;
+
+uint64_t* nid_after = (uint64_t*) 0; // per nid: the next nid with a line, if linked
 
 uint64_t* init_lines = (uint64_t*) 0; // init line of each state nid
 
@@ -175,6 +179,9 @@ uint64_t check_properties();
 uint64_t simulate();
 
 void collect_lines();
+
+void     link_nids();
+uint64_t next_nid(uint64_t nid);
 
 uint64_t* violated_property();
 
@@ -350,6 +357,7 @@ uint64_t  bv_store_top = 0;
 uint64_t* bv_table      = (uint64_t*) 0;
 uint64_t  bv_table_size = 0;
 uint64_t  bv_count      = 0;
+uint64_t  bv_words      = 0; // the words of the bit vectors there are
 
 uint64_t bv_carry = 0; // carry out of the most recent addition
 
@@ -610,17 +618,19 @@ uint64_t asking_whether = 0; // the question is whether the count is zero: stop 
 // regions: the sets of worlds that were looked at as one, a path taking a
 // step, a region of the loop being bracketed, a row of a truth table;
 //
-// work: what looking at them took, in gates built, clauses written and
-// clauses looked at, and gates computed for a row, each as one;
+// work: what looking at them took, in characters read, bits of the lines
+// of a model evaluated, gates built, clauses written and clauses looked
+// at, and gates computed for a row, each as one; on mipster, a unit of
+// work is some 1,000 instructions, see make map;
 //
-// kept: what was there to be looked up at the most, the gates of the
-// model, the clauses of the largest formula with what was learned and not
-// forgotten, and the states of the paths alive.
+// kept: what was there to be looked up at the most, in words: the gates
+// and the bit vectors of the model, the largest formula with what was
+// learned and not forgotten, and the states of the paths alive.
 
 uint64_t measure_regions = 0;
 uint64_t measure_work    = 0;
 
-uint64_t measure_clauses = 0; // the most clauses a formula had, with the learned ones remembered
+uint64_t measure_clauses = 0; // the most words a formula had, with the learned clauses remembered
 
 void measure_question();
 void print_measures();
@@ -714,6 +724,9 @@ uint64_t* level_stamps = (uint64_t*) 0; // per level: the learned clause it was 
 
 uint64_t remembered_clauses = 0; // learned clauses not forgotten
 uint64_t peak_remembered    = 0; // and the most there were in a run
+
+uint64_t remembered_words = 0; // the words of the learned clauses not forgotten, a word per literal and one per clause
+uint64_t peak_words       = 0; // and the most there were in a run
 uint64_t forgotten_clauses  = 0; // learned clauses forgotten
 uint64_t reduce_limit       = 0; // learned clauses remembered before some are forgotten
 
@@ -1071,6 +1084,8 @@ uint64_t* read_whole_file(char* name) {
 
     if (signed_less_than(0, bytes)) {
       model_size = model_size + bytes;
+
+      characters_read = characters_read + bytes;
 
       if (model_size + READ_CHUNK > capacity) {
         bigger = touch(zmalloc(2 * capacity + READ_CHUNK), 2 * capacity + READ_CHUNK);
@@ -2067,6 +2082,36 @@ uint64_t simulate() {
   }
 }
 
+void link_nids() {
+  uint64_t nid;
+  uint64_t after;
+
+  // per nid, the next nid that has a line: the nids of a model are far
+  // apart, and a path taking a step looks at its lines, not at all nids
+
+  nid_after = zmalloc((max_nid + 1) * sizeof(uint64_t));
+
+  after = max_nid + 1;
+
+  nid = max_nid;
+
+  while (nid > 0) {
+    *(nid_after + nid) = after;
+
+    if (line_of_nid(nid) != UNUSED)
+      after = nid;
+
+    nid = nid - 1;
+  }
+}
+
+uint64_t next_nid(uint64_t nid) {
+  if (nid_after == (uint64_t*) 0)
+    return nid + 1;
+  else
+    return *(nid_after + nid);
+}
+
 void collect_lines() {
   uint64_t nid;
   uint64_t* line;
@@ -2731,6 +2776,7 @@ uint64_t* bv_intern(uint64_t* bv) {
   *(bv_table + h) = (uint64_t) e;
 
   bv_count = bv_count + 1;
+  bv_words = bv_words + w + 1;
 
   if (2 * bv_count > bv_table_size)
     bv_rehash();
@@ -3189,7 +3235,9 @@ uint64_t* bv_sdivrem(uint64_t* a, uint64_t* b, uint64_t remainder) {
   sa = bv_lit(a, w - 1);
   sb = bv_lit(b, w - 1);
 
-  r = bv_udivrem(bv_ite(sa, bv_neg(a), a), bv_ite(sb, bv_neg(b), b), remainder);
+  // the dividend first, see aig_or_ands
+  r = bv_ite(sa, bv_neg(a), a);
+  r = bv_udivrem(r, bv_ite(sb, bv_neg(b), b), remainder);
 
   if (remainder)
     return bv_ite(sa, bv_neg(r), r);
@@ -3811,8 +3859,11 @@ uint64_t* arr_read(uint64_t a, uint64_t* index) {
       r = arr_read(*(arr_y + a), index);
     else if (e == AIG_FALSE)
       r = arr_read(*(arr_z + a), index);
-    else
-      r = bv_ite(e, arr_read(*(arr_y + a), index), arr_read(*(arr_z + a), index));
+    else {
+      // one side first, see aig_or_ands
+      r = arr_read(*(arr_y + a), index);
+      r = bv_ite(e, r, arr_read(*(arr_z + a), index));
+    }
   }
 
   // on a path only reads of bases are independent of the path
@@ -5539,24 +5590,32 @@ void print_ledger() {
 }
 
 void measure_question() {
-  // the regions and the work of the question that the loop just answered
+  uint64_t words;
+
+  // the regions and the work of the question that the loop just answered,
+  // and the words of its formula with what was learned
 
   measure_regions = measure_regions + brackets_taken;
   measure_work    = measure_work + number_of_clauses + clauses_visited;
 
-  if (number_of_clauses + peak_remembered > measure_clauses)
-    measure_clauses = number_of_clauses + peak_remembered;
+  words = *(clause_starts + number_of_clauses) + number_of_clauses + peak_words;
+
+  if (words > measure_clauses)
+    measure_clauses = words;
 }
 
 void print_measures() {
   uint64_t kept;
 
+  // in words: two per gate, a bit vector by its bits and one, six per array
+  // node, and a state of a path as one
+
   kept = measure_clauses;
 
   if (checking_bmc)
-    kept = kept + aig_ands + max_paths * number_of_slots;
+    kept = kept + 2 * aig_ands + bv_words + 6 * arr_count + max_paths * number_of_slots;
 
-  printf("%s: measure: %lu regions, %lu work, %lu kept\n", selfie_name, measure_regions, measure_work, kept);
+  printf("%s: measure: %lu regions, %lu work, %lu kept\n", selfie_name, measure_regions, measure_work + characters_read, kept);
 }
 
 void print_measure() {
@@ -5570,6 +5629,9 @@ void reset_loop() {
   // a run begins with nothing found, nothing learned, and nothing measured
 
   peak_remembered = 0;
+
+  remembered_words = 0;
+  peak_words       = 0;
 
   clear_ledger(ledger_empty);
   clear_ledger(ledger_full);
@@ -6398,6 +6460,11 @@ void learn(uint64_t conflict) {
       if (remembered_clauses > peak_remembered)
         peak_remembered = remembered_clauses;
 
+      remembered_words = remembered_words + size + 1;
+
+      if (remembered_words > peak_words)
+        peak_words = remembered_words;
+
       if (trace_name != (char*) 0) {
         // l for a clause learned, its literals, and 0
         dprintf(trace_fd, "l ");
@@ -6499,6 +6566,8 @@ void forget() {
 
         remembered_clauses = remembered_clauses - 1;
         forgotten_clauses  = forgotten_clauses + 1;
+
+        remembered_words = remembered_words - (*(clause_starts + clause + 1) - *(clause_starts + clause) + 1);
       }
 
     clause = clause + 1;
@@ -7158,6 +7227,12 @@ uint64_t sym_eval(uint64_t* line) {
 
   op = get_op(line);
 
+  // a line evaluated is work, a bit vector by its bits
+  if (is_bitvector(get_sid(line)))
+    measure_work = measure_work + width_of(line);
+  else
+    measure_work = measure_work + 1;
+
   if (op == OP_STATE)
     value = *(sym_states + nid);
   else if (op == OP_INPUT)
@@ -7171,15 +7246,28 @@ uint64_t sym_eval(uint64_t* line) {
       value = sym_eval(get_arg2(line));
     else if (c == AIG_FALSE)
       value = sym_eval(get_arg3(line));
-    else if (is_array(get_sid(line)))
-      value = arr_ite(c, sym_eval(get_arg2(line)), sym_eval(get_arg3(line)));
-    else
-      value = (uint64_t) bv_ite(c, (uint64_t*) sym_eval(get_arg2(line)), (uint64_t*) sym_eval(get_arg3(line)));
-  } else if (op == OP_READ)
-    value = (uint64_t) arr_read(sym_eval(get_arg1(line)), (uint64_t*) sym_eval(get_arg2(line)));
-  else if (op == OP_WRITE)
-    value = arr_write(sym_eval(get_arg1(line)), (uint64_t*) sym_eval(get_arg2(line)), (uint64_t*) sym_eval(get_arg3(line)));
-  else if (op == OP_SEXT)
+    else {
+      // the arguments in their order, see aig_or_ands
+      a = (uint64_t*) sym_eval(get_arg2(line));
+      b = (uint64_t*) sym_eval(get_arg3(line));
+
+      if (is_array(get_sid(line)))
+        value = arr_ite(c, (uint64_t) a, (uint64_t) b);
+      else
+        value = (uint64_t) bv_ite(c, a, b);
+    }
+  } else if (op == OP_READ) {
+    c = sym_eval(get_arg1(line));
+    a = (uint64_t*) sym_eval(get_arg2(line));
+
+    value = (uint64_t) arr_read(c, a);
+  } else if (op == OP_WRITE) {
+    c = sym_eval(get_arg1(line));
+    a = (uint64_t*) sym_eval(get_arg2(line));
+    b = (uint64_t*) sym_eval(get_arg3(line));
+
+    value = arr_write(c, a, b);
+  } else if (op == OP_SEXT)
     value = (uint64_t) bv_ext((uint64_t*) sym_eval(get_arg1(line)), (uint64_t) get_arg2(line), 1);
   else if (op == OP_UEXT)
     value = (uint64_t) bv_ext((uint64_t*) sym_eval(get_arg1(line)), (uint64_t) get_arg2(line), 0);
@@ -8112,7 +8200,7 @@ uint64_t check_bads(uint64_t guard) {
           any = aig_or(any, b);
         }
 
-      nid = nid + 1;
+      nid = next_nid(nid);
     }
 
     bad_any = any;
@@ -8138,7 +8226,7 @@ uint64_t check_bads(uint64_t guard) {
             if (aig_model(*(bad_lits + nid)))
               printf("%s: bad %s after %lu instructions\n", selfie_name, (char*) get_arg2(line), frame_instructions());
 
-        nid = nid + 1;
+        nid = next_nid(nid);
       }
 
       // the witness is excluded from now on
@@ -8240,7 +8328,7 @@ void path_successors(uint64_t guard, uint64_t* states) {
         }
       }
 
-    nid = nid + 1;
+    nid = next_nid(nid);
   }
 
   keep_states(successor, states);
@@ -8379,7 +8467,7 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
       if (get_op(line) == OP_CONSTRAINT)
         guard = aig_and(guard, sym_bit(get_arg1(line)));
 
-    nid = nid + 1;
+    nid = next_nid(nid);
   }
 
   if (keeping_ledger)
@@ -8458,6 +8546,8 @@ uint64_t bmc() {
   printf("%s: ********************************************************************************\n", selfie_name);
 
   sym_init(0);
+
+  link_nids();
 
   init_paths();
 

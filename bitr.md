@@ -198,17 +198,17 @@ The largest of them has no switch yet: an array is kept as the writes that made 
 Every run of bitr ends in three numbers, and every switch is a trade between them.
 
 - **Regions:** the sets of worlds that were looked at as one: a path taking a step, a region of the loop being bracketed, a row of a truth table. This is how much was searched.
-- **Work:** what looking at them took: gates built, clauses written, clauses looked at, and gates computed for a row, each counted as one. Work over regions is what a region costs, which is the price of not splitting it.
-- **Kept:** what was there to be looked up at the most: the gates of the model, the clauses of the largest formula with what was learned and not forgotten, and the states of the paths alive.
+- **Work:** what looking at them took: characters read, bits of the lines of a model evaluated, gates built, clauses written, clauses looked at, and gates computed for a row, each counted as one. Work over regions is what a region costs, which is the price of not splitting it.
+- **Kept:** what was there to be looked up at the most, in words: the gates and the bit vectors of the model, the largest formula with what was learned and not forgotten, and the states of the paths alive.
 
 On the running example:
 
 | | regions | work | kept |
 | --- | --- | --- | --- |
-| the baseline | 1,031 | 439,441 | 854 |
-| not blasting what is known | 260 | 20,633 | 76 |
-| and not unrolling what is not reached | 650 | 16,871 | 48 |
-| and not looking at every world | 25 | 809 | 154 |
+| the baseline | 1,031 | 441,161 | 1,972 |
+| not blasting what is known | 260 | 22,197 | 261 |
+| and not unrolling what is not reached | 650 | 18,535 | 181 |
+| and not looking at every world | 25 | 2,473 | 533 |
 
 Forking makes more regions of less work each, and the loop makes few regions and keeps a formula for it. `make map` writes the three numbers for every switch turned around, on the example, on formulas, and on models of binaries; what it shows so far, and what the three numbers do not show, is in `bitr-notebook.md`.
 
