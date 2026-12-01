@@ -258,7 +258,7 @@ Mipster counts every instruction that bitr executes, so it says what the three n
 
 ## A partial proof, and two experiments on it
 
-A working definition, with no encoding in it. W is the set of worlds, a question is a set B of them, and its answer is |B|.
+A working definition, with no encoding in it, as it was before `bitr.md` took it up; there a partial proof is now a proof by the three rules of counting with goals, of which the partition here is the case of the sum rule alone. W is the set of worlds, a question is a set B of them, and its answer is |B|.
 
 - **A claim** is a region R, a set Q, and bounds: lo <= |R and Q| <= hi. With time, Q is a set of states and the claim is about the states of the worlds of R after t steps.
 - **A partial proof** is a finite set of claims about B whose regions partition W. It says that |B| is between the sum of lo and the sum of hi. It is sound if every claim is true, its open part is the sum of hi - lo, and it is a proof if that is zero: a refutation if every hi is 0, a witness if some lo is 1 or more, a count in general. Every question has the trivial one, W with the bounds 0 and 2^n.
