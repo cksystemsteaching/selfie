@@ -935,6 +935,32 @@ yardstick: bitr selfie riscr rotor
 	        line = "seconds | where all answer"; for (i = 3; i <= columns; i++) line = line " | " sprintf("%.2f", seconds[i]); print line; \
 	        if (wrong > 0) { print "yardstick: " wrong " wrong answers"; exit 1 } }' $(yardstick-table) | tee -a $(yardstick-table)
 
+# The goals of a run that stops at a bound: with -goals bitr prints each path at the bound with the
+# number of its worlds, where it is, and one of its worlds. On the running example stopped after 2 steps
+# these are the two halves of 128 worlds; on a symbolic example stopped after 300 instructions the goals
+# are as many worlds as the ledger of paths has open, and each world printed is at the bound for the
+# reference, which runs it, and a world that is in no goal is not.
+goals: bitr selfie rotor
+	./bitr tests/bitr-example.btor2 -bmc 2 -ledger -goals -over x 0 8 > bitr-goals.txt; \
+	[ $$(grep -c ": goal [12]: 128 worlds at the bound of 2 instructions" bitr-goals.txt) = 2 ] && \
+	grep -q "ledger of paths: 0 bad, 0 halted, 0 constrained, 256 open" bitr-goals.txt || \
+	  { echo "$@: the running example after 2 steps is not two goals of 128 worlds"; exit 1; }
+	b=examples/symbolic/three-level-nested-loop-fail-1-35; \
+	./selfie -c $$b.c -o $$b.m > /dev/null && \
+	./rotor -l $$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
+	./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 300 -ledger -goals -over input-buffer 0 8 -zero input-buffer > bitr-goals.txt; \
+	worlds=$$(sed -n 's/.*: goal [0-9]*: \([0-9]*\) worlds at the bound.*/\1/p' bitr-goals.txt | awk '{ s += $$1 } END { print s }'); \
+	open=$$(sed -n 's/.*ledger of paths: .* constrained, \([0-9]*\) open.*/\1/p' bitr-goals.txt); \
+	[ -n "$$open" ] && [ "$$open" != 0 ] && [ "$$worlds" = "$$open" ] || \
+	  { echo "$@: the goals have $$worlds worlds and the ledger of paths has $$open open"; exit 1; }; \
+	for v in $$(sed -n 's/.*: goal world input-buffer\[0\] = \([0-9]*\)$$/\1/p' bitr-goals.txt); do \
+	  ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 299 -fix input-buffer 0 $$v -zero input-buffer | grep -q "count 0 to 1 of 1 worlds" || \
+	    { echo "$@: the world $$v of a goal is not at the bound for the reference"; exit 1; }; \
+	done; \
+	./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -k 299 -fix input-buffer 0 55 -zero input-buffer | grep -q "count 0 of 1 worlds" || \
+	  { echo "$@: the world 55, which is in no goal, is at the bound for the reference"; exit 1; }; \
+	echo "$@: $$(grep -c ': goal [0-9]*: ' bitr-goals.txt) goals of $$worlds worlds, as many as are open, and each world printed is at the bound for the reference"
+
 # The measure of a run is of the run and not of the build: bitr compiled by gcc and by selfie prints the
 # same three numbers, on the running example with and without the loop, on a formula, and on a model of a
 # binary; and on mipster, where every instruction is counted, a unit of work is between 200 and 2000
@@ -1080,7 +1106,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example measure map yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals measure map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1096,6 +1122,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) solver
 	$(MAKE) words
 	$(MAKE) example
+	$(MAKE) goals
 	$(MAKE) measure
 	$(MAKE) bit-length
 	$(MAKE) cdcl

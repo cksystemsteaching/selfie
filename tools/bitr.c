@@ -859,6 +859,7 @@ uint64_t  frame_instructions();
 uint64_t  control_value(uint64_t p);
 void      set_controls();
 uint64_t  path_waiting(uint64_t p);
+void      print_goal(uint64_t p, uint64_t open, uint64_t* worlds);
 uint64_t  path_before_bound(uint64_t p);
 uint64_t same_known_elements(uint64_t a, uint64_t b);
 void     join_paths();
@@ -930,6 +931,11 @@ uint64_t waiting    = 0; // the path that is added to the next frame waited
 
 uint64_t control_known = 0; // a state has forked
 uint64_t control_slot  = 0; // the slot of the first state that forked: where a path is
+
+uint64_t reporting_goals = 0; // -goals: the paths at the bound are goals, and each is printed with one of its worlds
+uint64_t number_of_goals = 0;
+
+char* world_label = (char*) 0; // what a world that is printed is: a witness, or a world of a goal
 
 uint64_t  frame_steps = 0;             // steps and cases of the path of the current frame
 uint64_t* frame_cases = (uint64_t*) 0;
@@ -7514,6 +7520,9 @@ uint64_t sym_block_model(uint64_t limit) {
   // at most limit elements unless limit is 0, and returns the literal that is
   // true iff that state has exactly the model's values
 
+  if (world_label == (char*) 0)
+    world_label = "witness";
+
   block = AIG_TRUE;
 
   nid = 1;
@@ -7527,7 +7536,7 @@ uint64_t sym_block_model(uint64_t limit) {
           if (is_bitvector(get_sid(line))) {
             element = (uint64_t*) *(sym_bases + nid);
 
-            printf("%s: witness %s = %lu\n", selfie_name, (char*) get_arg1(line), bv_model(element));
+            printf("%s: %s %s = %lu\n", selfie_name, world_label, (char*) get_arg1(line), bv_model(element));
 
             j = 0;
 
@@ -7553,7 +7562,7 @@ uint64_t sym_block_model(uint64_t limit) {
 
               if (element != (uint64_t*) 0) {
                 if (or(limit == 0, n <= limit))
-                  printf("%s: witness %s[%lu] = %lu\n", selfie_name, (char*) get_arg1(line), i, bv_model(element));
+                  printf("%s: %s %s[%lu] = %lu\n", selfie_name, world_label, (char*) get_arg1(line), i, bv_model(element));
 
                 j = 0;
 
@@ -7989,7 +7998,46 @@ uint64_t path_waiting(uint64_t p) {
   return 0;
 }
 
+void print_goal(uint64_t p, uint64_t open, uint64_t* worlds) {
+  uint64_t* value;
+
+  // a goal is the worlds of a path that are at the bound: what a run that
+  // stops there has not decided. It is said by how many they are, if they
+  // are counted, where they are, by the value of the first state that
+  // forked, and by one of them, which can be run
+
+  number_of_goals = number_of_goals + 1;
+
+  printf("%s: goal %lu: ", selfie_name, number_of_goals);
+
+  if (worlds != (uint64_t*) 0) {
+    print_count(worlds);
+
+    printf(" ");
+  }
+
+  printf("worlds at the bound of %lu instructions", max_steps);
+
+  if (forked_paths > 0) {
+    value = (uint64_t*) *((uint64_t*) *(path_states + p) + control_slot);
+
+    if (bv_is_constant(value))
+      printf(", with %s = 0x%lX", (char*) get_arg1(line_of_nid(*(slot_nids + control_slot))), bv_value(value));
+  }
+
+  printf("\n");
+
+  if (aig_solve(open)) {
+    world_label = "goal world";
+
+    sym_block_model(16);
+
+    world_label = "witness";
+  }
+}
+
 uint64_t path_before_bound(uint64_t p) {
+  uint64_t* worlds;
   uint64_t guard;
   uint64_t steps;
   uint64_t* cases;
@@ -8057,8 +8105,16 @@ uint64_t path_before_bound(uint64_t p) {
   if (open != AIG_FALSE) {
     bound_paths = bound_paths + 1;
 
-    if (counting_paths)
-      count_add(path_open, count_formula(open, paths_open));
+    worlds = (uint64_t*) 0;
+
+    if (counting_paths) {
+      worlds = count_formula(open, paths_open);
+
+      count_add(path_open, worlds);
+    }
+
+    if (reporting_goals)
+      print_goal(p, open, worlds);
   }
 
   if (guard != AIG_FALSE)
@@ -9878,7 +9934,10 @@ uint64_t bitr() {
       counting_paths = 1;
 
       stop_at_first = 0;
-    } else if (string_compare(argument, "-ledger")) {
+    } else if (string_compare(argument, "-goals"))
+      // with -bmc: print the paths at the bound, each with one of its worlds
+      reporting_goals = 1;
+    else if (string_compare(argument, "-ledger")) {
       // with -bmc and -count: count the worlds that reach no bad state as well
       counting_paths = 1;
       keeping_ledger = 1;
