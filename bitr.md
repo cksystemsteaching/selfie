@@ -145,7 +145,7 @@ It is one line, and everything that bitr does not do rests on it.
 - **Not solving.** On a region whose guard decides C, true in all its worlds or false in all, the claim is the size of the region or zero.
 - **Not unrolling.** On a region in which a run has taken one branch, the other branch is not part of the circuit. That is the corollary of paths below.
 
-**Corollary of the product (what a question does not reach).** A question about a circuit that does not depend on some of the declared bits is a product with those bits, whose count is their number of values. Bitr counts over the bits that the circuit of a question reaches and multiplies by the others. That is the product as far as bitr has it: two parts of a question that depend on different bits, such as two branches on different input bytes, are not taken apart.
+**Corollary of the product (what a question does not reach).** A question about a circuit that does not depend on some of the declared bits is a product with those bits, whose count is their number of values. Bitr counts over the bits that the circuit of a question reaches and multiplies by the others. That is the product as far as bitr has it: two parts of a question that depend on different bits, such as two branches on different input bytes, are not taken apart. On the models bitr is measured on nothing asks for more: where a question falls into parts, the parts are single bits or settled without a split, which unit propagation does (`bitr-notebook.md`).
 
 **Corollary of the bijection (reversible models conserve counts).** Let T be the step of a model on a finite set of states S, with the input a part of the state, I a set of initial states, and B a set of bad states. If T is a bijection, then for every k
 

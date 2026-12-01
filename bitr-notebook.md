@@ -334,6 +334,22 @@ The checker propagates by looking at all clauses, as the loop did before `watch`
 
 Moved here from `bitr.md`. In a loop that goes back one region at a time, a clause that was learned in one half of a region may imply a literal in the other half, or violate it, without any of its literals having become false since; so every region looks once, as a whole, at the clauses that are new to it (`examine`), and only then at watched clauses. A jump must end in a region: if the level a learned clause asks for lies inside the suppositions that the first bracket made, by pure literals, there is no region to go back to, and the loop begins again instead. The first version gave up the second half of the region of all worlds there and said unsatisfiable; the checker of traces refused the trace.
 
+## Do the questions fall into independent parts?
+
+The product rule says that a question whose parts share no bit is counted part by part. Bitr uses it only for the bits a question does not reach. Is there more to have? A count on the code that is there: for every question the model checker asks, the conjuncts at the top of its circuit, and the parts into which they fall when two conjuncts that share an input are one part. Predicted: fewer than 10% of the questions on the symbolic examples fall into parts, and most on `branch`.
+
+| models | questions | in parts | with two parts of more than one bit |
+| --- | --- | --- | --- |
+| the 18 symbolic examples | 599 | 4 | 0 |
+| `branch` with 8 and 12 bytes, with and without `join` | 8,932 | 8,924 | 0 |
+| `password` with 8 bytes | 34 | 32 | 30 |
+| `sum` with 8 and 16 bytes, `loop`, `factor` | 18 | 0 | 0 |
+
+- **The prediction holds, and says less than it seems.** On the symbolic examples under 1% of the questions fall into parts. On `branch` nearly all do, but every part is one bit: a byte is below 128 by its top bit alone, and a conjunct that is one bit is what unit propagation settles without a split.
+- **`password` has parts of more than a bit,** up to 8 of them, a byte each. Bitr counts it with 64 decisions and no conflict over 17 questions: a byte that is compared with a constant is settled by propagation as well.
+- **`sum` and `factor` are one part,** as they must be: every byte goes into one sum, or one product.
+- **So on what bitr is measured on, the product has nothing to win,** beyond the bits a question does not reach. It would on a question with two parts that each need search, such as two sums over different bytes. No such model is on the yardstick, and writing one to make a rule win is not a reason to build it. The product stays a rule in `bitr.md` and is not built.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
