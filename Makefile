@@ -921,6 +921,62 @@ yardstick: bitr selfie riscr rotor
 	        line = "seconds | where all answer"; for (i = 3; i <= columns; i++) line = line " | " sprintf("%.2f", seconds[i]); print line; \
 	        if (wrong > 0) { print "yardstick: " wrong " wrong answers"; exit 1 } }' $(yardstick-table) | tee -a $(yardstick-table)
 
+# The map, not a check: what every switch does to the three numbers of a run, regions, work, and kept, on the
+# running example, on a formula, and on models of binaries, each with all switches as they are and with one
+# turned around; "-" is no answer in $(map-seconds) seconds. After the table, per switch, where turning it
+# around changes a number most, down and up, as a factor of what it is by default. It fails if a switch
+# changes an answer.
+map-switches := -no+fork -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -no+branch -no+phase -no+restart -no+jump
+map-seconds  := 20
+map-table    := map.txt
+
+map: bitr selfie rotor
+	echo "instance | question | switches | regions | work | kept" > $(map-table)
+	rows() { \
+	  name=$$1; question=$$2; shift 2; expected=; \
+	  for s in default $(map-switches); do \
+	    if [ $$s = default ]; then o=; else o=$$(echo $$s | tr + ' '); fi; \
+	    if timeout $(map-seconds) "$$@" $$o > map.out 2>&1 && grep -q ": measure: " map.out; then \
+	      case $$question in \
+	        first) answer=$$(grep -c ": bad " map.out | sed 's/^[1-9][0-9]*$$/bad/') ;; \
+	        whether) answer=$$(grep -o "is [un]*satisfiable" map.out | head -1) ;; \
+	        *) answer=$$(grep ": count " map.out | head -1 | sed 's/^[^:]*: //; s/ to [0-9^* ]*of / of /; s/, entropy.*//') ;; \
+	      esac; \
+	      if [ $$s = default ]; then expected=$$answer; fi; \
+	      if [ "$$answer" != "$$expected" ]; then echo "$@: $$name with $$o: $$answer, by default $$expected"; exit 1; fi; \
+	      cells=$$(sed -n 's/.*: measure: \([0-9]*\) regions, \([0-9]*\) work, \([0-9]*\) kept/\1 | \2 | \3/p' map.out); \
+	    else cells="- | - | -"; fi; \
+	    echo "$$name | $$question | $${o:-default} | $$cells" | tee -a $(map-table); \
+	  done; \
+	}; \
+	rows example count ./bitr tests/bitr-example.btor2 -bmc 4 -count -over x 0 8 && \
+	rows pigeons-7-6 whether ./bitr -sat examples/entropy/pigeonhole-7-6.cnf && \
+	rows pigeons-7-6 count ./bitr -cnf examples/entropy/pigeonhole-7-6.cnf -count && \
+	rows pigeons-9-8 whether ./bitr -sat examples/yardstick/pigeonhole-9-8.cnf && \
+	for x in branch-8 sum-8 factor-2; do \
+	  n=$${x#*-}; b=examples/entropy/$$x; \
+	  sed "s/n = 1; \/\/ size/n = $$n; \/\/ size/" examples/entropy/$${x%-*}.c > $$b.c; \
+	  case $$x in factor-*) bytes=$$((2 * n)) ;; *) bytes=$$n ;; esac; \
+	  ./selfie -c $$b.c -o $$b.m > /dev/null && \
+	  ./rotor -l $$b.m - 0 $(model-options) -bytestoread $$bytes -riscuonly > /dev/null || exit 1; \
+	  u=; i=0; while [ $$i -lt $$bytes ]; do u="$$u -over input-buffer $$i 8"; i=$$((i + 1)); done; \
+	  rows $$x count ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 200000 -count $$u -zero input-buffer || exit 1; \
+	done && \
+	for x in division-by-zero-3-35 three-level-nested-loop-fail-1-35 recursive-fibonacci-1-10; do \
+	  b=examples/symbolic/$$x; \
+	  ./selfie -c $$b.c -o $$b.m > /dev/null && \
+	  ./rotor -l $$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
+	  rows $$x first ./bitr $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000 || exit 1; \
+	done
+	awk -F ' [|] ' 'NR > 1 { k = $$1 " " $$2; if ($$3 == "default") { for (i = 4; i <= 6; i++) d[k, i] = $$i } else { \
+	      sw = $$3; seen[sw] = 1; if ($$4 == "-") { none[sw] = none[sw] " " $$1 } else for (i = 4; i <= 6; i++) if (d[k, i] > 0) { \
+	        r = $$i / d[k, i]; if (!((sw, i) in lo) || r < lo[sw, i]) { lo[sw, i] = r; low[sw, i] = $$1 } \
+	        if (!((sw, i) in hi) || r > hi[sw, i]) { hi[sw, i] = r; hiw[sw, i] = $$1 } } } } \
+	  END { n[4] = "regions"; n[5] = "work"; n[6] = "kept"; \
+	    for (sw in seen) { line = sw ":"; for (i = 4; i <= 6; i++) if ((sw, i) in lo) \
+	      line = line sprintf(" %s x%.2g (%s) to x%.2g (%s);", n[i], lo[sw, i], low[sw, i], hi[sw, i], hiw[sw, i]); \
+	      if (sw in none) line = line " no answer on" none[sw]; print line } }' $(map-table) | sort | tee -a $(map-table)
+
 # The others: solvers and formulas that were not written for bitr, fetched from GitHub and from the Python
 # package index into $(others-directory), which is not part of the repository
 others-directory := others
@@ -985,7 +1041,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1128,7 +1184,7 @@ clean:
 	rm -f selfie selfie-32 selfie.h selfie-gc.h selfie-gc-nomain.h selfie.exe
 	rm -f babysat buzzr monster beator beator-32 rotor rotor-32 riscr riscr.h riscr-test bitr
 	rm -rf bitr-formulas
-	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace bitr-words.txt yardstick.out
+	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace bitr-words.txt yardstick.out map.out
 	rm -f examples/symbolic/*.count examples/symbolic/*.worlds examples/symbolic/*.bitr examples/symbolic/*.inputs
 	rm -f examples/entropy/*-*.c examples/entropy/*.m examples/entropy/*.r examples/entropy/*.btor2
 	rm -f selfie-u.m selfie-r.r selfie-r.m riscr-u.m riscr-r.r riscr-r2.r

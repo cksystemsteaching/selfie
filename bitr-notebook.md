@@ -221,6 +221,30 @@ Read on December 1 and 2, ten more papers from the texts themselves. Not obtaine
 
 **What that leaves.** Counting inputs that reach a bad state, path by path, with what is not explored kept apart, is prior work since 2009 to 2013, and on one formula since 2013. Not found as one thing: such a count on machine code with memory, with paths joined, exact, and checked on every run to account for all inputs. Each part is known; the ledger is the cheapest of the known ways to hold a count to something, and the weakest. What an honest comparison is: the same programs through the C bounded model checker and an exact counter with projection onto the input.
 
+## The map: three numbers for every switch
+
+`make map`, 10 instances (the running example, pigeons into holes asked whether and how many, three families, and three symbolic examples as RISC-U) with every switch turned around, 20 seconds each, 8 minutes. No switch changes an answer. Predicted: at least fifteen of the seventeen switches win on one of regions, work, and kept and lose on another; fewer than ten, and the numbers are the wrong ones.
+
+**Eight do.** A factor is what the number becomes with the switch against without, at the instance where it is most:
+
+| switch | wins | costs |
+| --- | --- | --- |
+| `propagate` | regions by 210, work by 3,800 | kept by 7, since there is something to learn from |
+| `learn` | regions by 50 | kept by 21 |
+| `reduce` | work by 7.7 and kept by 5.8, on 9 pigeons | regions by 1.4 on 7 |
+| `loop` | regions by 26 and work by 21 against the truth table | kept by 3.4 |
+| `fork` | an answer on every model that branches on its input | regions by 2.8 and work by 1.6 where nothing branches |
+| `wait` | regions by 3.3 on `branch` | work by 3.4 on a recursion, kept by 4.1 |
+| `jump` | regions by 1.9 on 9 pigeons | regions by 2 on `sum` |
+| `pure` | regions by 1.1 | work by 22 |
+
+**Five only win:** `fold` (regions by 22, work by 120, kept by 12, and six of ten instances have no answer without it), `hash` (4.1, 1.7, 2.9), `cancel` (work by 3.4), `join` (9.4, 3.1, 11, on `branch`), `watch` (work by 6.5 to 490). **Four only cost:** `ask` (regions by 4.7, work by 5.4), `branch`, `phase`, `restart`.
+
+- **So the prediction fails, at eight of seventeen.** Two reasons, and they are not the same. The five that only win have a price that the three numbers do not count: what the rule itself takes, the look into the table of `hash`, the lists of `watch`, the comparisons of `join`, which were millions on the recursive examples. Work counts what is built and looked at, not what deciding takes. The four that only cost have no instance in the map on which they win.
+- **`branch` loses, and badly:** without it, 9 pigeons into 8 holes take a tenth of the regions and a thirtieth of the work, and no instance gains from it by more than a tenth. That was seen once before, on `factor`, and put down to luck. `restart` and `phase` lose on pigeons as well, by 2 to 3.5.
+- **`propagate` did nothing,** in the map as in the yardstick: with `watch` on, the loop propagated whatever the switch said. Turning `propagate` off turns `watch` off now, and the row above is from after that.
+- **What would make the three numbers enough is not known.** One candidate is the selfie way: work as the instructions that bitr itself executes on mipster and kept as the memory it allocates there, which count everything and are exact, at the price of small instances.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.

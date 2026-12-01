@@ -90,3 +90,5 @@ bitr-example.txt
 !tests/bitr-words-product.btor2
 !tests/bitr-words-sum.btor2
 !tests/bitr-example.btor2
+map.out
+map.txt

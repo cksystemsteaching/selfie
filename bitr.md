@@ -193,6 +193,25 @@ The largest of them has no switch yet: an array is kept as the writes that made 
 | `jump` | estimate | the answer | after an empty region, go back to the region in which the learned clause implies a literal, and bracket and split that region again; off when counting |
 
 
+## The measure
+
+Every run of bitr ends in three numbers, and every switch is a trade between them.
+
+- **Regions:** the sets of worlds that were looked at as one: a path taking a step, a region of the loop being bracketed, a row of a truth table. This is how much was searched.
+- **Work:** what looking at them took: gates built, clauses written, clauses looked at, and gates computed for a row, each counted as one. Work over regions is what a region costs, which is the price of not splitting it.
+- **Kept:** what was there to be looked up at the most: the gates of the model, the clauses of the largest formula with what was learned and not forgotten, and the states of the paths alive.
+
+On the running example:
+
+| | regions | work | kept |
+| --- | --- | --- | --- |
+| the baseline | 1,031 | 439,441 | 854 |
+| not blasting what is known | 260 | 20,633 | 76 |
+| and not unrolling what is not reached | 650 | 16,871 | 48 |
+| and not looking at every world | 25 | 803 | 154 |
+
+Forking makes more regions of less work each, and the loop makes few regions and keeps a formula for it. `make map` writes the three numbers for every switch turned around, on the example, on formulas, and on models of binaries; what it shows so far, and what the three numbers do not show, is in `bitr-notebook.md`.
+
 ## What steers it
 
 Each of the three is a decision, taken again and again: go on unrolling here or split, make bits of this word or keep it, ask now or go on. What these decisions should be steered by is the open question of this work, and the fewest numbers that do it would be its result. What was measured so far, in `bitr-notebook.md`: the number of open bits of a region does not say what it costs, and neither does its entropy. What did, in every case in which bitr did not come back, is one thing, how many values a word that decides the shape of the circuit, a program counter or an address, can have in a region as far as the checker knows: one, and it is evaluated; a few, and the region is split; many, and it is blasted and left to the loop. That is a count again, of a word in a region, and a bracket of it; `fold`, `fork`, and `ask` are rules about it. Measured once, on a model of a binary unrolled without `fork`: no gate is built as long as every such word has one known value, and from the first step at which the program counter has two, about 195 and-gates per cell that an access to memory may mean, which is a choice between two words of 64 bits, and nothing else. It is a hypothesis with one measurement.
@@ -254,6 +273,7 @@ Two things about `watch` and `jump` in a loop that goes back one region at a tim
 | `make example` | the running example of this document: the reference counts 2 of 256, and bitr counts 2 as the baseline, then with each of the three kinds of laziness added, with the and-gates, questions, and rows that the table above has; it lists 77 and 167; the baseline runs on mipster; and without `fork` bitr finds a bad state of a binary that is reached while the program counter is known |
 | `make words` | on two models of one operator each bitr finds the same bad inputs with and without `fold`, `hash`, and `cancel`, as many as the reference counts; on a model of a binary, with and without `hash`, with `ask`, and with `ask` instead of `fold`; without `fold` also on mipster, with and without `ask` |
 | `make others` | on formulas that were not written for bitr, the tests of cadical, bitr says satisfiable where kissat and cadical do and counts what ganak counts; a table of what the three take, also on the hardest formulas of bitr's own model checker. Fetches and builds the others |
+| `make map` | not a check: the three numbers of the measure, regions, work, and kept, for every switch turned around, on the running example, on formulas, and on models of binaries, and per switch where it changes a number most; it fails if a switch changes an answer |
 | `make yardstick` | not a check: a table of what bitr costs on a fixed set of formulas and models, by default and with each switch turned around; it fails if a switch changes an answer |
 
 All but the last are part of `make reversible`, and all tools also run on mipster.

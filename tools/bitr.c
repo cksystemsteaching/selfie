@@ -603,6 +603,27 @@ void loop();
 
 uint64_t asking_whether = 0; // the question is whether the count is zero: stop at the first world found
 
+// the measure of a run, in three numbers, see bitr.md: what every technique
+// trades one of for another
+//
+// regions: the sets of worlds that were looked at as one, a path taking a
+// step, a region of the loop being bracketed, a row of a truth table;
+//
+// work: what looking at them took, in gates built, clauses written and
+// clauses looked at, and gates computed for a row, each as one;
+//
+// kept: what was there to be looked up at the most, the gates of the
+// model, the clauses of the largest formula with what was learned and not
+// forgotten, and the states of the paths alive.
+
+uint64_t measure_regions = 0;
+uint64_t measure_work    = 0;
+
+uint64_t measure_clauses = 0; // the most clauses a formula had, with the learned ones remembered
+
+void measure_question();
+void print_measures();
+
 uint64_t found_regions = 0; // regions that are full so far
 
 // the ledger: how many worlds each rule disposed of, as the number of
@@ -691,6 +712,7 @@ uint64_t learned_literals = 0; // and their literals
 uint64_t* level_stamps = (uint64_t*) 0; // per level: the learned clause it was last counted for
 
 uint64_t remembered_clauses = 0; // learned clauses not forgotten
+uint64_t peak_remembered    = 0; // and the most there were in a run
 uint64_t forgotten_clauses  = 0; // learned clauses forgotten
 uint64_t reduce_limit       = 0; // learned clauses remembered before some are forgotten
 
@@ -5497,6 +5519,27 @@ void print_ledger() {
     exit(EXITCODE_SYSTEMERROR);
 }
 
+void measure_question() {
+  // the regions and the work of the question that the loop just answered
+
+  measure_regions = measure_regions + brackets_taken;
+  measure_work    = measure_work + number_of_clauses + clauses_visited;
+
+  if (number_of_clauses + peak_remembered > measure_clauses)
+    measure_clauses = number_of_clauses + peak_remembered;
+}
+
+void print_measures() {
+  uint64_t kept;
+
+  kept = measure_clauses;
+
+  if (checking_bmc)
+    kept = kept + aig_ands + max_paths * number_of_slots;
+
+  printf("%s: measure: %lu regions, %lu work, %lu kept\n", selfie_name, measure_regions, measure_work, kept);
+}
+
 void print_measure() {
   printf("%s: %lu regions undecided, %lu brackets, %lu clauses visited, ", selfie_name,
     undecided_regions, brackets_taken, clauses_visited);
@@ -5506,6 +5549,8 @@ void print_measure() {
 
 void reset_loop() {
   // a run begins with nothing found, nothing learned, and nothing measured
+
+  peak_remembered = 0;
 
   clear_ledger(ledger_empty);
   clear_ledger(ledger_full);
@@ -5611,6 +5656,10 @@ void loop() {
   print_interval(count_of_power(number_of_variables));
   print_ledger();
   print_measure();
+
+  measure_question();
+
+  print_measures();
 }
 
 // *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~
@@ -6327,6 +6376,9 @@ void learn(uint64_t conflict) {
 
       remembered_clauses = remembered_clauses + 1;
 
+      if (remembered_clauses > peak_remembered)
+        peak_remembered = remembered_clauses;
+
       if (trace_name != (char*) 0) {
         // l for a clause learned, its literals, and 0
         dprintf(trace_fd, "l ");
@@ -6824,6 +6876,10 @@ uint64_t table(uint64_t root, uint64_t first) {
 
     table_rows = table_rows + 1;
 
+    // a row is a region of one world, and its work the gates computed
+    measure_regions = measure_regions + 1;
+    measure_work    = measure_work + cone_size;
+
     if (aig_model(root)) {
       found = found + 1;
 
@@ -6882,6 +6938,8 @@ uint64_t aig_solve(uint64_t root) {
   sat_total_clauses   = sat_total_clauses + number_of_clauses;
   sat_total_conflicts = sat_total_conflicts + empty_regions;
   sat_total_decisions = sat_total_decisions + undecided_regions;
+
+  measure_question();
 
   if (number_of_variables > sat_max_variables)
     sat_max_variables = number_of_variables;
@@ -8262,6 +8320,7 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
   uint64_t nid;
   uint64_t* line;
   uint64_t unconstrained;
+  uint64_t gates;
   uint64_t n;
   uint64_t i;
 
@@ -8269,6 +8328,11 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
   frame_cases = cases;
 
   unconstrained = guard;
+
+  // a path taking a step is a region looked at, and its work the gates built for it
+  measure_regions = measure_regions + 1;
+
+  gates = aig_ands;
 
   // one step of a path: its frame, its constraints, its bad states, and its
   // successors; returns the number of witnesses found in the frame
@@ -8332,6 +8396,8 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
 
   if (guard != AIG_FALSE)
     path_successors(guard, states);
+
+  measure_work = measure_work + aig_ands - gates;
 
   return n;
 }
@@ -8601,6 +8667,8 @@ uint64_t* count_formula(uint64_t root, uint64_t* ledger) {
   sat_total_conflicts = sat_total_conflicts + empty_regions;
   sat_total_decisions = sat_total_decisions + undecided_regions;
 
+  measure_question();
+
   if (number_of_variables > sat_max_variables)
     sat_max_variables = number_of_variables;
 
@@ -8758,6 +8826,9 @@ void print_path_count() {
 }
 
 void print_bmc_statistics() {
+  print_measures();
+
+
   printf("%s: %lu and-nodes over %lu inputs, %lu bit vectors, %lu array nodes\n", selfie_name,
     aig_ands, aig_inputs, bv_count, arr_count - 1);
   printf("%s: %lu paths forked, %lu paths at most, %lu paths halted\n", selfie_name,
@@ -9505,9 +9576,13 @@ uint64_t prove_identity() {
 uint64_t set_switch(char* name, uint64_t value) {
   // a switch is a rule of the bracket or of the estimate, on or off
 
-  if (string_compare(name, "propagate"))
+  if (string_compare(name, "propagate")) {
     bracket_propagates = value;
-  else if (string_compare(name, "pure"))
+
+    if (value == 0)
+      // watching is a way of propagating: without the one, not the other
+      bracket_watches = 0;
+  } else if (string_compare(name, "pure"))
     bracket_pure = value;
   else if (string_compare(name, "learn"))
     bracket_learns = value;
