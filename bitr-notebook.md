@@ -245,6 +245,48 @@ Read on December 1 and 2, ten more papers from the texts themselves. Not obtaine
 - **`propagate` did nothing,** in the map as in the yardstick: with `watch` on, the loop propagated whatever the switch said. Turning `propagate` off turns `watch` off now, and the row above is from after that.
 - **What would make the three numbers enough is not known.** One candidate is the selfie way: work as the instructions that bitr itself executes on mipster and kept as the memory it allocates there, which count everything and are exact, at the price of small instances.
 
+## Is work time? The map on mipster
+
+Mipster counts every instruction that bitr executes, so it says what the three numbers miss. The map again, on mipster, on what is small enough for it (the example, 7 pigeons asked whether and how many, `branch` and `sum` with 2 bytes, the division by zero, the fibonacci), with every switch turned around, 126 runs. Predicted: at least three of the five switches that only win (`fold`, `hash`, `cancel`, `join`, `watch`) cost instructions somewhere; and instructions per unit of work stay within a factor of 2 for the switches of the loop and leave it by more than 5 for `fold`, `hash`, or `join` on models of binaries.
+
+- **The first run did not finish, and that was the result.** On a formula a unit of work was 800 instructions whatever the switch. On a model of a binary it was 100,000 and more: `branch` with one byte took 6 units of work and 1.0 billion instructions. Not by the overhead of a rule, as predicted, but by two things work did not count at all: reading the model (155M instructions for 108KB), and a path taking a step, which went through all nids of the model several times to find its next and bad lines, 6.1M instructions a step.
+- **The scan was a defect, and is gone.** `link_nids` gives the next nid that has a line; a step is 1.4M instructions now. A profile by function found it in a minute; the three numbers had hidden it for as long as they were there.
+- **Work counts reading and evaluating now:** a character read and a bit of a line of the model evaluated, each as one. With that, over the 116 runs with an answer, a unit of work is 236 to 1,618 instructions, 790 at the median. Outside a factor of 2 of the median are only the rows of a truth table (a gate computed for a row is a third of a unit), counting without `propagate` or `watch`, and the running example, which is small enough for the startup of bitr to show.
+- **Both predictions fail.** None of the five that only win costs instructions on any instance: they only win here, and what their rules take is too little to see. And the ratio did not leave the band by the overhead of a rule but by work that was not counted. Per switch, instructions and work agree on where the least and the most is, for all seventeen.
+- **Kept is in words now,** and mipster does not help with it: a run accesses 5 to 11MB whatever it does, since tables are allocated ahead.
+- **The gcc build and the selfie build disagreed** on the work of the running example, 803 against 809: gcc and selfie evaluate the arguments of a call in different orders, so `aig_or(aig_and(..), aig_and(..))` numbered the gates differently. The measure is a property of the run now and `make measure` checks it.
+
+## A partial proof, and two experiments on it
+
+A working definition, with no encoding in it. W is the set of worlds, a question is a set B of them, and its answer is |B|.
+
+- **A claim** is a region R, a set Q, and bounds: lo <= |R and Q| <= hi. With time, Q is a set of states and the claim is about the states of the worlds of R after t steps.
+- **A partial proof** is a finite set of claims about B whose regions partition W. It says that |B| is between the sum of lo and the sum of hi. It is sound if every claim is true, its open part is the sum of hi - lo, and it is a proof if that is zero: a refutation if every hi is 0, a witness if some lo is 1 or more, a count in general. Every question has the trivial one, W with the bounds 0 and 2^n.
+- **Refining** a partial proof splits regions and does not widen bounds; by Theorem 1 the open part does not grow. **Coarsening** is the same backwards: regions merged into one that is easier to describe, with their bounds added. The open part stays the same; what is lost is where in the region the worlds were settled, which is work, and that the bound can be checked without doing that work again.
+- **A claim is justified** if the bracket decides it without splitting, and a witness, which is a region of one world, by running it in the reference. A claim that is not justified is guessed. A false claim on R is fixed by the bounds 0 and |R|.
+- **A lemma** is the claim that the set of worlds that violate it is empty. A wrong lemma is a region with an open part of its own.
+- **A relation** is a second form of claim: two regions have the same count, by a bijection between them. A symmetry of a formula is one, and the step of a reversible model is another, which is Theorem 3.
+
+The loop refines the trivial partial proof until nothing is open, the ledger checks that the regions partition W, and advice is a partial proof from outside. BTOR2 lines, the trace, and cubes in DIMACS are encodings of it. Not in the definition yet: how a region that is not a cube is described.
+
+**A lemma as a `constraint`, checked by the ledger of paths.** Predicted: a lemma that is true takes no world out, and one that is false takes out exactly the worlds that violate it, and the ledger says so. On rotor's model of `sum` with 2 bytes, 65,536 worlds, 4 of them bad:
+
+| lemma appended as a constraint | bad | halted | constrained | all |
+| --- | --- | --- | --- | --- |
+| none | 4 | 65,532 | 0 | 65,536 |
+| the program counter is aligned (true) | 4 | 65,532 | 0 | 65,536 |
+| the first byte is not zero (false) | 3 | 65,277 | 256 | 65,536 |
+
+- **It holds.** The false lemma loses one of the four bad worlds, and the ledger shows the 256 worlds in which it was lost. Without `-ledger` the count is 3 and nothing says that it should be 4.
+- **The check is not free:** 20.2M work with the ledger against 0.47M without, a factor of 40, which is the count of the worlds that reach no bad state.
+- **Neither lemma changes work forward,** as expected: from a known initial state there is nothing for a lemma to tell.
+
+**Do siblings want the same setting?** A formula as 16 cubes over its first four variables, each cube under six settings of the loop (by default, and without `branch`, `phase`, `restart`, `jump`, `reduce`). Predicted: the setting that is best on the first cubes is best on over 90% of the rest for pigeons, and no better than chance for `factor`.
+
+- **9 pigeons into 8 holes: all of them.** Without `branch` is the best setting on all 16 cubes, by 1.2 on the easiest (5,674 work) to 19 on the hardest (12.5M). A setting chosen on any one cube is the best on every other. All cubes together take 2.1M work without `branch` against 23.5M by default and 25.4M for the formula whole.
+- **`factor` cannot be judged.** Its first variables split it into cubes that the bracket alone refutes, 14 of 16 and 126 of 128, and one cube per solution. The two cubes left both want no `branch`, by 2.1 and 3.1. Two is not a sample.
+- **So the experiment says less than it seems.** On pigeons the siblings agree because one default is wrong for the whole formula, not because the best setting differs between formulas and the siblings know. And a partition over the first variables is not a partition into alike parts: for it to carry evidence, the split has to be where the loop would split.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.

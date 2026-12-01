@@ -921,6 +921,31 @@ yardstick: bitr selfie riscr rotor
 	        line = "seconds | where all answer"; for (i = 3; i <= columns; i++) line = line " | " sprintf("%.2f", seconds[i]); print line; \
 	        if (wrong > 0) { print "yardstick: " wrong " wrong answers"; exit 1 } }' $(yardstick-table) | tee -a $(yardstick-table)
 
+# The measure of a run is of the run and not of the build: bitr compiled by gcc and by selfie prints the
+# same three numbers, on the running example with and without the loop, on a formula, and on a model of a
+# binary; and on mipster, where every instruction is counted, a unit of work is between 200 and 2000
+# instructions on all four, so that work is time, within a factor of ten, without a clock.
+measure: bitr selfie rotor
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -o bitr.m > /dev/null
+	b=examples/symbolic/division-by-zero-3-35; \
+	./selfie -c $$b.c -o $$b.m > /dev/null && \
+	./rotor -l $$b.m - 0 $(model-options) -riscuonly > /dev/null || exit 1; \
+	check() { \
+	  native=$$(./bitr "$$@" | grep -o "measure: .*"); \
+	  ./selfie -l bitr.m -m 512 "$$@" > bitr-measure.txt 2>&1; \
+	  [ -n "$$native" ] && [ "$$native" = "$$(grep -o "measure: .*" bitr-measure.txt)" ] || \
+	    { echo "$@: on $$*, bitr by gcc has $$native and bitr by selfie has not"; exit 1; }; \
+	  work=$$(echo "$$native" | sed 's/.* regions, \([0-9]*\) work.*/\1/'); \
+	  instructions=$$(sed -n 's/.*summary: \([0-9]*\) executed instructions in total.*/\1/p' bitr-measure.txt); \
+	  [ $$((instructions / work)) -ge 200 ] && [ $$((instructions / work)) -le 2000 ] || \
+	    { echo "$@: on $$*, a unit of work is $$((instructions / work)) instructions"; exit 1; }; \
+	  echo "$@: $$native, $$((instructions / work)) instructions per unit of work ($$*)"; \
+	}; \
+	check tests/bitr-example.btor2 -bmc 4 -count -over x 0 8 && \
+	check tests/bitr-example.btor2 -bmc 4 -count -over x 0 8 -no loop && \
+	check -sat examples/entropy/pigeonhole-7-6.cnf && \
+	check $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000
+
 # The map, not a check: what every switch does to the three numbers of a run, regions, work, and kept, on the
 # running example, on a formula, and on models of binaries, each with all switches as they are and with one
 # turned around; "-" is no answer in $(map-seconds) seconds. After the table, per switch, where turning it
@@ -1041,7 +1066,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example map yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example measure map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1057,6 +1082,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) solver
 	$(MAKE) words
 	$(MAKE) example
+	$(MAKE) measure
 	$(MAKE) bit-length
 	$(MAKE) cdcl
 	$(MAKE) identity

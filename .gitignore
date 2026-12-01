@@ -92,3 +92,5 @@ bitr-example.txt
 !tests/bitr-example.btor2
 map.out
 map.txt
+bitr-measure.txt
+bitr.m

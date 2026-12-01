@@ -210,7 +210,7 @@ On the running example:
 | and not unrolling what is not reached | 650 | 18,535 | 181 |
 | and not looking at every world | 25 | 2,473 | 533 |
 
-Forking makes more regions of less work each, and the loop makes few regions and keeps a formula for it. `make map` writes the three numbers for every switch turned around, on the example, on formulas, and on models of binaries; what it shows so far, and what the three numbers do not show, is in `bitr-notebook.md`.
+Forking makes more regions of less work each, and the loop makes few regions and keeps a formula for it. Work is time without a clock: on mipster, which counts every instruction that bitr executes, a unit of work is 800 instructions, more or less by a factor of three, whatever the switches (`make measure`). `make map` writes the three numbers for every switch turned around, on the example, on formulas, and on models of binaries; what it shows so far, and what the three numbers do not show, is in `bitr-notebook.md`.
 
 ## What steers it
 
@@ -273,6 +273,7 @@ Two things about `watch` and `jump` in a loop that goes back one region at a tim
 | `make example` | the running example of this document: the reference counts 2 of 256, and bitr counts 2 as the baseline, then with each of the three kinds of laziness added, with the and-gates, questions, and rows that the table above has; it lists 77 and 167; the baseline runs on mipster; and without `fork` bitr finds a bad state of a binary that is reached while the program counter is known |
 | `make words` | on two models of one operator each bitr finds the same bad inputs with and without `fold`, `hash`, and `cancel`, as many as the reference counts; on a model of a binary, with and without `hash`, with `ask`, and with `ask` instead of `fold`; without `fold` also on mipster, with and without `ask` |
 | `make others` | on formulas that were not written for bitr, the tests of cadical, bitr says satisfiable where kissat and cadical do and counts what ganak counts; a table of what the three take, also on the hardest formulas of bitr's own model checker. Fetches and builds the others |
+| `make measure` | the measure is of the run and not of the build: bitr compiled by gcc and by selfie prints the same three numbers on the running example with and without the loop, on a formula, and on a model of a binary; and on mipster, where every instruction is counted, a unit of work is between 200 and 2,000 instructions on all four |
 | `make map` | not a check: the three numbers of the measure, regions, work, and kept, for every switch turned around, on the running example, on formulas, and on models of binaries, and per switch where it changes a number most; it fails if a switch changes an answer |
 | `make yardstick` | not a check: a table of what bitr costs on a fixed set of formulas and models, by default and with each switch turned around; it fails if a switch changes an answer |
 
