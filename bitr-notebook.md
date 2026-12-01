@@ -166,6 +166,33 @@ Proposed: let the translation keep history only where the overwritten value depe
 - In a program that runs straight through, nearly every overwritten value is one the translation could know. In a real run it is a quarter: history would shrink by a third, not by 4 to 50 times.
 - The rest is values that change from one execution to the next without depending on the input, counters and temporaries. They are recomputable, which is what the compound assignments and the loops without history of `riscr.md` are for, at the price of computing twice. How much of a real run they cover was not counted.
 
+## What keeps paths from being joined
+
+Two predictions, about what the compiler and a reversible program know that the checker does not.
+
+**Dead registers.** Predicted: where `join` refuses two paths at the same program counter, the register that differs is nearly always one that nobody reads again. Counted with a copy of bitr that says at which program counter and for which register it refuses, and traces of selfie's emulator on several inputs that say whether that register is written before it is read from there on:
+
+| | refused for | of the refusals, the register is dead |
+| --- | --- | --- |
+| `branch` with 8 bytes, as RISC-U | `t0`, `t1` | 56 of 56, with `wait` 28 of 28 |
+| the examples without recursion | `t0`, `t1`, `t2` | 12 of 12 up to 46 of 60; none below 72% |
+| the examples with recursion | `ra`, `sp` | 0% to 17%, but for one |
+
+- **Right where there is no recursion:** what keeps paths apart there is temporaries that are dead, and the compiler knows that they are.
+- **Wrong where there is:** paths in different calls differ in the return address and the stack pointer, which are read again. These paths are different, and nothing a compiler knows makes them one. They are also where most refusals are: millions with `wait`, which is a cost of its own.
+
+**Clean temporaries.** Predicted: `branch` written with compound assignments, `c += 1` and `i += 1`, which riscr compiles without history, is joined as RISC-R with `wait` as it is as RISC-U. As RISC-R, with 12 bytes:
+
+| | forks | paths at most | seconds |
+| --- | --- | --- | --- |
+| as it is | 78 | 15 | 1.9 |
+| as it is, with `wait` | 78 | 24 | 3.0 |
+| with compound assignments | 78 | 14 | 1.7 |
+| with compound assignments, with `wait` | 13 | 2 | 0.28 |
+
+- **Right,** and to the number: 13 forks, as RISC-U has. It is the first measurement in which reversible code is of use to the checker, ten times here.
+- **And the reason that the translation as it is does not join is counted now:** of 17,901 refusals as RISC-R with `wait`, 14,185 are for `s2`, the history pointer, which was a guess before. Paths that have taken different numbers of branches have pushed different numbers of words. Code without history has no such register.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
