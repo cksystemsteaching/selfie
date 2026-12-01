@@ -3,7 +3,7 @@
 This branch adds two things to selfie:
 
 - **RISC-R**, a reversible variant of RISC-U, and its toolchain: riscr (`tools/riscr.c`) translates RISC-U binaries into RISC-R binaries, compiles C\* with statements that need no history, and executes RISC-R forward and backward. The instruction set, the translation, and rotor's machine model of it are specified in `riscr.md`, next to `riscu.md`.
-- **Bitr** (`tools/bitr.c`), a BTOR2-only bounded model checker built on one principle, counting, with one solver, the loop. `bitr.md` has the principle, the theorems, the switches, and the checks; `bitr-notebook.md` has what was measured, what was tried and taken out, and what is open. Read both before changing bitr.
+- **Bitr** (`tools/bitr.c`), a BTOR2-only bounded model checker built on one principle, counting, with one solver, the loop. `bitr.md` has the principle, the partial proof as the one object, the theorems about it, the switches, and the checks; `bitr-notebook.md` has what was measured, what was tried and taken out, and what is open. Read both before changing bitr.
 
 There are no milestones and no deadline. The aim is a checker that is as simple as its principle and reaches performance through optimizations that can each be turned off. The repo's `PLAN.md` is the course plan and belongs to the `intelligence` branch, not to this work.
 
@@ -56,5 +56,5 @@ For every step, before code: the prediction, with a number; the cheapest experim
 - **C\* on mipster** costs about 40 RISC-U instructions per procedure call and per loop iteration. Mipster runs are for checks, on small inputs; native runs are for numbers.
 - **Instruction counts.** An exit and a division by zero are the n-th instruction when the emulator reports n; a segmentation fault is the (n+1)-th.
 - **Input in RISC-R models.** A `read` exchanges whole words with the tape, a word per read of up to eight bytes, and the bytes beyond the size of the read are zero. A program that reads n bytes one at a time reads n tape words. The file that `bitr -w` writes for a RISC-R witness is the tape and replays in riscr only if the program reads once.
-- **Specifications have bugs that only a second implementation finds.** Rotor's RISC-R model was wrong about `write` and about `read`, each found when a new tool ran a program that no check had run before.
+- **Specifications have bugs that only a second implementation finds.** Rotor's RISC-R model was wrong about `write` and about `read`, each found when a new tool ran a program that no check had run before. Bitr's reference, the one trusted component, counted a state that is bad and violates a constraint as bad, and the model checker as constrained; the first model with a wrong lemma showed it.
 - **Measure on the real instances.** The loop without watched literals looked fast on formulas of 100 variables and is not on the formulas of 100,000 variables that model checking generates.

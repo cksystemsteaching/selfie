@@ -1981,8 +1981,12 @@ uint64_t check_properties() {
   uint64_t nid;
   uint64_t* line;
   uint64_t  condition;
+  uint64_t* bad;
 
-  // reports the first bad state or violated constraint, returns 1 if any
+  // reports the first violated constraint, or else the first bad state,
+  // see violated_property; returns 1 if any
+
+  bad = UNUSED;
 
   nid = 1;
 
@@ -1991,13 +1995,9 @@ uint64_t check_properties() {
 
     if (line != UNUSED) {
       if (get_op(line) == OP_BAD) {
-        condition = eval_line(get_arg1(line));
-
-        if (condition) {
-          printf("%s: bad %s after %lu instructions\n", selfie_name, (char*) get_arg2(line), current_step + 1);
-
-          return 1;
-        }
+        if (bad == UNUSED)
+          if (eval_line(get_arg1(line)))
+            bad = line;
       } else if (get_op(line) == OP_CONSTRAINT) {
         condition = eval_line(get_arg1(line));
 
@@ -2010,6 +2010,12 @@ uint64_t check_properties() {
     }
 
     nid = nid + 1;
+  }
+
+  if (bad != UNUSED) {
+    printf("%s: bad %s after %lu instructions\n", selfie_name, (char*) get_arg2(bad), current_step + 1);
+
+    return 1;
   }
 
   return 0;
@@ -2154,8 +2160,13 @@ void collect_lines() {
 uint64_t* violated_property() {
   uint64_t i;
   uint64_t* line;
+  uint64_t* bad;
 
-  // the first bad state or violated constraint of the current model, or 0
+  // the first violated constraint of the current model, or else its first
+  // bad state, or 0: a state that violates a constraint is not a state of
+  // the model, so it is not a bad one either
+
+  bad = UNUSED;
 
   i = 0;
 
@@ -2163,15 +2174,16 @@ uint64_t* violated_property() {
     line = (uint64_t*) *(property_lines + i);
 
     if (get_op(line) == OP_BAD) {
-      if (eval_line(get_arg1(line)))
-        return line;
+      if (bad == UNUSED)
+        if (eval_line(get_arg1(line)))
+          bad = line;
     } else if (not(eval_line(get_arg1(line))))
       return line;
 
     i = i + 1;
   }
 
-  return UNUSED;
+  return bad;
 }
 
 void apply_nexts() {

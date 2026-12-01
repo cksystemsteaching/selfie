@@ -280,6 +280,7 @@ The loop refines the trivial partial proof until nothing is open, the ledger che
 - **It holds.** The false lemma loses one of the four bad worlds, and the ledger shows the 256 worlds in which it was lost. Without `-ledger` the count is 3 and nothing says that it should be 4.
 - **The check is not free:** 20.2M work with the ledger against 0.47M without, a factor of 40, which is the count of the worlds that reach no bad state.
 - **Neither lemma changes work forward,** as expected: from a known initial state there is nothing for a lemma to tell.
+- **The reference was wrong, and a wrong lemma on the running example showed it.** "At 3, the sum is at least x" is violated in the state in which 167 is bad. The model checker entered that world as constrained, the reference counted it as bad: it took the first property by nid, and the bad came first. A state that violates a constraint is not a state of the model, so the reference looks at constraints first now, and `make example` has both lemmas.
 
 **Do siblings want the same setting?** A formula as 16 cubes over its first four variables, each cube under six settings of the loop (by default, and without `branch`, `phase`, `restart`, `jump`, `reduce`). Predicted: the setting that is best on the first cubes is best on over 90% of the rest for pigeons, and no better than chance for `factor`.
 

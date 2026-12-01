@@ -2,7 +2,9 @@
 
 Bitr is a bounded model checker for BTOR2 models, written in C\* as one file, `tools/bitr.c`, on `selfie.h` and `tools/btor2.h`. It reads BTOR2 and nothing else; rotor writes the models, of RISC-U and of RISC-R binaries (`riscr.md`).
 
-What bitr does can be said in one sentence: it unrolls a model for a number of steps, turns the result into a formula over bits, and counts the worlds in which the formula is true. In its simplest form it does exactly that, by a truth table, and that form is there to be run, as specification and as baseline. Everything else is a way of not doing one of the three: not unrolling what is not reached, not making bits of what is known, not looking at every world. Each of these is a switch that can be turned off, and two statements say why none of them changes the count.
+What bitr does can be said in one sentence: it unrolls a model for a number of steps, turns the result into a formula over bits, and counts the worlds in which the formula is true. In its simplest form it does exactly that, by a truth table, and that form is there to be run, as specification and as baseline. Everything else is a way of not doing one of the three: not unrolling what is not reached, not making bits of what is known, not looking at every world. Each of these is a switch that can be turned off.
+
+Why none of them changes the count is said with one object, the partial proof: a partition of the worlds into regions, with a claim about each of how many of its worlds are counted. A witness, a refutation, a count, an invariant, and what a run knows when it is stopped are all partial proofs. Bitr refines one until nothing is open, and four theorems say what a partial proof is worth, what refining costs, and what justifies a claim.
 
 ## The running example
 
@@ -51,15 +53,43 @@ The baseline does not get far. On rotor's model of a RISC-U binary with 4KB of m
 
 ## Worlds, counts, entropy
 
-A model with n open bits has 2^n **worlds**, one per value of these bits. A question marks some of them, here the worlds in which a bad state is reached within k steps. Their number is the **count** of the question, and its binary logarithm the **entropy**: how much there is to find. A bug exists if the count is not zero, a proof is the count zero, a witness is one marked world, and "how many inputs reach the bug" is the count itself.
+A model with n open bits has 2^n **worlds**, one per value of these bits. A question marks some of them, here the worlds in which a bad state is reached within k steps. Their number is the **count** of the question, and its binary logarithm the **entropy**: how much there is to find. A bug exists if the count is not zero, a proof of safety is the count zero, a witness is one marked world, and "how many inputs reach the bug" is the count itself.
 
-A **region** is a set of worlds given by fixing some bits; the others are its open bits. A region with f open bits has 2^f worlds, of which some number between 0 and 2^f are marked. Two quantities must not be confused: the open bits of a region, how much is not known, and its entropy, how much is there. A word of history that a translated program pushes is 64 open bits and no entropy at all, since the rest of the state determines it.
+A **region** is a set of worlds given by a condition on the open bits, its **guard**. Fixing some bits is the simplest guard, and the conditions of the branches a run has taken are another. Two quantities must not be confused: the open bits of a region, how much is not known, and its entropy, how much is there. A word of history that a translated program pushes is 64 open bits and no entropy at all, since the rest of the state determines it.
 
 Counts are integers; the tool has no floating point and no probabilities. Every count is over a declared set of bits: an open bit that is neither counted over nor fixed is refused, since it would double the count without being asked to.
 
-## The loop
+## Partial proofs
 
-A **bracket** of a region is two numbers, lo and hi, with the count of the region between them. It is *decided* if lo = hi. An **estimate** picks an open bit of an undecided region, and which half to take first.
+Everything bitr knows at any moment, and everything it can be told, is one kind of object. Let N(R) be the number of marked worlds in a region R, and N the count.
+
+- A **claim** is a region with two numbers: lo ≤ N(R) ≤ hi. It is *true* if that holds, and *decided* if lo = hi.
+- A **partial proof** is a finite set of claims whose regions are a partition of all 2^n worlds. It is *sound* if every claim is true. Its **open part** is the sum of hi - lo.
+- A **proof** is a sound partial proof with nothing open.
+
+Every question has the *trivial* partial proof, all worlds with 0 and 2^n. On the example, three partial proofs, each sound, with less open from one to the next:
+
+```
+all 256 worlds: 0 to 256                                              open: 256
+x >= 128: 0 to 128      x < 128: 0 to 128                             open: 256
+x = 167: 1     x = 77: 1     all other worlds, in two regions: 0      open: 0
+```
+
+The last is a proof that the count is 2. A proof with every hi zero is what is called a proof elsewhere, of unsatisfiability or of safety; a claim with lo of one or more on a region of one world is a witness; and a count is the general case, of which both are ends.
+
+**Theorem 1 (a partial proof bounds the count).** For a sound partial proof, the sum of lo ≤ N ≤ the sum of hi. For a proof, the sum is N.
+
+*Proof.* The regions are disjoint and cover all worlds, so N is the sum of N(R) over them. ∎
+
+**Corollary (the ledger).** The sizes of the regions of a partial proof sum to 2^n. That is a conservation law that a machine checks on every run, and it is all there is to check about the regions: whatever goes wrong in a checker that loses or doubles worlds shows there.
+
+**Corollary (whether).** If the question is only whether N > 0, one claim with lo > 0 answers it, and claims need only be right about zero: never hi = 0 for a region with a marked world, and lo > 0 only for a region that has one. Rules of that kind, such as pure literals, are sound for whether and not for how many.
+
+**Corollary (a lemma).** A statement about the model that is to hold in all worlds, an invariant, is the claim that the region of the worlds that violate it has none: a partition into two regions, of which one is claimed to be empty as a set. If the lemma is wrong, that region is not empty, the partial proof is still a partition, and the ledger shows the size of what the lemma took out. In BTOR2 a lemma is a `constraint`, and the ledger of paths below enters the worlds that violate it. On the example, "at 1, x is at least 128" takes out no world, and "at 3, the sum is at least x" takes out 128, among them 167: 1 bad, 127 halted, 128 constrained, all 256 worlds (`make example`).
+
+## Refining
+
+A partial proof is **refined** by replacing a claim on a region by claims on the regions of a partition of it, with bounds that are no wider in sum; it is **coarsened** by the opposite, regions merged into one with their bounds added. Two procedures are all that refining needs. A **bracket** makes a claim about a region it is given, without splitting it. An **estimate** picks an open bit of a region whose claim is not decided, and which half to take first.
 
 ```
 count(region)
@@ -70,47 +100,61 @@ count(region)
   return count(region, bit = 0) + count(region, bit = 1)
 ```
 
-A truth table is this loop with a bracket that is decided only where nothing is open, and an estimate that takes the inputs in order. Search is the price of an undecided bracket.
+This is **the loop**. A truth table is the loop with a bracket that is decided only where nothing is open, and an estimate that takes the inputs in order. Search is the price of a bracket that is not decided.
 
-## Two statements
+A bracket is *sound* if its claims are true, and *complete at the bottom* if it is decided on every region of one world; running that world decides it.
 
-Why may a checker do less than the baseline and count the same? There are two reasons, and no third.
+**Theorem 2 (refining ends in a proof, and what it costs).** For every sound bracket that is complete at the bottom, and every estimate:
 
-### Split and add
+- what the loop holds at every moment, the claims of the regions it has bracketed and not split, with the trivial claim for those it has not come to, is a sound partial proof, and the number of worlds in regions that are not decided never grows;
+- after at most 2^n - 1 splits it is a proof, so the loop returns N; the bracket may depend on what the loop did before, and the estimate may be anything;
+- the number of bracket calls is 2u + 1, where u is the number of regions the loop meets that are not decided, and its time is the sum of the costs of these calls;
+- if bracket and estimate are functions of the region, and a bracket B' is decided wherever a bracket B is, then the undecided regions of the run with B' are a subset of those of the run with B. With the exact bracket u = 0. With a bracket that is exact only about zero, a witness is found in at most n splits, each into a half that is known not to be empty.
 
-Let F be a set of worlds over n bits and N(R) the number of worlds of F in a region R. A bracket is *sound* if lo ≤ N(R) ≤ hi for every region R it is asked about, and *complete at the bottom* if it is decided on every region with no open bit.
+*Proof.* A split replaces a region by its two halves by a bit, which are disjoint, cover it, and have one open bit less; with sound claims on both, the partial proof stays a partition and sound, and no world is in an undecided region that was not in one before. By induction on the open bits, a region is decided at the latest when none is open. A run is a binary tree whose inner nodes are the undecided regions: u inner nodes, u + 1 leaves, one call each. If both bracket and estimate are functions of the region, the tree of B' is the tree of B cut off at the regions on which B' is decided and B is not. The last claim is the self-reduction of satisfiability: ask which half is not empty, and go there. ∎
 
-**Theorem 1 (the loop counts).** For every sound bracket that is complete at the bottom, and every estimate, the loop terminates on the region of all worlds after at most 2^n - 1 splits and returns N, the count of F. The bracket may depend on what the loop did before; the estimate may be anything.
+The theorem is honest about its last condition. A stronger bracket never costs regions as long as the estimate stays the same function. Learned clauses make the bracket depend on the past, and activity makes the estimate depend on it; then the first three statements still hold and the fourth does not, and measurements in `bitr-notebook.md` show runs getting longer with more switches on.
 
-*Proof.* By induction on the open bits of a region R. If the bracket is decided, lo = N(R) by soundness. Otherwise R has an open bit, by completeness at the bottom, and the two halves of R by that bit are disjoint, cover R, and have one open bit less, so N(R) = N(R0) + N(R1), and the loop returns the sum by induction. ∎
+**Corollary (any time).** A run that is stopped has a sound partial proof: a number of worlds found, a number of worlds that may still be, and the regions in which they are. A bound on steps is one way of stopping, and its answer is an interval for that reason.
 
-**Corollary (the ledger).** The regions in which the loop stops are a partition of all 2^n worlds. So the sizes of these regions sum to 2^n, whatever the bracket and the estimate: a conservation law that a machine checks on every run. A rule that makes a region smaller, as unit propagation does, is a split of which one half is decided empty, and enters that half.
+**Corollary (advice).** Since the estimate may be anything and a bracket may know anything that is true, a partial proof from outside, sound or not, changes what a run costs and not what it returns, as long as each of its claims is checked or kept apart as the lemma above is. Every switch of bitr is advice that is built in.
 
-**Corollary (whether).** If the question is only whether N > 0, the loop may stop at the first region with lo > 0, and its bracket may be weaker: it need only be right about zero, that is, never say hi = 0 for a region with a marked world, and say lo > 0 only for a region that has one. Rules of that kind, such as pure literals, are sound for whether and not for how many.
+**Corollary (forgetting).** Coarsening keeps the open part and gives up where in a region the worlds were settled. What is given up is work, to find it again, and never the count. Forgetting learned clauses and joining paths are coarsenings within a run.
 
-**Theorem 2 (what search costs).** The number of bracket calls of a run is 2u + 1, where u is the number of undecided regions it meets, and its time is the sum of the costs of these calls. For a bracket that is a function of the region, and an estimate that is a function of the region: if a bracket B' is decided wherever a bracket B is, then the undecided regions of the run with B' are a subset of those of the run with B. With the exact bracket u = 0. With a bracket that is exact only about zero, a witness is found in at most n splits, each into a half that is known not to be empty.
+## What justifies a claim
 
-*Proof.* A run is a binary tree whose inner nodes are the undecided regions: u inner nodes, u + 1 leaves, one call each. If both bracket and estimate are functions of the region, the tree of B' is the tree of B cut off at the regions on which B' is decided and B is not. The last claim is the self-reduction of satisfiability: ask which half is not empty, and go there. ∎
+A claim is *justified* if it can be checked without refining it. There are four ways, and the last two are theorems.
 
-The theorem is honest about its condition. A stronger bracket never costs regions as long as the estimate stays the same function. Learned clauses make the bracket depend on the past, and activity makes the estimate depend on it; then Theorem 1 still holds and Theorem 2 does not, and measurements in `bitr-notebook.md` show runs getting longer with more switches on.
+**By running a world.** A region of one world is decided by the reference, which runs the model on it. It is the one component that is trusted, and the bottom of every proof.
 
-### Equals on a region
+**By a rule of the bracket.** On a formula as clauses, a region is empty if a clause has no true and no open literal, and full if every clause has a true one. Unit propagation, learned clauses, and the rest are rules of this kind; the table of switches below says which.
 
-A formula as clauses is a relation: constraints without an order, and a region of it can turn out to be empty by following them. A model is a function. Its step maps a state to the next state, and its open bits are bits of the initial state, so the state after any number of steps is a function of the world. Following a model forward is evaluation, which neither splits a region nor empties it; only a condition on the state does.
+**Theorem 3 (a bijection carries a claim).** If f is a bijection from a region R onto a region R', of the same or of another question, that maps marked worlds to marked worlds and unmarked to unmarked, then N(R) = N(R').
 
-Let C be the unrolled model, the circuit over the open bits that is true in the worlds in which a bad state is reached within the bound, and let a region now be a set of worlds given by any condition on the open bits, its **guard**. Bits fixed are a guard; so are the conditions of the branches a run has taken.
+*Proof.* A bijection maps a finite set onto a set of the same size. ∎
 
-**Theorem 4 (equals on a region).** If a circuit C' has the value of C in every world of a region R, the count of R is the number of worlds of R in which C' is true. So the count of a model is the sum, over any partition of the worlds into regions, of the counts of circuits of which each need agree with C on its own region only.
+**Corollary (reversible models conserve counts).** Let T be the step of a model on a finite set of states S, with the input a part of the state, I a set of initial states, and B a set of bad states. If T is a bijection, then for every k
 
-*Proof.* The first is what a count is, and the second is Theorem 1's sum. ∎
+- |T^k(I)| = |I|: the number of states that can be reached after k steps is the number of initial states, and
+- |{ s in I : T^k(s) in B }| = |{ b in B : T^-k(b) in I }|: counting forward from the initial states and backward from the bad states gives the same number.
+
+If T is only a function, |T^(k+1)(I)| ≤ |T^k(I)| ≤ |I|: the entropy of the set of reachable states never grows, and the difference log |I| - log |T^k(I)| is what k steps have erased. A claim about states after k steps is then a claim about worlds only as a bound.
+
+RISC-R's step is a bijection on the states that satisfy the constraints of rotor's model, proven by bitr for all states (`make identity`), but for `exit`, which stops in place. RISC-U's step erases, and riscr's translation moves what it erases onto a history stack, which is what makes the translated step a bijection: the history is the erased entropy, kept. A symmetry of a formula, a permutation of its bits that maps it to itself, is the other bijection that is known to carry claims; bitr does not use it.
+
+A formula as clauses is a relation: constraints without an order. A model is a function. Its step maps a state to the next state, and its open bits are bits of the initial state, so the state after any number of steps is a function of the world. Following a model forward is evaluation, which neither splits a region nor empties it; only a condition on the state does. Let C be the unrolled model, the circuit over the open bits that is true in the worlds in which a bad state is reached within the bound.
+
+**Theorem 4 (equals on a region).** If a circuit C' has the value of C in every world of a region R, a claim about the worlds of R in which C' is true is a claim about N(R). So in a partial proof every region may have a circuit of its own, which need agree with C on that region only.
+
+*Proof.* The first is what N(R) is, and the second is Theorem 1. ∎
 
 It is one line, and everything that bitr does not do rests on it.
 
 **Corollary (not blasting).** A circuit that is equal to C in all worlds may replace it: one in which a gate with a constant input is not built, a gate that was built is not built again, an operation and its inverse are nothing. And on a region, a word that has one value in all worlds of the region may be replaced by that value, there.
 
-**Corollary (not solving).** On a region whose guard decides C, true in all its worlds or false in all, nothing is left to count but the region.
+**Corollary (not solving).** On a region whose guard decides C, true in all its worlds or false in all, the claim is the size of the region or zero.
 
-For the third, some names. Let s_t(w) be the state of world w after t steps and k the bound. Every world is exactly one of four things: *bad*, if its run reaches a bad state within k steps without violating a constraint on the way; *constrained*, if it violates a constraint first; *halted*, if it reaches a state that the step does not change, without either; and *open* otherwise, when it is still running at the bound. A **path** is a region with a number of steps n(w) and a state for each of its worlds w, such that the state is s_n(w)(w) and the run of w was neither bad nor constrained before: a region together with the model unrolled on it as far as it went. The **frontier** is a set of paths, and the **ledger of paths** a set of regions, each entered as bad, constrained, halted, or open.
+For the third, time. Let s_t(w) be the state of world w after t steps and k the bound. Every world is exactly one of four things: *bad*, if its run reaches a bad state within k steps without violating a constraint on the way or there; *constrained*, if it violates a constraint first; *halted*, if it reaches a state that the step does not change, without either; and *open* otherwise, when it is still running at the bound. A **path** is a region with a number of steps n(w) and a state for each of its worlds w, such that the state is s_n(w)(w) and the run of w was neither bad nor constrained before: a region together with the model unrolled on it as far as it went. The **frontier** is a set of paths, and the **ledger of paths** a set of regions, each entered as bad, constrained, halted, or open.
 
 ```
 explore(model)
@@ -125,31 +169,23 @@ explore(model)
     join paths of the frontier, where the bracket sees that they are one
 ```
 
-**Corollary (not unrolling: paths).** At every point of a run of explore, the guards of the paths in the frontier and the regions of the ledger of paths are a partition of all 2^n worlds, every path is a path as defined, and every world in the ledger is what it was entered as. So when the frontier is empty, the worlds entered as bad are exactly the bad worlds if none is open, and otherwise the count is between the bad and the bad plus the open; for every estimate, which path it picks and where it splits, and whatever is joined.
+**Corollary (not unrolling: paths).** At every point of a run of explore, the frontier and the ledger of paths are a sound partial proof: a region entered as bad is claimed full, one entered as constrained or halted empty, and one entered as open, or still in the frontier, anything. Every path is a path as defined. So when the frontier is empty, the worlds entered as bad are exactly the bad worlds if none is open, and otherwise the count is between the bad and the bad plus the open; for every estimate, which path it picks and where it splits, and whatever is joined.
 
-*Proof.* It holds at the start. Evaluation maps the state of every world of a path to its next state and adds one to its steps: the path stays a path with the same guard, since T is a function. That is where direction is used, and it is all that is used of it. A split by a condition c on the state gives two paths whose guards, the worlds of the path in which c holds and in which it does not, are disjoint and cover it. The worlds entered as open, constrained, and bad are what they are entered as by the definition of a path, and are taken out of the guard. If the step does not change the state of a path, its worlds stay forever in a state that is not bad and satisfies the constraints: halted. Two paths with disjoint guards are one path with the union as guard and, in each world, the steps and the state of the path the world came from. ∎
+*Proof.* It holds at the start, which is the trivial partial proof. Evaluation maps the state of every world of a path to its next state and adds one to its steps: the path stays a path with the same guard, since T is a function. That is where direction is used, and it is all that is used of it. A split by a condition c on the state gives two paths whose guards, the worlds of the path in which c holds and in which it does not, are disjoint and cover it: a refinement. The worlds entered as open, constrained, and bad are what they are entered as by the definition of a path, and are taken out of the guard. If the step does not change the state of a path, its worlds stay forever in a state that is not bad and satisfies the constraints: halted. Two paths with disjoint guards are one path with the union as guard and, in each world, the steps and the state of the path the world came from: a coarsening. ∎
 
-
-In the example the frontier is one path for one step, on which `pc` is 0 and nothing is asked. Then the next `pc` is a choice between 1 and 2, and the path is split by `x >= 128` into two paths of 128 worlds each. On the one `pc` is 1 and then 3, and `s` is `x + x`; on the other `pc` is 2 and then 3, and `s` is `x + 1`. Each has one world that is bad, and its other 127 halt. No path ever computed what the other does: on its region the unrolled model is equal to something smaller.
+In the example the frontier is one path for one step, on which `pc` is 0 and nothing is asked. Then the next `pc` is a choice between 1 and 2, and the path is split by `x >= 128` into two paths of 128 worlds each, the second partial proof above. On the one `pc` is 1 and then 3, and `s` is `x + x`; on the other `pc` is 2 and then 3, and `s` is `x + 1`. Each has one world that is bad, and its other 127 halt. No path ever computed what the other does: on its region the unrolled model is equal to something smaller.
 
 **Corollary (the ledger of paths).** The regions entered as bad, constrained, halted, and open sum to 2^n. Bitr checks that with `-ledger`, exactly, since the regions come from the ledger of the loop, and has no count if it fails; a join that drops the worlds of one of its paths still counts the bad worlds right and is caught by nothing else, which was tried. The check has a price that the count has not: the worlds that reach no bad state have to be counted as well, and they can be the harder count. `sum` with 8 bytes has 120 bad worlds of 2^64, counted in a tenth of a second, and the other 2^64 - 120 were not counted in five minutes. So the ledger of paths is asked for, where the ledger of the loop is always there.
 
-**Corollary (one loop, with a boundary).** Explore does not say how the worlds of a guard that are in a bad state are counted, or whether a guard has a world at all. Those are questions about a formula, without direction, and Theorem 1 answers them. So there is one loop with a boundary in it: outside, a circuit that is generated by evaluation, as far as the region at hand needs it, and split on conditions in the order of time; inside, a formula that is there as a whole and split on bits in any order. Where the boundary is drawn is a choice of the estimate, and the known ways of checking a model are positions of it: split on every open bit before the first step and nothing is left inside (the reference, concrete simulation of every world); split wherever the next program counter is a choice, and control is outside and data inside (symbolic execution, which is what bitr does); never split, and everything is inside (bounded model checking by unrolling, which is `-no fork`). And join is the inverse of split: it is what state merging, visited states, the nodes of a decision diagram, and dynamic programming have in common, two regions with the same future are one.
+**Corollary (one loop, with a boundary).** Explore does not say how the worlds of a guard that are in a bad state are counted, or whether a guard has a world at all. Those are questions about a formula, without direction, and the loop answers them. So there is one loop with a boundary in it: outside, a circuit that is generated by evaluation, as far as the region at hand needs it, and split on conditions in the order of time; inside, a formula that is there as a whole and split on bits in any order. Where the boundary is drawn is a choice of the estimate, and the known ways of checking a model are positions of it: split on every open bit before the first step and nothing is left inside (the reference, concrete simulation of every world); split wherever the next program counter is a choice, and control is outside and data inside (symbolic execution, which is what bitr does); never split, and everything is inside (bounded model checking by unrolling, which is `-no fork`). And join is the inverse of split: it is what state merging, visited states, the nodes of a decision diagram, and dynamic programming have in common, two regions with the same future are one.
 
-### What a reversible model keeps
+## What bitr is
 
-**Theorem 3 (reversible models conserve counts).** Let T be the step of a model on a finite set of states S, with the input a part of the state, I a set of initial states, and B a set of bad states. If T is a bijection, then for every k
+Bitr takes a partial proof and returns one that is sound and has no more open: it checks the claims it is given, and refines. A proof is where that stops. In this form it has one object, one operation, and one check: the partial proof, the refinement, and the ledger.
 
-- |T^k(I)| = |I|: the number of states that can be reached after k steps is the number of initial states, and
-- |{ s in I : T^k(s) in B }| = |{ b in B : T^-k(b) in I }|: counting forward from the initial states and backward from the bad states gives the same number.
+What is there of it: bitr begins with the trivial partial proof of a model or a formula, and returns a proof, or at a bound an interval. A lemma is taken as a `constraint` and checked by the ledger of paths. A region is given with `-fix` and `-over`, and a witness with `-i`. A run on a formula writes its partial proofs as a trace, which a checker that trusts only the formula replays. What is not there: reading claims and witnesses, saying what is open when a run stops in terms of the model, and claims by a bijection.
 
-If T is only a function, |T^(k+1)(I)| ≤ |T^k(I)| ≤ |I|: the entropy of the set of reachable states never grows, and the difference log |I| - log |T^k(I)| is what k steps have erased.
-
-*Proof.* A bijection maps a finite set onto a set of the same size, and s is in I with T^k(s) in B exactly if b = T^k(s) is in B with T^-k(b) in I. A function maps a set onto a set that is no larger. ∎
-
-RISC-R's step is a bijection on the states that satisfy the constraints of rotor's model, proven by bitr for all states (`make identity`), but for `exit`, which stops in place. RISC-U's step erases, and riscr's translation moves what it erases onto a history stack, which is what makes the translated step a bijection: the history is the erased entropy, kept.
-
-None of this is new. Theorem 1 and 2 are the self-reducibility of satisfiability and counting as search (Davis, Logemann, Loveland; Bacchus, Dalmao, Pitassi 2003; Jerrum, Valiant, Vazirani 1986), Theorem 3 is that a permutation preserves cardinality, and Theorem 4 is partial evaluation, with the path conditions of symbolic execution as the regions (King 1976) and merged states (Kuznetsov, Kinder, Bucur, Candea 2012). What bitr adds is that the statements are executable: one loop, the known solvers as settings of it, a ledger and a checker of traces that hold every run on a formula to Theorem 1, and a ledger of paths that holds a counting run on a model to Theorem 4 where it is asked for.
+None of this is new. Theorems 1 and 2 are the self-reducibility of satisfiability and counting as search (Davis, Logemann, Loveland; Bacchus, Dalmao, Pitassi 2003; Jerrum, Valiant, Vazirani 1986), with the trace of a search as a proof (Huang, Darwiche 2005) and cubes as a partition handed in (cube and conquer). Theorem 3 is that a permutation preserves cardinality, and Theorem 4 is partial evaluation, with the path conditions of symbolic execution as the regions (King 1976) and merged states (Kuznetsov, Kinder, Bucur, Candea 2012). What bitr adds is that the statements are executable and are about one object: one loop, the known solvers as settings of it, a ledger and a checker of traces that hold every run on a formula to Theorem 1, and a ledger of paths that holds a counting run on a model to Theorem 4 where it is asked for.
 
 ## Three ways of not doing it
 
@@ -270,7 +306,7 @@ Two things about `watch` and `jump` in a loop that goes back one region at a tim
 | `make count` | the reference refuses an open state that is declared only in part, counts the inputs that `bitr -bmc -all` enumerates, the same number as RISC-U and as RISC-R, and the counts that the families of `examples/entropy` are built to have; the model checker with `-count` counts what the reference counts, and what the families are built to have at up to 128 open bits; the families at the larger sizes also without `join` and with `wait`; with `wait` the same counts on the symbolic examples, also within bounds that paths reach; on the symbolic examples and on `branch` the model checker keeps the ledger of paths (`-ledger`), which must account for all worlds |
 | `make ledger` | on 23 formulas and every setting of the switches the ledger accounts for all worlds, or is a report where the loop jumps, the trace replays to the count, the counts are the reference's and the answers babysat's; wrong traces are refused |
 | `make solver` | the 431 formulas that bitr generates when it model checks three examples, of up to 160,000 variables, are solved again from their files, and the checker of traces replays every run to its answer |
-| `make example` | the running example of this document: the reference counts 2 of 256, and bitr counts 2 as the baseline, then with each of the three kinds of laziness added, with the and-gates, questions, and rows that the table above has; it lists 77 and 167; the baseline runs on mipster; and without `fork` bitr finds a bad state of a binary that is reached while the program counter is known |
+| `make example` | the running example of this document: the reference counts 2 of 256, and bitr counts 2 as the baseline, then with each of the three kinds of laziness added, with the and-gates, questions, and rows that the table above has; it lists 77 and 167; a lemma that is true takes no world out, and for one that is wrong the ledger of paths shows the 128 worlds it takes out, of which the reference counts the rest; the baseline runs on mipster; and without `fork` bitr finds a bad state of a binary that is reached while the program counter is known |
 | `make words` | on two models of one operator each bitr finds the same bad inputs with and without `fold`, `hash`, and `cancel`, as many as the reference counts; on a model of a binary, with and without `hash`, with `ask`, and with `ask` instead of `fold`; without `fold` also on mipster, with and without `ask` |
 | `make others` | on formulas that were not written for bitr, the tests of cadical, bitr says satisfiable where kissat and cadical do and counts what ganak counts; a table of what the three take, also on the hardest formulas of bitr's own model checker. Fetches and builds the others |
 | `make measure` | the measure is of the run and not of the build: bitr compiled by gcc and by selfie prints the same three numbers on the running example with and without the loop, on a formula, and on a model of a binary; and on mipster, where every instruction is counted, a unit of work is between 200 and 2,000 instructions on all four |
@@ -284,6 +320,8 @@ All but the last are part of `make reversible`, and all tools also run on mipste
 How the work goes on is in `CLAUDE.md`, under Process: a yardstick before the next optimization, a prediction and the cheapest experiment before a mechanism, and a switch stays only if it wins on the yardstick or makes a row of the table above real. What was measured, what was tried and taken out again, and what is open are in `bitr-notebook.md`.
 
 The yardstick comes first: `make yardstick` runs bitr on a fixed set of formulas and models and writes, per instance and per switch, what it costs to turn the switch around. `make others` puts bitr next to solvers and formulas that were not written for it. What is missing is models that were not written for bitr, which it cannot read yet, and a model checker to compare with.
+
+Bitr is to be built around the partial proof as it is presented here: one that is read, checked, refined, and written, so that what a run knows can be handed on, to another run, another checker, or a person. Deliberately left out of that for now: a partial proof that says which switches to use on a region.
 
 Deliberately not there: backward checking and cellfie. Bitr checked backward from a bad state with the inverse model, and lost to forward checking by orders of magnitude; that code, cellfie (a reversible cellular machine that runs RISC-R, with its layout compiler), bitr's product of two models, and the plans and measurements of both are in this repository at commit `62593875eecf` of the branch `RISC-R`.
 
