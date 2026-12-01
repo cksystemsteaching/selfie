@@ -288,6 +288,48 @@ The loop refines the trivial partial proof until nothing is open, the ledger che
 - **`factor` cannot be judged.** Its first variables split it into cubes that the bracket alone refutes, 14 of 16 and 126 of 128, and one cube per solution. The two cubes left both want no `branch`, by 2.1 and 3.1. Two is not a sample.
 - **So the experiment says less than it seems.** On pigeons the siblings agree because one default is wrong for the whole formula, not because the best setting differs between formulas and the siblings know. And a partition over the first variables is not a partition into alike parts: for it to carry evidence, the split has to be where the loop would split.
 
+## Does a partial proof that is handed back save the work that made it?
+
+Three counts on what is there, with clauses and constraints written by hand. Nothing was predicted with a number; what was expected is that checking is cheap and that decided regions are not done again.
+
+**Checking is not cheap.** A run on a formula with its trace, and `bitr-trace` replaying it:
+
+| formula | the run | the replay |
+| --- | --- | --- |
+| 9 pigeons into 8 holes | 0.03 s | 0.37 s |
+| 10 pigeons into 9 holes | 0.18 s | 5.0 s |
+| `factor` with 2 bytes, the hard one, 2,628 variables | 1.4 s | no answer in 10 minutes |
+
+The checker propagates by looking at all clauses, as the loop did before `watch`. It was written to be simple and trusted on formulas of a hundred variables, and it is. For checking to be the cheap operation, it needs watched literals, or the proof needs to say which clauses a step uses.
+
+**Decided regions as clauses, on a formula.** 9 pigeons into 8 holes as 16 cubes over four variables; a cube that is refuted comes back as the clause that forbids it. The whole formula takes 783,511 work, and the 16 cubes apart 2,132,231: the split itself costs 2.7.
+
+| cubes handed back, hardest first | their work | work of the formula with their clauses | work of the cubes left, apart |
+| --- | --- | --- | --- |
+| 0 | 0 | 783,486 | 2,132,231 |
+| 1 | 644,121 | 825,931 | 1,488,110 |
+| 4 | 1,532,255 | 666,237 | 599,976 |
+| 8 | 1,956,476 | 136,478 | 175,755 |
+| 12 | 2,095,333 | 26,483 | 36,898 |
+| 15 | 2,127,381 | 5,603 | 4,850 |
+
+- **With most of the cubes handed back, the work left is that of the cubes left,** within a third.
+- **One cube handed back saves nothing,** even the hardest: a clause of four literals says something only where three of them are false, and the loop does not split there.
+
+**Decided regions as constraints, on a model.** `branch` with 8 bytes, where every byte below 128 is a branch and the bad worlds are those with all bytes below 128. A byte handed back as "decided above 128" is the constraint that it is below.
+
+| bytes handed back | work, without `join` | paths | work, with `join` |
+| --- | --- | --- | --- |
+| 0 | 38,240,489 | 256 | 3,915,179 |
+| 1 | 19,870,717 | 128 | 3,388,342 |
+| 2 | 10,703,357 | 64 | 2,963,467 |
+| 4 | 3,320,202 | 16 | 2,063,578 |
+| 8 | 1,224,265 | 1 | 1,224,265 |
+
+- **Without `join` every byte halves the work,** as it halves the paths: a fork into a region that is decided is not taken.
+- **There is a floor,** 1.2M: the one path left is read and evaluated again from the first step. A partial proof has guards and no states, so the way to what is open is not saved. With `join`, which shares that way already, handing back saves a factor of 3 and not of 30.
+- **So: yes for what is decided, no for the way there, and checking has to become cheap first.**
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
