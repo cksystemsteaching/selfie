@@ -220,6 +220,7 @@ uint64_t aig_hash(uint64_t a, uint64_t b);
 void     aig_rehash();
 uint64_t aig_and(uint64_t a, uint64_t b);
 uint64_t aig_or(uint64_t a, uint64_t b);
+uint64_t aig_or_ands(uint64_t a, uint64_t b, uint64_t c, uint64_t d);
 uint64_t aig_xor(uint64_t a, uint64_t b);
 uint64_t aig_mux(uint64_t s, uint64_t a, uint64_t b);
 
@@ -2371,6 +2372,18 @@ uint64_t aig_or(uint64_t a, uint64_t b) {
   return aig_not(aig_and(aig_not(a), aig_not(b)));
 }
 
+uint64_t aig_or_ands(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+  uint64_t l;
+
+  // (a and b) or (c and d), with the gate of a and b built first: the order
+  // in which the arguments of a call are evaluated is not the same with all
+  // compilers, and the gates of a model must be
+
+  l = aig_and(a, b);
+
+  return aig_or(l, aig_and(c, d));
+}
+
 uint64_t aig_xor(uint64_t a, uint64_t b) {
   if (a == AIG_FALSE)
     return b;
@@ -2385,7 +2398,7 @@ uint64_t aig_xor(uint64_t a, uint64_t b) {
   else if (a == aig_not(b))
     return AIG_TRUE;
 
-  return aig_or(aig_and(a, aig_not(b)), aig_and(aig_not(a), b));
+  return aig_or_ands(a, aig_not(b), aig_not(a), b);
 }
 
 uint64_t aig_mux(uint64_t s, uint64_t a, uint64_t b) {
@@ -2397,7 +2410,7 @@ uint64_t aig_mux(uint64_t s, uint64_t a, uint64_t b) {
   else if (a == b)
     return a;
 
-  return aig_or(aig_and(s, a), aig_and(aig_not(s), b));
+  return aig_or_ands(s, a, aig_not(s), b);
 }
 
 // path assumptions: evaluating on a path, literals the path assumes are
@@ -2905,7 +2918,7 @@ uint64_t* bv_add(uint64_t* a, uint64_t* b, uint64_t carry) {
 
     bv_set(r, i, aig_xor(z, carry));
 
-    carry = aig_or(aig_and(x, y), aig_and(z, carry));
+    carry = aig_or_ands(x, y, z, carry);
 
     i = i + 1;
   }
@@ -2952,6 +2965,8 @@ uint64_t bv_uge(uint64_t* a, uint64_t* b, uint64_t is_signed) {
   uint64_t i;
   uint64_t x;
   uint64_t y;
+  uint64_t z;
+  uint64_t l;
   uint64_t carry;
 
   // a >= b iff a + ~b + 1 carries out; signed by flipping the sign bits
@@ -2971,7 +2986,11 @@ uint64_t bv_uge(uint64_t* a, uint64_t* b, uint64_t is_signed) {
         y = aig_not(y);
       }
 
-    carry = aig_or(aig_and(x, y), aig_and(aig_xor(x, y), carry));
+    // in this order, see aig_or_ands
+    l = aig_and(x, y);
+    z = aig_xor(x, y);
+
+    carry = aig_or(l, aig_and(z, carry));
 
     i = i + 1;
   }

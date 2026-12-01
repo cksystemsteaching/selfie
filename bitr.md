@@ -208,7 +208,7 @@ On the running example:
 | the baseline | 1,031 | 439,441 | 854 |
 | not blasting what is known | 260 | 20,633 | 76 |
 | and not unrolling what is not reached | 650 | 16,871 | 48 |
-| and not looking at every world | 25 | 803 | 154 |
+| and not looking at every world | 25 | 809 | 154 |
 
 Forking makes more regions of less work each, and the loop makes few regions and keeps a formula for it. `make map` writes the three numbers for every switch turned around, on the example, on formulas, and on models of binaries; what it shows so far, and what the three numbers do not show, is in `bitr-notebook.md`.
 
