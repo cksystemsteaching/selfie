@@ -174,8 +174,9 @@ that prove the reals uncountable also hold in a world that can be listed, so the
 which world it is about; Putnam (1980) drew the conclusion that no theory fixes its own meaning, which
 makes grounding — Harnad, world models — forced rather than merely useful. The figure puts the rules in
 one ochre box with two worlds under it, both marked "fits": the cyan line it was meant for, and an
-ochre world of dots whose numbering 1, 2, 3, … is drawn *outside* its border — which is why "no list"
-is still true inside it. The last step pins the line by an arrow from outside: contact with the world. Slide 58 extends the dashed border
+ochre world of dots whose numbering 1, 2, 3, … is drawn *outside* its border. The step to say out
+loud is that a numbering is itself a thing, a table of pairs, and that table is not among the smaller
+world's things — which is why "no list" is still true inside it (the notes have a phone-book image). The last step pins the line by an arrow from outside: contact with the world. Slide 58 extends the dashed border
 of slide 54's world-model figure: a planner must model itself, the diagonal makes every self-model
 coarser than the world-model and the regress stop early, and that simplified self-model is where the
 leading theories place consciousness (Baars, Rosenthal, Graziano) — with the catch, from slide 55,

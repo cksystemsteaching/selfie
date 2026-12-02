@@ -1310,13 +1310,13 @@ blockquote cite{display:block;margin-top:calc(var(--u)*1.4);font-family:var(--mo
     <div class="fig grow" style="flex:1.1"><canvas data-anim="skolem"></canvas><span class="cap">one set of rules · two worlds that fit it</span></div>
     <div class="stack grow">
       <p class="f" data-step="1">In Part II a handful of rules about sets proved that the real numbers cannot be listed. We meant those rules for the line — a world with no grain.</p>
-      <p class="f" data-step="2"><strong>Skolem, 1922:</strong> the very same rules also fit a far smaller world, whose things <em>can</em> be numbered 1, 2, 3, … — but only by someone standing outside it. The numbering is not one of its things, so inside, "there is no list" is still true.</p>
+      <p class="f" data-step="2"><strong>Skolem, 1922:</strong> the very same rules also fit a far smaller world, whose things <em>can</em> be numbered 1, 2, 3, … But a numbering is itself a thing — a table of pairs — and that table exists only <em>outside</em> the smaller world. Inside, "there is no list" is still true.</p>
       <p class="f" data-step="3">Nothing in the rules tells the two worlds apart. <strong>Putnam, 1980:</strong> no description, however complete, fixes what it is about — not even <em>how much</em> there is.</p>
       <div class="card f" data-step="4"><span class="h">What it forces</span>
         <p>What a notation means has to be settled from <strong>outside</strong> it — by contact with the world it is used on. That is grounding, and it is what world models reach for.</p></div>
     </div>
   </div>
-  <aside class="notes"><p>The slide in one sentence: rules on paper cannot say which world they describe, not even whether it is the big one. Walk the figure. Step one, the world we meant: the line from Part II, and the rules prove it has no list. Step two, Skolem's world: dots, far fewer of them, and the rules hold there too. The trick is where the list lives. Someone outside can number the dots 1, 2, 3 — draw attention to the dashed lines crossing the border — but that numbering is not an object inside the small world, so when the rules, speaking from inside, say "there is no list of all the reals", they are telling the truth about everything they can see. No contradiction anywhere; say so before anyone says "paradox". If the room needs an image: a village map that says "no road leads out of here" can be correct about every road on it, while the surveyor who drew it arrived by one. Step three is the point for everyone: the same description fits both worlds, so the description alone never settles which one it is about — Putnam's conclusion. This sharpens the thesis slide rather than weakening it: notation cannot catch up with meaning, and it cannot even certify how much meaning it is talking about. Step four: so meaning is pinned from outside, by contact — Harnad's grounding from Part V and the world models of a few slides ago. For a hostile logician: first-order, downward Löwenheim–Skolem (Löwenheim 1915, Skolem 1920/1922); Putnam's "Models and Reality" 1980; the standard reply, Lewis's reference magnetism, also places the pinning in the world.</p></aside>
+  <aside class="notes"><p>The slide in one sentence: rules on paper cannot say which world they describe, not even whether it is the big one. Walk the figure. Step one, the world we meant: the line from Part II, and the rules prove it has no list. Step two, Skolem's world: dots, far fewer of them, and the rules hold there too. The trick is where the list lives. Someone outside can number the dots 1, 2, 3 — draw attention to the dashed lines crossing the border — but that numbering is not an object inside the small world, so when the rules, speaking from inside, say "there is no list of all the reals", they are telling the truth about everything they can see. No contradiction anywhere; say so before anyone says "paradox". Say out loud that a numbering is itself a mathematical object — a table of pairs, 1 with this real, 2 with that one — and that "countable" means such a table exists among the world's things; that is the whole trick. If the room needs an image: a town with no phone book. Inside the town, "there is no list of all residents" is true, because no such book is among its things; a visitor can walk the streets and write one, but the book is the visitor's, not the town's. Skolem's world is the town, and its reals are the residents. Step three is the point for everyone: the same description fits both worlds, so the description alone never settles which one it is about — Putnam's conclusion. This sharpens the thesis slide rather than weakening it: notation cannot catch up with meaning, and it cannot even certify how much meaning it is talking about. Step four: so meaning is pinned from outside, by contact — Harnad's grounding from Part V and the world models of a few slides ago. For a hostile logician: first-order, downward Löwenheim–Skolem (Löwenheim 1915, Skolem 1920/1922); Putnam's "Models and Reality" 1980; the standard reply, Lewis's reference magnetism, also places the pinning in the world.</p></aside>
 </section>
 
 <section class="slide dense" data-act="VI" data-mins="0.95">
@@ -2886,7 +2886,7 @@ ANIM.skolem = (ctx,w,h,st,t)=>{
   if(st>=1){
     fits(bx+bw*.28, lx+ww*.6, C.sem);
     box(lx, C.sem);
-    txt(ctx,"the line we meant", lx+ww/2, wy+F*1.0, {size:F*.8, col:C.sem, align:"center", box:[lx+4,lx+ww-4]});
+    txt(ctx,"all real numbers \u00b7 the line", lx+ww/2, wy+F*1.0, {size:F*.8, col:C.sem, align:"center", box:[lx+4,lx+ww-4]});
     const y0=wy+wh*.58, x0=lx+F*.9, x1=lx+ww-F*.9;
     const g=ctx.createLinearGradient(x0,0,x1,0), p=(t*.25)%1;
     g.addColorStop(0,C.sem); g.addColorStop(p,C.ink); g.addColorStop(1,C.sem);
@@ -2897,7 +2897,7 @@ ANIM.skolem = (ctx,w,h,st,t)=>{
   if(st>=2){
     fits(bx+bw*.72, rx+ww*.4, C.syn);
     box(rx, C.syn);
-    txt(ctx,"a smaller world", rx+ww/2, wy+F*1.0, {size:F*.8, col:C.syn, align:"center", box:[rx+4,rx+ww-4]});
+    txt(ctx,"a smaller world \u00b7 countable", rx+ww/2, wy+F*1.0, {size:F*.8, col:C.syn, align:"center", box:[rx+4,rx+ww-4]});
     const K=6, x0=rx+F*1.2, dx=(ww-F*3.2)/(K-1), y0=wy+wh*.66;
     txt(ctx,"inside: no list ✓", rx+ww/2, wy+wh*.38, {size:F*.72, col:C.ink2, align:"center", box:[rx+4,rx+ww-4]});
     const ny=wy+wh+F*1.3;
@@ -2910,7 +2910,7 @@ ANIM.skolem = (ctx,w,h,st,t)=>{
     }
     txt(ctx,"…", x0+K*dx-F*.4, y0, {size:F*.9, col:C.syn, align:"center"});
     txt(ctx,"…", x0+K*dx-F*.4, ny, {size:F*.9, col:C.ink2, align:"center"});
-    txt(ctx,"numbered from outside", rx+ww/2, ny+F*1.3, {size:F*.72, col:C.muted, align:"center", box:[rx, rx+ww]});
+    txt(ctx,"the table of pairs \u00b7 outside", rx+ww/2, ny+F*1.3, {size:F*.72, col:C.muted, align:"center", box:[rx, rx+ww]});
   }
   /* the rules cannot say which */
   if(st>=3){
