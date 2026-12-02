@@ -1305,18 +1305,18 @@ blockquote cite{display:block;margin-top:calc(var(--u)*1.4);font-family:var(--mo
 
 <section class="slide dense" data-act="VI" data-mins="0.95">
   <div class="eyebrow sem">Outlook · 1 of 3 · meaning</div>
-  <h2>Even <span class="k">uncountable</span> is only <span class="j">notation</span>.</h2>
+  <h2>The rules cannot tell <span class="k">which world</span> they are about.</h2>
   <div class="fill row mid">
-    <div class="fig grow" style="flex:1.1"><canvas data-anim="skolem"></canvas><span class="cap">one theory · two worlds · it cannot tell which</span></div>
+    <div class="fig grow" style="flex:1.1"><canvas data-anim="skolem"></canvas><span class="cap">one set of rules · two worlds that fit it</span></div>
     <div class="stack grow">
-      <p class="f" data-step="1">Write down the rules of sets — the very rules that proved, in Part II, that the reals cannot be listed. They were meant for a world with no grain.</p>
-      <p class="f" data-step="2"><strong>Skolem, 1922:</strong> there is another world in which every one of those rules holds — and it <em>can</em> be listed. Inside it, "uncountable" is true. From outside, the whole world is countable.</p>
-      <p class="f" data-step="3">So the notation cannot tell which world it is about. <strong>Putnam, 1980:</strong> no theory fixes its own meaning — not even <em>how much</em> meaning there is.</p>
+      <p class="f" data-step="1">In Part II a handful of rules about sets proved that the real numbers cannot be listed. We meant those rules for the line — a world with no grain.</p>
+      <p class="f" data-step="2"><strong>Skolem, 1922:</strong> the very same rules also fit a far smaller world, whose things <em>can</em> be numbered 1, 2, 3, … — but only by someone standing outside it. The numbering is not one of its things, so inside, "there is no list" is still true.</p>
+      <p class="f" data-step="3">Nothing in the rules tells the two worlds apart. <strong>Putnam, 1980:</strong> no description, however complete, fixes what it is about — not even <em>how much</em> there is.</p>
       <div class="card f" data-step="4"><span class="h">What it forces</span>
-        <p>Meaning has to be pinned from <strong>outside</strong> — by contact with a world, not by more text. Grounding is not good engineering. It is the only way in.</p></div>
+        <p>What a notation means has to be settled from <strong>outside</strong> it — by contact with the world it is used on. That is grounding, and it is what world models reach for.</p></div>
     </div>
   </div>
-  <aside class="notes"><p>The first of three outlook slides, and the one that turns Part II back on itself. Keep it concrete: the rules of sets are a finite notation; Cantor's theorem is a proof in that notation; and Skolem showed that any such notation, if it has an infinite world at all, also has a countable one in which every rule holds. Inside that world, "there is no list of the reals" is true, because the list that exists out here is not an object in there. Nothing contradicts anything — say so, and do not use the word paradox without that sentence. Then the turn, which strengthens the thesis slide rather than weakening it: notation cannot catch up with meaning, and it cannot even certify how much meaning it is talking about. Putnam drew the conclusion that no theory, however complete, pins down its own interpretation; for a hostile question, his opponents answer with "reference magnetism" — the world has natural joints that attract meaning — which is the same conclusion in other clothes: the pinning comes from the world. That is why Harnad's grounding from Part V and the world-model programme on the previous slides are not optional extras. For the logicians: first-order, downward Löwenheim–Skolem (Löwenheim 1915, Skolem 1920/1922).</p></aside>
+  <aside class="notes"><p>The slide in one sentence: rules on paper cannot say which world they describe, not even whether it is the big one. Walk the figure. Step one, the world we meant: the line from Part II, and the rules prove it has no list. Step two, Skolem's world: dots, far fewer of them, and the rules hold there too. The trick is where the list lives. Someone outside can number the dots 1, 2, 3 — draw attention to the dashed lines crossing the border — but that numbering is not an object inside the small world, so when the rules, speaking from inside, say "there is no list of all the reals", they are telling the truth about everything they can see. No contradiction anywhere; say so before anyone says "paradox". If the room needs an image: a village map that says "no road leads out of here" can be correct about every road on it, while the surveyor who drew it arrived by one. Step three is the point for everyone: the same description fits both worlds, so the description alone never settles which one it is about — Putnam's conclusion. This sharpens the thesis slide rather than weakening it: notation cannot catch up with meaning, and it cannot even certify how much meaning it is talking about. Step four: so meaning is pinned from outside, by contact — Harnad's grounding from Part V and the world models of a few slides ago. For a hostile logician: first-order, downward Löwenheim–Skolem (Löwenheim 1915, Skolem 1920/1922); Putnam's "Models and Reality" 1980; the standard reply, Lewis's reference magnetism, also places the pinning in the world.</p></aside>
 </section>
 
 <section class="slide dense" data-act="VI" data-mins="0.95">
@@ -2866,66 +2866,65 @@ ANIM.loop = (ctx,w,h,st,t)=>{
   }
 };
 
-/* --- skolem: one finite theory, two worlds that both satisfy it — the line
-   it was meant for, and a countable one that says "uncountable" inside --- */
+/* --- skolem: one set of rules, two worlds that fit it — the line it was
+   meant for, and a countable world whose numbering lives outside it --- */
 ANIM.skolem = (ctx,w,h,st,t)=>{
   const F=Math.min(w*.030, h*.050);
-  const bx=w*.22, bw=w*.56, by=h*.05, bh=F*3.3;
-  /* the theory: finite notation, ochre */
+  const bx=w*.24, bw=w*.52, by=h*.04, bh=F*3.1;
   ctx.strokeStyle=C.syn; ctx.lineWidth=1.2;
   rr(ctx,bx,by,bw,bh,F*.5); ctx.stroke();
   ctx.fillStyle=C.syn; ctx.globalAlpha=.08; ctx.fill(); ctx.globalAlpha=1;
-  txt(ctx,"THE RULES OF SETS", bx+bw/2, by+bh*.32, {size:F*.82, col:C.syn, align:"center", box:[bx+4,bx+bw-4]});
-  txt(ctx,"⊢  the reals cannot be listed", bx+bw/2, by+bh*.70, {size:F*.78, col:C.ink2, align:"center", box:[bx+4,bx+bw-4]});
-  const wy=h*.36, wh=capfree(h)-wy-F*3.6, ww=w*.38, lx=w*.10, rx=w*.58;
-  const world=(x,col)=>{ ctx.strokeStyle=col; ctx.lineWidth=1; rr(ctx,x,wy,ww,wh,F*.6); ctx.stroke(); };
-  /* the world it was meant for: a line with no grain */
+  txt(ctx,"THE RULES", bx+bw/2, by+bh*.32, {size:F*.82, col:C.syn, align:"center", box:[bx+4,bx+bw-4]});
+  txt(ctx,"⊢ no list of all reals exists", bx+bw/2, by+bh*.70, {size:F*.76, col:C.ink2, align:"center", box:[bx+4,bx+bw-4]});
+  const wy=h*.33, wh=h*.27, ww=w*.40, lx=w*.06, rx=w*.55;
+  const box=(x,col)=>{ ctx.strokeStyle=col; ctx.lineWidth=1.2; rr(ctx,x,wy,ww,wh,F*.6); ctx.stroke(); };
+  const fits=(x0,x1,col)=>{
+    arrow(ctx, x0, by+bh+F*.2, x1, wy-F*.3, col, F*.5);
+    if(st>=3) txt(ctx,"fits ✓", (x0+x1)/2 + (x1<x0?-F*1.6:F*1.6), (by+bh+wy)/2, {size:F*.72, col, align:"center"});
+  };
+  /* the world we meant: the line, no grain */
   if(st>=1){
-    arrow(ctx, bx+bw*.25, by+bh+F*.25, lx+ww*.55, wy-F*.35, C.sem, F*.5);
-    world(lx, C.sem);
-    const y0=wy+wh*.55, x0=lx+F*.8, x1=lx+ww-F*.8;
-    const g=ctx.createLinearGradient(x0,0,x1,0);
-    const p=(t*.25)%1;
+    fits(bx+bw*.28, lx+ww*.6, C.sem);
+    box(lx, C.sem);
+    txt(ctx,"the line we meant", lx+ww/2, wy+F*1.0, {size:F*.8, col:C.sem, align:"center", box:[lx+4,lx+ww-4]});
+    const y0=wy+wh*.58, x0=lx+F*.9, x1=lx+ww-F*.9;
+    const g=ctx.createLinearGradient(x0,0,x1,0), p=(t*.25)%1;
     g.addColorStop(0,C.sem); g.addColorStop(p,C.ink); g.addColorStop(1,C.sem);
     ctx.strokeStyle=g; ctx.lineWidth=F*.28; ctx.lineCap="round";
     ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y0); ctx.stroke(); ctx.lineCap="butt";
-    txt(ctx,"the world we meant", lx+ww/2, wy+F*1.1, {size:F*.82, col:C.sem, align:"center", box:[lx+4,lx+ww-4]});
-    txt(ctx,"no grain · no list", lx+ww/2, wy+wh-F*1.0, {size:F*.72, col:C.muted, align:"center", box:[lx+4,lx+ww-4]});
   }
-  /* Skolem's world: every rule holds, and from outside it is a list */
+  /* Skolem's world: dots inside, the numbering outside */
   if(st>=2){
-    arrow(ctx, bx+bw*.75, by+bh+F*.25, rx+ww*.45, wy-F*.35, C.syn, F*.5);
-    world(rx, C.syn);
-    const y0=wy+wh*.55, K=9, x0=rx+F*1.0, dx=(ww-F*2.4)/K;
+    fits(bx+bw*.72, rx+ww*.4, C.syn);
+    box(rx, C.syn);
+    txt(ctx,"a smaller world", rx+ww/2, wy+F*1.0, {size:F*.8, col:C.syn, align:"center", box:[rx+4,rx+ww-4]});
+    const K=6, x0=rx+F*1.2, dx=(ww-F*3.2)/(K-1), y0=wy+wh*.66;
+    txt(ctx,"inside: no list ✓", rx+ww/2, wy+wh*.38, {size:F*.72, col:C.ink2, align:"center", box:[rx+4,rx+ww-4]});
+    const ny=wy+wh+F*1.3;
     for(let k=0;k<K;k++){
-      const a=.35+.65*(.5+.5*Math.sin(t*2-k*.6));
-      ctx.globalAlpha=a; ctx.fillStyle=C.syn;
-      ctx.beginPath(); ctx.arc(x0+k*dx, y0, F*.17, 0, 7); ctx.fill();
+      const x=x0+k*dx, on=Math.floor(t*1.5)%K===k;
+      ctx.fillStyle=C.syn; ctx.beginPath(); ctx.arc(x,y0,F*.2,0,7); ctx.fill();
+      ctx.strokeStyle=on?C.ink:C.line; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.moveTo(x,y0+F*.35); ctx.lineTo(x,ny-F*.5); ctx.stroke(); ctx.setLineDash([]);
+      txt(ctx,String(k+1), x, ny, {size:F*.8, col:on?C.ink:C.ink2, align:"center"});
     }
-    ctx.globalAlpha=1;
-    txt(ctx,"…", x0+K*dx, y0, {size:F*.9, col:C.syn, align:"left"});
-    txt(ctx,"a countable world", rx+ww/2, wy+F*1.1, {size:F*.82, col:C.syn, align:"center", box:[rx+4,rx+ww-4]});
-    txt(ctx,"inside: \"no list\" ✓", rx+ww/2, y0-F*1.3, {size:F*.68, col:C.ink2, align:"center", box:[rx+4,rx+ww-4]});
-    txt(ctx,"outside: 1, 2, 3, …", rx+ww/2, wy+wh-F*1.0, {size:F*.72, col:C.muted, align:"center", box:[rx+4,rx+ww-4]});
-    /* both satisfy every rule */
-    txt(ctx,"✓ every rule", lx+ww/2, wy+wh+F*.8, {size:F*.74, col:C.sem, align:"center", box:[lx, lx+ww]});
-    txt(ctx,"✓ every rule", rx+ww/2, wy+wh+F*.8, {size:F*.74, col:C.syn, align:"center", box:[rx, rx+ww]});
+    txt(ctx,"…", x0+K*dx-F*.4, y0, {size:F*.9, col:C.syn, align:"center"});
+    txt(ctx,"…", x0+K*dx-F*.4, ny, {size:F*.9, col:C.ink2, align:"center"});
+    txt(ctx,"numbered from outside", rx+ww/2, ny+F*1.3, {size:F*.72, col:C.muted, align:"center", box:[rx, rx+ww]});
   }
-  /* the notation cannot say which one it is about */
+  /* the rules cannot say which */
   if(st>=3){
     ctx.globalAlpha=.55+.45*Math.sin(t*2.4);
-    txt(ctx,"?", w*.50, (by+bh+wy)/2+F*.1, {size:F*1.9, col:C.ink, align:"center", font:"Georgia, serif"});
+    txt(ctx,"which?", (lx+ww+rx)/2, wy+wh*.5, {size:F*.78, box:[lx+ww+3, rx-3], col:C.ink, align:"center", font:"Georgia, serif"});
     ctx.globalAlpha=1;
   }
-  /* pinned from outside */
+  /* settled from outside, by contact */
   if(st>=4){
-    ctx.strokeStyle=C.sem; ctx.lineWidth=1.6;
-    ctx.globalAlpha=.5+.5*Math.sin(t*2.2);
-    rr(ctx, lx-F*.25, wy-F*.25, ww+F*.5, wh+F*.5, F*.75); ctx.stroke();
-    ctx.globalAlpha=1;
-    const ay=wy+wh*.55;
-    arrow(ctx, 2, ay, lx-F*.4, ay, C.sem, F*.5);
-    txt(ctx,"pinned from outside", lx+ww/2, wy+wh+F*2.0, {size:F*.78, col:C.sem, align:"center", box:[2, w*.52]});
+    ctx.strokeStyle=C.sem; ctx.lineWidth=1.6; ctx.globalAlpha=.5+.5*Math.sin(t*2.2);
+    rr(ctx, lx-F*.25, wy-F*.25, ww+F*.5, wh+F*.5, F*.75); ctx.stroke(); ctx.globalAlpha=1;
+    const ay=wy+wh+F*1.6;
+    arrow(ctx, lx+ww*.5, ay, lx+ww*.5, wy+wh+F*.35, C.sem, F*.45);
+    txt(ctx,"contact with the world", lx+ww/2, ay+F*.9, {size:F*.75, col:C.sem, align:"center", box:[2, w*.5]});
   }
 };
 
@@ -3081,6 +3080,10 @@ function printLayout(){
     const ctx = c.getContext("2d"), d = c._dpr||1;
     ctx.setTransform(d,0,0,d,0,0);
     ctx.clearRect(0,0,c.clientWidth,c.clientHeight);
+    /* Chrome prints a canvas onto white, whatever the CSS behind it says, so
+       a dark PDF needs the panel painted into the figure itself */
+    ctx.fillStyle = c.closest(".fig.bare") ? C.ground : C.panel;
+    ctx.fillRect(0,0,c.clientWidth,c.clientHeight);
     const s = c.closest(".slide");
     try{ fn(ctx, c.clientWidth, c.clientHeight, s ? s._max : 0, 3); }catch(err){}
   });
@@ -3094,7 +3097,7 @@ if(reduce) slides.forEach(s=>s._step=s._max);
 chrome(); paint(); startAnims(); tick();
 window.__deck = {show, next, prev, slides, printLayout};
 const q = new URLSearchParams(location.search);
-if(q.has("theme")) document.documentElement.dataset.theme = q.get("theme");
+if(q.has("theme")){ document.documentElement.dataset.theme = q.get("theme"); palette(); }
 if(q.has("print")) printLayout();
 })();
 </script>

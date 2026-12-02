@@ -24,7 +24,9 @@ in any modern browser. Either way, press <kbd>→</kbd> to begin.
 rendering of `index.html` and nothing else: `index.html?print` lays the deck out as pages in any
 browser, `./make-pdf.sh` drives headless Chrome over that, and a workflow reruns it whenever the
 deck changes on `main`, so the two cannot drift. `THEME=dark ./make-pdf.sh` gives the projector
-version. The PDF has no speaker notes — those are in the deck, on <kbd>n</kbd>.
+version — every figure paints its own panel in print, because Chrome prints a canvas onto white
+whatever the CSS behind it says, and `?theme=` refreshes the canvas palette before the pages are
+laid out. The PDF has no speaker notes — those are in the deck, on <kbd>n</kbd>.
 
 Sync is tracked against the source, not the output: each build records the hash of `index.html` in
 `what-is-intelligence.pdf.sha`, and `./make-pdf.sh --check` compares it. That is deliberate — Chrome
@@ -170,9 +172,10 @@ outlook says *why* it is badly posed and what would change that, so the claim on
 rather than asserted. Slide 57 turns Part II back on itself: Skolem (1922) showed that the very rules
 that prove the reals uncountable also hold in a world that can be listed, so the notation cannot tell
 which world it is about; Putnam (1980) drew the conclusion that no theory fixes its own meaning, which
-makes grounding — Harnad, world models — forced rather than merely useful. The figure is one ochre
-box with two worlds under it, the cyan line it was meant for and an ochre countable world that says
-"no list" inside, both ticked; the colour code clashes on purpose. Slide 58 extends the dashed border
+makes grounding — Harnad, world models — forced rather than merely useful. The figure puts the rules in
+one ochre box with two worlds under it, both marked "fits": the cyan line it was meant for, and an
+ochre world of dots whose numbering 1, 2, 3, … is drawn *outside* its border — which is why "no list"
+is still true inside it. The last step pins the line by an arrow from outside: contact with the world. Slide 58 extends the dashed border
 of slide 54's world-model figure: a planner must model itself, the diagonal makes every self-model
 coarser than the world-model and the regress stop early, and that simplified self-model is where the
 leading theories place consciousness (Baars, Rosenthal, Graziano) — with the catch, from slide 55,
