@@ -69,10 +69,10 @@ two-column treatment: **what it forbids** / **what it opens**.
 | III | Self-Reference — syntax/semantics, Gödelisierung, incompleteness, halting, universality, Rice, law | 27–38 | 10:42 |
 | IV | Cost — decidable ≠ doable, NP-completeness, Landauer's energy floor | 39–44 | 4:36 |
 | V | Everywhere — biology, the self-copying machine, geometry, mind, and the notations that made every field | 45–50 | 5:12 |
-| VI | Machines — what today's AI is, where world models take it, what neither escapes; outlook on meaning, self-models and substrate | 51–59 | 6:48 |
-| VII | Practice — six habits, the definition, depth, humour, Goethe | 60–71 | 10:15 |
+| VI | Machines — what today's AI is, where world models take it, what neither escapes; outlook on meaning, self-models, reflection and substrate | 51–60 | 7:51 |
+| VII | Practice — six habits, the definition, depth, humour, Goethe | 61–72 | 10:15 |
 
-71 slides; the per-slide budget in `data-mins` adds up to **58:36**, and that is what the clock counts
+72 slides; the per-slide budget in `data-mins` adds up to **59:39**, and that is what the clock counts
 down — it is read off the deck at load, not written into it. Press <kbd>t</kbd> to start the clock;
 it turns amber if you are a minute behind the plan and rose if you are three behind.
 
@@ -147,7 +147,7 @@ symbol of a language you already own, and the gain came from the meaning side. T
 name the bounds and the way out. Space: Miller's seven, Cowan's four, a hardware constant that never
 grows — but a chess master shown a real position for five seconds puts nearly every piece back and,
 shown a random board, is barely better than a beginner (Chase & Simon 1973): same registers, tens of
-thousands more patterns to point them at, which is what slide 66 means by depth. Time: Kahneman's two
+thousands more patterns to point them at, which is what slide 67 means by depth. Time: Kahneman's two
 systems as a lookup against a derivation — System 1 returns a stored answer that is cheap and only
 plausible, System 2 computes one that is slow and checkable, Part IV's cost problem inside one head and
 Part VI's plausible-versus-provable split a few slides early. Way out: Piaget's accommodation, where the
@@ -165,36 +165,60 @@ of it, the short way straight at it, which is the efficiency argument as a pictu
 dashed border around the whole figure, because every box in it is inside the thing being modelled.
 All three used to carry that content as prose.
 
-Part VI then ends on an **outlook**: three slides (57–59) that take the talk's own tools one step past
+Part VI then ends on an **outlook**: four slides (57–60) that take the talk's own tools one step past
 what is settled, towards consciousness, without claiming to arrive. They exist because the question
-"is it conscious?" is the one the room asks in the corridor, and slide 61 calls it badly posed — the
-outlook says *why* it is badly posed and what would change that, so the claim on slide 61 is earned
-rather than asserted. Slide 57 turns Part II back on itself: Skolem (1922) showed that the very rules
-that prove the reals uncountable also hold in a world that can be listed, so the notation cannot tell
-which world it is about; Putnam (1980) drew the conclusion that no theory fixes its own meaning, which
-makes grounding — Harnad, world models — forced rather than merely useful. The figure puts the rules in
-one ochre box with two worlds under it, both marked "fits": the cyan line it was meant for, and an
-ochre world of dots whose numbering 1, 2, 3, … is drawn *outside* its border. The step to say out
-loud is that a numbering is itself a thing, a table of pairs, and that table is not among the smaller
-world's things — which is why "no list" is still true inside it (the notes have a phone-book image). The last step pins the line by an arrow from outside: contact with the world. Slide 58 extends the dashed border
-of slide 54's world-model figure: a planner must model itself, the diagonal makes every self-model
-coarser than the world-model and the regress stop early, and that simplified self-model is where the
-leading theories place consciousness (Baars, Rosenthal, Graziano) — with the catch, from slide 55,
-that such a system would report being conscious whether or not it is. Slide 59 sets universality
-(the emulator tower, which is selfie) against von Neumann's cell from slide 47, where the software
-prints its own hardware, and names the three serious answers: any substrate (functionalism), only the
-physics (Tononi's IIT), only the self-maintaining loop (Maturana & Varela, Hinton's mortal
-computation). Its lead hands over to Part VII: consciousness is where Euclid's fifth was before
-Bolyai — a truth, perhaps, waiting for its notation, which is the definition on slide 65 with the
-hardest case in front of it.
+"is it conscious?" is the one the room asks in the corridor, and slide 62 calls it badly posed — the
+outlook says *why* it is badly posed and what would change that, so the claim on slide 62 is earned
+rather than asserted. The thread through all four is **self-reference**, reaching one level deeper
+each time.
+
+Slide 57 turns Part II back on itself: Skolem (1922) showed that the very rules that prove the reals
+uncountable also hold in a world that can be listed, so the notation cannot tell which world it is
+about; Putnam (1980) drew the conclusion that no theory fixes its own meaning, which makes grounding —
+Harnad, world models — forced rather than merely useful. The figure puts the rules in one ochre box
+with two worlds under it, both marked "fits": the cyan line it was meant for, and an ochre world of
+dots whose numbering 1, 2, 3, … is drawn *outside* its border. The step to say out loud is that a
+numbering is itself a thing, a table of pairs, and that table is not among the smaller world's things
+— which is why "no list" is still true inside it (the notes have a phone-book image). The last step
+pins the line by an arrow from outside: contact with the world.
+
+Slide 58 extends the dashed border of slide 54's world-model figure: a planner must model itself, the
+diagonal makes every self-model coarser than the world-model and the regress stop early, and that
+simplified self-model is where the leading theories place consciousness (Baars, Rosenthal, Graziano)
+— with the catch, from slide 55, that such a system would report being conscious whether or not it is.
+
+Slide 59 is what a system can do instead of holding a copy of itself: trust itself one level up,
+forever. Gödel II says no system proves its own consistency, so add it as an axiom and repeat, into
+the transfinite — Turing's ordinal logics (1939), Feferman's progressions (1962). Every level vouches
+for the one below and is incomplete in turn; along the right path the climb reaches every truth of the
+simplest kind, but which paths are right is not mechanical. The incompleteness moved rather than went
+away, to *choosing the next language*: the definition on slide 66, proved in 1939. The figure is the
+tower of theories with "vouches" arrows pointing down, a fork marked "which path? not mechanical", and
+a dashed top marked "unvouched". The resemblance to higher-order theories of consciousness is stated
+and fenced: the shape matches, including their regress, but it models knowing oneself, not
+experiencing.
+
+Slide 60 gathers the rungs into one ladder and takes the last step. A sentence about itself (Gödel), a
+program running its own description (Turing; selfie), a theory vouching for itself (slide 59) — each a
+loop of self-reference over hardware that stays fixed underneath. The fourth rung is von Neumann's
+cell from slide 47: a description that builds its own interpreter, so the loop goes through the
+hardware and the hardware/software line stops existing. Kleene's recursion theorem (1938) is the
+same diagonal in computability, which makes the ladder one construction in logic, software and matter
+rather than a metaphor. The figure draws the line, three loops of growing depth above it, and the
+fourth loop crossing it as the line fades. The hypothesis, labelled as one on the slide: on the
+biological view (Maturana & Varela, Seth, Hinton's mortal computation) consciousness sits where a
+self-model and self-production coincide, and the contact that pins meaning (slide 57) is the system's
+own staying alive. Functionalism and IIT, the opposing answers, are in the notes. Its lead hands over
+to Part VII: consciousness is where Euclid's fifth was before Bolyai — a truth, perhaps, waiting for its
+notation.
 
 **Running long?** These three are self-contained and can be dropped without breaking the argument,
-buying 2:21: slide 17 (pairing ℕ ↔ evens), 24 (Cantor's theorem in general form), 63 (bridges and
+buying 2:21: slide 17 (pairing ℕ ↔ evens), 24 (Cantor's theorem in general form), 64 (bridges and
 aviation). If you need another two minutes, the two field interludes — 36 (law) and 48 (geometry) —
 are written to be liftable: the argument does not depend on either, and which one you keep should
-depend on who is in the room. The three outlook slides (57–59) come out as a block for 2:51 if the
-room came for the practical answer only; slide 61 then loses its callback but nothing else breaks.
-Do not cut 19, 21, 22, 25, 31, 33, 34, 47, 64–66 — they carry the thesis. (The Borges interlude that
+depend on who is in the room. The four outlook slides (57–60) come out as a block for 3:54 if the
+room came for the practical answer only; slide 62 then loses its callback but nothing else breaks.
+Do not cut 19, 21, 22, 25, 31, 33, 34, 47, 65–67 — they carry the thesis. (The Borges interlude that
 used to sit at the end of Part I was cut to make room for the outlook; it is in git history.)
 
 ## Keys
@@ -250,8 +274,9 @@ Sources cited on the slides: Cantor 1891, Russell 1901, Gödel 1931, Tarski 1936
 1953, Cook 1971, Karp 1972, Levin 1973; Shannon 1948, Landauer 1961, Bremermann 1962, von Neumann
 1948/1966; Frege 1892, Wittgenstein 1921/1953, Korzybski 1931, Miller 1956, Chomsky 1957, Wigner
 1960, Levinthal 1969, Chase & Simon 1973, Goodhart 1975, Harnad 1990, Cowan 2001, Kahneman 2011,
-Jumper et al. 2021; Löwenheim 1915, Skolem 1922, Maturana & Varela 1980, Putnam 1980, Baars
-1988, Tononi 2004, Rosenthal 2005, Graziano 2013, Chalmers 2018, Hinton 2022; Borges 1941,
+Jumper et al. 2021; Löwenheim 1915, Skolem 1922, Kleene 1938, Turing 1939, Feferman 1962, Maturana & Varela
+1980, Putnam 1980, Baars 1988, Tononi 2004, Rosenthal 2005, Graziano 2013, Chalmers 2018, Seth 2021,
+Hinton 2022; Borges 1941,
 Hofstadter 1979, Dijkstra 1969/1984, Knuth 1977, Chaitin on randomness; Pacioli 1494, Guido d'Arezzo
 c. 1025, Mendeleev 1869, Grace Hopper's nanosecond.
 
@@ -273,13 +298,13 @@ meaning, monospace for notation.
 The code is taught rather than assumed. Slide 1 names it in the two colours themselves — *proof,
 notation, syntax* in ochre, *truth, meaning, semantics* in cyan — and from there the words **proof**
 and **truth** carry their colour wherever the distinction is doing work: the short answer (4), the
-result everything hangs on (25), both Gödel slides (31, 32), the definition (65). Note that rose is
+result everything hangs on (25), both Gödel slides (31, 32), the definition (66). Note that rose is
 *not* the truth colour and must not become one: the whole talk is about telling proof, truth and
 contradiction apart, so contradiction needs an ink of its own.
 
 Both themes are designed; the viewer's system preference or the <kbd>d</kbd> key selects one.
 Everything is sized from a single unit (`--u` = deck width ⁄ 100) so the 16:9 stage scales to any
-projector, and all twenty-seven figures are drawn on canvas at whatever size they are given. Animation is
+projector, and all twenty-eight figures are drawn on canvas at whatever size they are given. Animation is
 suppressed under `prefers-reduced-motion`, where every build step shows at once.
 
 Two guards keep text off text on machines whose font stacks resolve differently from the author's.
