@@ -408,6 +408,21 @@ All three, was the answer. Two counts on what is there, with lines written by ha
 - **A lemma as a `bad` is also what another checker reads:** a BTOR2 file with one more property. So one file serves the person who guesses, bitr which checks to a bound, and a checker that proves for all bounds.
 - **Regions are lines of the model here** because the open bits are bits of a state that never changes, the input buffer. Where that holds, any guard can be written as BTOR2 over that state, and a region needs no format of its own.
 
+## A claim about the model: the summary of a loop body, checked from any state
+
+What a partial proof says about the worlds of a question is used once. A claim about the step of the model, an invariant or a summary of a piece of code, holds for every bound and every question. Can bitr check one, and what would using it save? Bitr starts from the initial state only, so "from any state" is written as a program: the body of the loop of `sum`, with the sum so far read from the input, 8 bytes that may be anything, and bad if the sum after the body is not what the summary says.
+
+| harness | claim | count of violations | questions | work, of which 110,000 are reading the model |
+| --- | --- | --- | --- | --- |
+| `s = s + byte`, against `s0 + byte` | true | 0 of 2^72 | 0 | 448,708 |
+| `s = s + byte`, twice, against `s0 + 2 * byte` | true | 0 of 2^72 | 2, with 623 decisions | 716,986 |
+| `s = s + byte`, against `s0 + byte + 1` | false | 2^72 of 2^72, with a world | 0 | 453,481 |
+
+- **The check is cheap and needs no new mechanism.** A summary that is the code said again is the same circuit, and nothing is asked; one that is said differently takes a question; a wrong one comes back with a world. The 147 instructions of the harness are mostly the program around the body, which is 31.
+- **Using it would save little here.** `sum` takes 31 instructions an iteration, about 70,000 work of evaluation. With 16 bytes that is 1.1M of 2.78M; the rest is the count of the sums that are 3, 8,547 decisions, which a summary of the body does not touch. So at most 1.6, and for it a step that takes a summary in place of 31 instructions, which is not there.
+- **So for bitr going forward the direction is real as a check and not as a gain:** evaluating straight code is what it does cheaply already, and what it pays for are the questions.
+- **What the harness can do that a run cannot** is the step of an induction: read any state that satisfies an invariant, run the body once, bad if the invariant does not hold after it. With a run to the head of the loop, that is a proof for all bounds, from a checker that only knows bounds. It is written by hand here.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
