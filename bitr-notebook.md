@@ -378,6 +378,36 @@ With `-goals`, a run that stops at a bound prints each path at the bound as a go
 
 Moved here from `bitr.md`. A machine whose run can be set at its end as well as at its beginning (postselection) would have the exact bracket: n splits. A quantum computer holds all worlds and reads out one at random; Grover's search finds one of N marked worlds among 2^n in about the square root of 2^n / N runs forward and backward, which a reversible model allows as it is. Counting with postselection is exactly as hard as counting (Aaronson 2005). A solver simulates setting the end, and its search is what that costs on a machine that cannot.
 
+## Who reads a partial proof: a second run, another checker, a person
+
+All three, was the answer. Two counts on what is there, with lines written by hand, on the three-level nested loop (256 worlds, 1 bad, found after 394 instructions; stopped after 300 it has 250 halted and 6 goals).
+
+**A second run with a larger bound, on the goals only.** The goals are the inputs 49 to 54, so the 250 decided worlds are handed back as the constraint that the input is one of these.
+
+| run | work |
+| --- | --- |
+| to 300 | 8,364,089 |
+| to 5,001, whole | 9,567,889 |
+| to 5,001, the goals only | 8,278,184 |
+| the same with the ledger of paths | 27,077,851 |
+
+- **The answer is right:** 1 bad, 5 halted, 250 constrained.
+- **It does not pay.** The second run saves 13% of a whole run, and with the first it is 1.7 runs. The 250 worlds that were decided were the cheap ones, and the way to the goals is evaluated again. Whoever wants a larger bound should ask for it at once. What is handed back pays where what was decided was dear, as on `branch` without `join`, and not here.
+
+**A lemma, checked as a bad state and not by counting.** The ledger of paths says how many worlds a lemma takes out, and that is a count of the worlds that reach no bad state. Whether it takes out any is a question of the kind the model checker asks anyway: the lemma's negation as a `bad`.
+
+| lemma | written as | count | work |
+| --- | --- | --- | --- |
+| none | | 1 | 9,567,889 |
+| the program counter is aligned (true) | `bad` of its negation | 1 | 9,577,341 |
+| the same | `constraint` | 1 | 9,577,332 |
+| the same | `constraint`, with the ledger | 1, 0 constrained | 10,192,575 |
+| the first byte is not 50 (false) | `bad` of its negation | 2 | 69,492,156 |
+
+- **A lemma that is true costs a thousandth more,** checked as a bad state or used as a constraint. With `-all`, the wrong one is refuted after 1 instruction by a world, the input 50, which is what whoever guessed it needs.
+- **A lemma as a `bad` is also what another checker reads:** a BTOR2 file with one more property. So one file serves the person who guesses, bitr which checks to a bound, and a checker that proves for all bounds.
+- **Regions are lines of the model here** because the open bits are bits of a state that never changes, the input buffer. Where that holds, any guard can be written as BTOR2 over that state, and a region needs no format of its own.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
