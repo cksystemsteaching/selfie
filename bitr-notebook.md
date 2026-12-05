@@ -454,6 +454,24 @@ The invariant `a == 2 * i` and `i <= n`, guessed from the source, and three prog
 - **Open:** why the run to 2,000 has no answer where the run to 5,000 has one in 13 seconds.
 - **What is by hand:** the three programs repeat the loop and what is around it, and that they are the loop of the program is not checked by anything. A mechanism would have to start the model itself at the head of the loop from any state that satisfies the invariant.
 
+## Does every technique make the proof shorter?
+
+No. The leaves of the proof on the running example, counted in a copy of bitr: a path step in which nothing is asked, a row of a truth table, an entry in a ledger of the loop.
+
+| switches | counting the bad worlds | with the ledger of paths |
+| --- | --- | --- |
+| the baseline | 1,028 | 1,028 |
+| `-no fork -no loop` | 259 | 515 |
+| `-no loop` | 647 | 1,159 |
+| all as they are | 126, by 14 splits | 905, by 146 splits |
+| `-no fork` | 222, by 9 splits | 3,530, by 262 splits |
+| `-no propagate` | 3,631 | 7,191 |
+
+- **The baseline has four times the 256 leaves of running every world,** since every question is a table of its own.
+- **`fork` makes the proof longer without the loop and shorter with it.**
+- **The loop's proof has more leaves than there are worlds** when the worlds that reach no bad state are counted: its regions are over all gates, and every implied literal is a leaf. Counted in splits it is short.
+- **So the size of a proof is two numbers,** splits and leaves, and neither falls with every technique. The sentence that was to be tested, every technique is a shorter proof of the same count, is false as it stood.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.

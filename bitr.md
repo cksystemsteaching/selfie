@@ -6,6 +6,42 @@ What bitr does can be said in one sentence: it unrolls a model for a number of s
 
 Why none of them changes the count is said with the three rules by which anything is counted: the parts of a whole add up, independent parts multiply, and what corresponds one to one is equally many. A proof of a count is built from these, and a proof that is not finished has goals. A witness, a refutation, a count, an invariant, and what a run knows when it is stopped are all such partial proofs. Bitr works on the goals of one until none is left.
 
+## The architecture
+
+Four things, and how bitr is to be built around them. Not all of it is built; what is and what is not is said in "What bitr is" below.
+
+1. **One object: a proof with goals.** A tree of claims about regions of worlds, each following from the claims below it by one of three rules of counting, sum, product, and bijection. Its leaves are justified, or they are goals. What bitr knows, what it is told, and what it hands on is this and nothing else. What finding it took is not in it.
+2. **One operation that is trusted: running a world.** The model is a function, and the evaluator runs it on one world. Any claim about a region can be checked by running every world in it. That takes as long as there are worlds, and it is what every rule means. On the running example it is 256 runs, so there every proof can be checked by the simplest checker there is. Cheaper checks stand in for it where there are any: adding up the sizes of regions, the ledger, and replaying a claim that names what it follows from.
+3. **One loop: take a goal, use a rule, write down the claims.** The reference, the truth table, the loop on a formula, and the model checker are this loop with more or fewer rules to use.
+4. **A known technique is a rule.** It enters with the rule of counting it is a use of, with what justifies its claims, with a check that is cheaper than running all worlds if there is one, with a switch, and with what it does on the running example.
+
+The baseline is the loop with two rules: split a region by its next bit until it is one world, and run that. Every technique is then a way of proving the same count otherwise, and they are taught in this order, each one rule more:
+
+| | what is added | where below |
+| --- | --- | --- |
+| 1 | a model is a function, a world, running it | The running example |
+| 2 | counting by running every world | The baseline |
+| 3 | sum: regions, and running a region as one | Three rules of counting |
+| 4 | deciding a region: truth table, unit propagation, learning | Working on goals, and the switches of the loop |
+| 5 | whether and how many: or and plus | Three rules of counting |
+| 6 | time: paths, fork, join | The rules on a model |
+| 7 | what is equal on a region: `fold`, `hash` | The rules on a model |
+| 8 | product and bijection: what is independent, what is reversible, what is symmetric | Three rules of counting |
+| 9 | lemmas and induction: from a bound to all bounds | not built; by hand in `bitr-notebook.md` |
+| 10 | advice, checking, and what is trusted | What bitr is |
+
+A technique does not always make a proof shorter. On the running example, the leaves of the proof that 2 worlds are bad, where a leaf is a path taking a step in which nothing is asked, a row of a truth table, or a region that a rule of the loop disposes of:
+
+| | leaves |
+| --- | --- |
+| running every world | 256 |
+| the baseline: a truth table for every question | 1,028 |
+| not blasting what is known | 259 |
+| and not unrolling what is not reached | 647 |
+| and not looking at every world | 126, by 14 splits |
+
+Forking makes the proof longer where a truth table answers and shorter where the loop does, 126 leaves against 222 without it. And a proof by the loop can have more leaves than there are worlds, since every literal that a clause implies is a region disposed of: with the worlds that reach no bad state counted as well it has 905. What is short about it is the splits.
+
 ## The running example
 
 A machine with a program counter `pc`, a sum `s`, and an open byte `x`, which is what is not known:
