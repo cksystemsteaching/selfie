@@ -3,7 +3,7 @@
 This branch adds two things to selfie:
 
 - **RISC-R**, a reversible variant of RISC-U, and its toolchain: riscr (`tools/riscr.c`) translates RISC-U binaries into RISC-R binaries, compiles C\* with statements that need no history, and executes RISC-R forward and backward. The instruction set, the translation, and rotor's machine model of it are specified in `riscr.md`, next to `riscu.md`.
-- **Bitr** (`tools/bitr.c`), a BTOR2-only bounded model checker built on one principle, counting, with one solver, the loop. `bitr.md` has the principle, the three rules of counting (sum, product, bijection), a proof with goals as the one object, the switches, and the checks; `bitr-notebook.md` has what was measured, what was tried and taken out, and what is open. Read both before changing bitr.
+- **Bitr** (`tools/bitr.c`), a BTOR2-only bounded model checker built on one principle, counting, with one solver, the loop. `bitr.md` has the principle, the three rules of counting (sum, product, bijection), a proof with goals as the one object, and the techniques as rules; `bitr-manual.md` has the commands, the switches in detail, and the checks; `bitr-notebook.md` has what was measured, what was tried and taken out, and what is open. Read all three before changing bitr.
 
 There are no milestones and no deadline. The aim is a checker that is as simple as its principle and reaches performance through optimizations that can each be turned off. The repo's `PLAN.md` is the course plan and belongs to the `intelligence` branch, not to this work.
 
@@ -19,7 +19,7 @@ The goal is a system that gives structural insight, is easy to understand and to
 
 For every step, before code: the prediction, with a number; the cheapest experiment that could refute it, which is usually a count on the code that is there and not a new mechanism; when to stop, as a criterion and as time. These go to the user first, who says go or not. The next optimization is what a profile on the yardstick asks for, not the next known technique. An insight is a statement that predicts a measurement not made yet; a performance step is a number on the yardstick; they are not the same work.
 
-`bitr.md` is the story and stays short and stable. Measurements, what was tried and taken out, and what is open are in `bitr-notebook.md`.
+`bitr.md` is the story and stays short and stable. Commands and checks are in `bitr-manual.md`. Measurements, what was tried and taken out, and what is open are in `bitr-notebook.md`.
 
 ## Design rules
 
@@ -44,11 +44,11 @@ For every step, before code: the prediction, with a number; the cheapest experim
 - **The measure** of a run is three numbers, printed by every run (`print_measures`): regions (a path step in `path_step`, a bracket of the loop, a row of `table`), work (characters read, bits of model lines evaluated, gates built, clauses written and looked at, gates computed for a row; `measure_question` adds what a question took), and kept, in words (the gates, the bit vectors, the largest formula with the learned clauses remembered at most, the states of the paths alive); the gcc build and the selfie build must print the same three numbers, so nothing that builds gates may depend on the order in which the arguments of a call are evaluated. `make measure` checks that, and that on mipster a unit of work is 200 to 2,000 instructions; a run that leaves that band does work that is not counted, and a profile by function (`valgrind --tool=callgrind` on a build with `-g -fno-inline`) says where. `make map` writes them for every switch turned around. Turning `propagate` off turns `watch` off.
 - **The others** (`make others`): kissat, cadical, and their test formulas are fetched from GitHub into `others/`, which is not in the repository, and ganak comes as a Python package; `tests/ganak.py` is the adapter to it and the one file of tests that is not C\*.
 - **Testing code** lives in `tests/`, never in `tools/` or `selfie.c`, is C\*, and is built like a tool on the generated header of the tool it tests (`tests/riscr-test.c` on `riscr.h`, `tests/bitr-trace.c` on `bitr.h`).
-- **Options.** `riscr` takes selfie's options plus `-t <binary>` (translate the loaded RISC-U binary), `-m <MB>` (forward), `-rev <MB>` (forward and then backward, checking that the initial state is restored), and `-history <MB>` (the history stack a translated program allocates, 3072 by default; 1 for programs that go into rotor's models). Rotor's options after `-` include `-riscr`, `-inverse`, `-roundtrip <N>`, `-tapes`, `-tapewords`, `-syscallwords`, and `-bytestoread`. Bitr's are in `bitr.md`.
+- **Options.** `riscr` takes selfie's options plus `-t <binary>` (translate the loaded RISC-U binary), `-m <MB>` (forward), `-rev <MB>` (forward and then backward, checking that the initial state is restored), and `-history <MB>` (the history stack a translated program allocates, 3072 by default; 1 for programs that go into rotor's models). Rotor's options after `-` include `-riscr`, `-inverse`, `-roundtrip <N>`, `-tapes`, `-tapewords`, `-syscallwords`, and `-bytestoread`. Bitr's are in `bitr-manual.md`.
 
 ## Checks
 
-`make reversible`, part of `make more`, runs them one after another, since they share generated files: `rev`, `garbage-free`, `riscr-model`, `sim`, `bmc`, `count`, `ledger`, `solver`, `words`, `example`, `goals`, `measure`, `bit-length`, `cdcl`, `identity`. `make riscr-rev` and `make bennett` (selfie translated to RISC-R compiles itself and runs back; about 7 minutes and 3GB) are separate. `riscr.md` and `bitr.md` say what each checks.
+`make reversible`, part of `make more`, runs them one after another, since they share generated files: `rev`, `garbage-free`, `riscr-model`, `sim`, `bmc`, `count`, `ledger`, `solver`, `words`, `example`, `goals`, `measure`, `bit-length`, `cdcl`, `identity`. `make riscr-rev` and `make bennett` (selfie translated to RISC-R compiles itself and runs back; about 7 minutes and 3GB) are separate. `riscr.md` and `bitr-manual.md` say what each checks.
 
 ## What bit us
 
