@@ -472,6 +472,25 @@ No. The leaves of the proof on the running example, counted in a copy of bitr: a
 - **The loop's proof has more leaves than there are worlds** when the worlds that reach no bad state are counted: its regions are over all gates, and every implied literal is a leaf. Counted in splits it is short.
 - **So the size of a proof is two numbers,** splits and leaves, and neither falls with every technique. The sentence that was to be tested, every technique is a shorter proof of the same count, is false as it stood.
 
+## `branch`, on or off, or both
+
+`branch` loses by 33 on pigeons and wins by 800 on a comparison of words. Would the better of the two per formula pay? 537 formulas with `branch` off and on, 30 seconds each: the 407 questions that the model checker asks on five symbolic examples, the 34 of the induction by hand, 6 of pigeons, 5 of `factor`, and the 85 tests of cadical. Work on the 534 that one of the two answers:
+
+| formulas | n | off | on | the better of the two |
+| --- | --- | --- | --- | --- |
+| of model checking | 407 | 171.5M | 171.3M | 171.3M |
+| of the induction | 34 | 2.5M, and 2 without an answer | 4.3M | 3.9M |
+| pigeons | 6 | 6.1M | 261.1M | 6.1M |
+| `factor` | 4 | 20.9M | 93.1M | 20.9M |
+| tests of cadical | 83 | 226.0M | 180.6M | 97.3M |
+| all | 534 | 427.0M, and 2 without | 710.5M | 299.6M |
+
+- **On the questions of model checking it makes no difference,** a thousandth. Forward from a known state the questions are easy either way.
+- **The two differ by more than 2 on 15 of 534 formulas,** and `branch` is the better on 3 of them: the two steps of the induction that have no answer without it, and an adder of 128 bits from cadical's tests, 1.9M against 130M.
+- **Racing the two does not pay.** Both at once is twice the better, 599M. One after the other with a budget that doubles, each attempt from the start, is 690M with off first and 781M with on first, since most formulas are harder than the first budget and are begun twice.
+- **One order with one budget does:** `branch` on for the first 10M of work, then off, is 384M with every formula answered, less than off alone, which leaves two without an answer. With 1M it is 460M, with 50M 500M. The budget is a number chosen on 15 formulas, and that is all the evidence there is for it.
+- **So far a decision is not due:** the lemmas that are checked to a bound ask questions of the first row.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
