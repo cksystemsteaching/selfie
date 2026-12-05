@@ -754,7 +754,13 @@ uint64_t estimate();
 
 // ------------------------ GLOBAL VARIABLES -----------------------
 
-uint64_t estimate_branches = 0; // switch branch: split on the open variable that learned clauses name most
+uint64_t estimate_branches = 1; // switch branch: split on the open variable that learned clauses name most,
+                                // for the first BRANCH_WORK clauses a question looks at, and in order after that
+
+uint64_t BRANCH_WORK = 10000000; // it wins by much on some formulas and loses by much on others, see bitr-notebook.md
+
+uint64_t branch_gave_up = 0; // the question at hand has looked at more clauses than that
+uint64_t forgetting_all = 0; // and begins again with nothing learned
 uint64_t estimate_phases   = 1; // switch phase: first the half with the value the variable had last
 uint64_t estimate_restarts = 1; // switch restart: begin again after a number of empty regions, only if asking whether
 uint64_t estimate_jumps    = 1; // switch jump: go back to where a learned clause implies a literal, only if asking whether
@@ -5395,6 +5401,20 @@ void count_region() {
       if (bracket_learns)
         learn(bracket_clause);
 
+      if (estimate_branches)
+        if (asking_whether)
+          if (branch_gave_up == 0)
+            if (clauses_visited > BRANCH_WORK) {
+              // a question that is not answered by now is one of those on which
+              // the order does better: it begins again, in order, with nothing learned
+              branch_gave_up = 1;
+              forgetting_all = 1;
+
+              restarting = 1;
+
+              jumping = 0;
+            }
+
       if (estimate_restarts)
         if (asking_whether)
           if (trail_level > 0) {
@@ -5682,6 +5702,10 @@ void reset_loop() {
 
   restarting   = 0;
   restarts     = 0;
+
+  branch_gave_up = 0;
+  forgetting_all = 0;
+
   jumping      = 0;
   jumps        = 0;
   region_depth = 0;
@@ -5720,6 +5744,13 @@ uint64_t solve() {
     restarting = 0;
 
     restarts = restarts + 1;
+
+    if (forgetting_all) {
+      if (remembered_clauses > 0)
+        forget();
+
+      forgetting_all = 0;
+    }
 
     empty_since_restart = 0;
 
@@ -6593,7 +6624,11 @@ void forget() {
     clause = clause + 1;
   }
 
-  glue = glue / remembered_clauses;
+  if (forgetting_all)
+    // all of them
+    glue = 0;
+  else
+    glue = glue / remembered_clauses;
 
   // reasons are marked as deleted twice, for the moment
 
@@ -6662,11 +6697,22 @@ void bump(uint64_t variable) {
 uint64_t estimate() {
   uint64_t variable;
   uint64_t best;
+  uint64_t branching;
 
   // the weakest estimate: the first open variable, true first, which is
   // the order in which babysat goes through the assignments; with branch,
-  // the open variable of the most activity, the first of them; with
+  // the open variable of the most activity, the first of them, as long as
+  // the question has looked at no more than BRANCH_WORK clauses; with
   // phase, first the value the variable had last
+
+  branching = estimate_branches;
+
+  if (branch_gave_up)
+    branching = 0;
+  else if (asking_whether == 0)
+    if (clauses_visited > BRANCH_WORK)
+      // counting does not begin again: the order from here on
+      branching = 0;
 
   best = number_of_variables;
 
@@ -6676,11 +6722,11 @@ uint64_t estimate() {
     if (*(variable_values + variable) == VALUE_OPEN) {
       if (best == number_of_variables)
         best = variable;
-      else if (estimate_branches)
+      else if (branching)
         if (*(variable_activities + variable) > *(variable_activities + best))
           best = variable;
 
-      if (estimate_branches == 0)
+      if (branching == 0)
         // the first open variable
         variable = number_of_variables;
     }

@@ -250,7 +250,7 @@ The largest of them has no switch yet: an array is kept as the writes that made 
 | `learn` | bracket | the count | a clause from every region found empty, by resolution to the first unique implication point |
 | `reduce` | bracket | the count | learned clauses of more than average glue are forgotten |
 | `watch` | bracket | the count | a clause is looked at only when one of two literals it watches becomes false; without it every clause is looked at in every bracket |
-| `branch` | estimate | the answer | split on the open variable that learned clauses name most; off unless asked for with `-O branch`: it loses by up to 33 on pigeons into holes and on `factor`, and wins by 800 and more where words are compared (`bitr-notebook.md`) |
+| `branch` | estimate | the answer | split on the open variable that learned clauses name most, for the first 10 million clauses that a question looks at; a question that is not answered by then begins again, in order and with nothing learned. It wins by 800 and more where words are compared and loses by up to 33 on pigeons into holes, and this is the one way of having both that was measured to beat each alone (`bitr-notebook.md`) |
 | `phase` | estimate | the answer | first the half with the value the variable had last |
 | `restart` | estimate | whether | give up all goals and begin again with what was learned; off when counting |
 | `jump` | estimate | whether | after an empty region, go back to the region in which the learned clause implies a literal, and bracket and split that region again; off when counting |

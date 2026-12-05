@@ -490,6 +490,7 @@ No. The leaves of the proof on the running example, counted in a copy of bitr: a
 - **Racing the two does not pay.** Both at once is twice the better, 599M. One after the other with a budget that doubles, each attempt from the start, is 690M with off first and 781M with on first, since most formulas are harder than the first budget and are begun twice.
 - **One order with one budget does:** `branch` on for the first 10M of work, then off, is 384M with every formula answered, less than off alone, which leaves two without an answer. With 1M it is 460M, with 50M 500M. The budget is a number chosen on 15 formulas, and that is all the evidence there is for it.
 - **So far a decision is not due:** the lemmas that are checked to a bound ask questions of the first row.
+- **Built, since the step of an induction is where it decides.** `branch` is on again, for the first 10M clauses that a question looks at (`BRANCH_WORK`); then a question that asks whether begins again, in order, with all learned clauses forgotten but the reasons of what is implied with nothing supposed. Only going on in order from where the search was, with what it had learned, did not do: 9 pigeons took 24.9M and 10 took 86.5M. Beginning again, they take 10.3M and 11.7M, and all 534 formulas together 338.3M with every one answered, against 427.0M and two without an answer for off, and 710.5M for on; predicted from the numbers above was 384M. A question that counts does not begin again and goes on in order.
 
 ## `-lemmas`: a constraint that is checked
 
