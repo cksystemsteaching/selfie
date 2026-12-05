@@ -874,6 +874,10 @@ uint64_t* cut_havoc(uint64_t* states);
 void      cut_arrival(uint64_t p);
 void      check_kept(uint64_t* line, uint64_t guard);
 void      print_cut();
+
+uint64_t* new_history(uint64_t* parent, uint64_t* states, uint64_t steps);
+void      print_written(uint64_t* states, uint64_t* before);
+void      report_loop(uint64_t p);
 void      print_lemmas();
 uint64_t  path_before_bound(uint64_t p);
 uint64_t same_known_elements(uint64_t a, uint64_t b);
@@ -999,6 +1003,27 @@ uint64_t cut_possible = 0; // a bad state is reached from a state that the lemma
 uint64_t cut_passes   = 0; // paths that came to the cut again with the lemmas supposed
 
 uint64_t cut_next_paths = 0; // the paths of the next frame before the path at hand took its step
+
+// -loops state: where a path is, by the value of the state, the program
+// counter, at a value at which it was before, it is said so once, with the
+// words that it wrote since: where a loop is, and what a pass writes, for
+// whoever is to say a lemma. A path has a history for it, a list of where
+// it was: the history before, the value, the state, the instructions, and
+// whether it was at the value before.
+
+char*    loops_name = (char*) 0; // the state, by its name
+uint64_t loops_slot = 0;
+
+uint64_t* path_histories = (uint64_t*) 0; // per path: its history
+uint64_t* next_histories = (uint64_t*) 0; // the same for the paths of the next frame
+
+uint64_t* frame_history = (uint64_t*) 0; // of the path that takes a step
+
+uint64_t* loops_said = (uint64_t*) 0; // the values that were said
+
+uint64_t LOOPS = 256; // the most values that are said
+
+uint64_t number_of_loops = 0;
 
 uint64_t  frame_steps = 0;             // steps and cases of the path of the current frame
 uint64_t* frame_cases = (uint64_t*) 0;
@@ -7883,6 +7908,9 @@ void init_paths() {
 
   next_waited = zmalloc(path_capacity * sizeof(uint64_t));
 
+  path_histories = zmalloc(path_capacity * sizeof(uint64_t));
+  next_histories = zmalloc(path_capacity * sizeof(uint64_t));
+
   path_controls = zmalloc(path_capacity * sizeof(uint64_t));
 
   case_guards = zmalloc((MAX_CASES + 1) * sizeof(uint64_t));
@@ -7924,6 +7952,9 @@ void add_next_path(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
 
     next_waited = grow_words(next_waited, path_capacity, 2 * path_capacity);
 
+    path_histories = grow_words(path_histories, path_capacity, 2 * path_capacity);
+    next_histories = grow_words(next_histories, path_capacity, 2 * path_capacity);
+
     path_controls = grow_words(path_controls, path_capacity, 2 * path_capacity);
 
     path_capacity = 2 * path_capacity;
@@ -7935,6 +7966,14 @@ void add_next_path(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
   *(next_cases + number_of_next_paths)  = (uint64_t) cases;
 
   *(next_waited + number_of_next_paths) = waiting;
+
+  if (loops_name != (char*) 0) {
+    if (waiting)
+      // the path is where it was
+      *(next_histories + number_of_next_paths) = (uint64_t) frame_history;
+    else
+      *(next_histories + number_of_next_paths) = (uint64_t) new_history(frame_history, states, steps);
+  }
 
   number_of_next_paths = number_of_next_paths + 1;
 }
@@ -8152,6 +8191,150 @@ void print_lemmas() {
     else
       printf("%s: %lu of %lu lemmas hold in all worlds\n", selfie_name,
         number_of_lemmas - violated_lemmas, number_of_lemmas);
+  }
+}
+
+uint64_t* new_history(uint64_t* parent, uint64_t* states, uint64_t steps) {
+  uint64_t* history;
+  uint64_t* value;
+
+  history = smalloc(5 * sizeof(uint64_t));
+
+  value = (uint64_t*) *(states + loops_slot);
+
+  *history       = (uint64_t) parent;
+  *(history + 2) = (uint64_t) states;
+  *(history + 3) = steps;
+  *(history + 4) = 0;
+
+  if (bv_is_constant(value))
+    *(history + 1) = bv_value(value);
+  else
+    // where the path is, is not known: no value that a path is at again
+    *(history + 1) = -1;
+
+  return history;
+}
+
+void print_written(uint64_t* states, uint64_t* before) {
+  uint64_t i;
+  uint64_t slot;
+  uint64_t* index;
+  uint64_t* was;
+  uint64_t* is;
+  char* name;
+
+  // the words that were written from before to states, and what they were
+  // and are, where that is one value in all worlds of the path
+
+  i = 0;
+
+  while (i < number_of_cut_words) {
+    slot = *(cut_slots + i);
+
+    name = (char*) get_arg1(line_of_nid(*(slot_nids + slot)));
+
+    index = (uint64_t*) *(cut_indices + i);
+
+    if (index == (uint64_t*) 0) {
+      was = (uint64_t*) *(before + slot);
+      is  = (uint64_t*) *(states + slot);
+
+      printf("%s: loop:   %s", selfie_name, name);
+    } else {
+      was = arr_read(*(before + slot), index);
+      is  = arr_read(*(states + slot), index);
+
+      printf("%s: loop:   %s[%lu]", selfie_name, name, bv_value(index));
+    }
+
+    if (bv_is_constant(was))
+      printf(", was %lu", bv_value(was));
+    else
+      printf(", was not one value");
+
+    if (bv_is_constant(is))
+      printf(", is %lu\n", bv_value(is));
+    else
+      printf(", is not one value\n");
+
+    i = i + 1;
+  }
+}
+
+void report_loop(uint64_t p) {
+  uint64_t* history;
+  uint64_t* before;
+  uint64_t* states;
+  uint64_t value;
+  uint64_t i;
+
+  // path p is about to take a step: was it where it is before?
+
+  history = (uint64_t*) *(path_histories + p);
+
+  if (history == (uint64_t*) 0)
+    return;
+
+  value = *(history + 1);
+
+  if (value == (uint64_t) -1)
+    return;
+
+  before = (uint64_t*) *history;
+
+  while (before != (uint64_t*) 0) {
+    if (*(before + 1) == value) {
+      *(history + 4) = 1;
+
+      // said only where the path was not at a value again the step before,
+      // which is the first of the values of a loop, and only once
+
+      if (*history != 0)
+        if (*((uint64_t*) *history + 4))
+          return;
+
+      i = 0;
+
+      while (i < number_of_loops) {
+        if (*(loops_said + i) == value)
+          return;
+
+        i = i + 1;
+      }
+
+      if (number_of_loops == LOOPS)
+        return;
+
+      states = (uint64_t*) *(history + 2);
+
+      number_of_cut_words = 0;
+
+      i = cut_writes(states, (uint64_t*) *(before + 2), 1);
+
+      if (i)
+        if (number_of_cut_words == 0)
+          // nothing was written: the path did not go anywhere, as where it forks
+          return;
+
+      *(loops_said + number_of_loops) = value;
+
+      number_of_loops = number_of_loops + 1;
+
+      printf("%s: loop: a path is at %s = %lu (0x%lX) again, %lu instructions after it was there, and wrote\n", selfie_name,
+        loops_name, value, value, *(history + 3) - *(before + 3));
+
+      print_written(states, (uint64_t*) *(before + 2));
+
+      if (i == 0)
+        printf("%s: loop:   and more, at an index that is not one value, or in a state that was joined\n", selfie_name);
+
+      number_of_cut_words = 0;
+
+      return;
+    }
+
+    before = (uint64_t*) *before;
   }
 }
 
@@ -8677,6 +8860,8 @@ void join_paths() {
 
       *(next_waited + kept) = *(next_waited + i);
 
+      *(next_histories + kept) = *(next_histories + i);
+
       kept = kept + 1;
     }
 
@@ -9114,6 +9299,32 @@ uint64_t bmc() {
     cut_slot = *(state_slots + get_nid(find_state(cut_name)));
   }
 
+  if (loops_name != (char*) 0) {
+    if (find_state(loops_name) == UNUSED) {
+      printf("%s: no state %s to say loops by\n", selfie_name, loops_name);
+
+      exit(EXITCODE_BADARGUMENTS);
+    }
+
+    if (cut_name != (char*) 0) {
+      printf("%s: -loops says where a cut may be, and is not used with -cut\n", selfie_name);
+
+      exit(EXITCODE_BADARGUMENTS);
+    }
+
+    loops_slot = *(state_slots + get_nid(find_state(loops_name)));
+
+    // the state by which a path is somewhere is not one of the words written
+    cut_slot = loops_slot;
+
+    cut_slots   = zmalloc(CUT_WORDS * sizeof(uint64_t));
+    cut_indices = zmalloc(CUT_WORDS * sizeof(uint64_t));
+
+    loops_said = zmalloc(LOOPS * sizeof(uint64_t));
+
+    *path_histories = (uint64_t) new_history((uint64_t*) 0, (uint64_t*) *path_states, 0);
+  }
+
   blocked = AIG_TRUE;
 
   found = 0;
@@ -9137,6 +9348,8 @@ uint64_t bmc() {
           waits = path_waiting(p);
 
       if (waits) {
+        frame_history = (uint64_t*) *(path_histories + p);
+
         waiting = 1;
 
         add_next_path(*(path_guards + p), (uint64_t*) *(path_states + p), *(path_steps + p), (uint64_t*) *(path_cases + p));
@@ -9146,6 +9359,12 @@ uint64_t bmc() {
         cut_next_paths = number_of_next_paths;
 
         cut_arrival(p);
+
+        if (loops_name != (char*) 0) {
+          frame_history = (uint64_t*) *(path_histories + p);
+
+          report_loop(p);
+        }
 
         guard = path_before_bound(p);
 
@@ -9198,6 +9417,11 @@ uint64_t bmc() {
 
     path_cases = next_cases;
     next_cases = swap;
+
+    swap = path_histories;
+
+    path_histories = next_histories;
+    next_histories = swap;
 
     number_of_paths = number_of_next_paths;
 
@@ -10419,7 +10643,10 @@ uint64_t bitr() {
       counting_paths = 1;
 
       stop_at_first = 0;
-    } else if (string_compare(argument, "-cut")) {
+    } else if (string_compare(argument, "-loops"))
+      // with -bmc: say where a path is at a value of the state again, and what it wrote since
+      loops_name = get_argument();
+    else if (string_compare(argument, "-cut")) {
       // with -bmc: where the state has the value, go on from any state that the lemmas allow
       cut_name  = get_argument();
       cut_value = atoi(get_argument());

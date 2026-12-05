@@ -974,10 +974,15 @@ goals: bitr selfie rotor
 # lemma kept by a pass and no bad state, and says that none is reached however often the loop is passed. A
 # lemma that does not hold at the head, one that a pass does not keep, and one that says too little are each
 # said to be that. With words of 8 bits the reference counts no bad world; and the cut runs on mipster.
+# Where the cut is, and which words a pass writes, bitr says with -loops.
 cut-lemma := at-0-a-is-twice-i-and-i-is-at-most-n
 
 cut: bitr selfie
 	./bitr tests/bitr-loop.btor2 -bmc 300 | grep "bound of 300 instructions reached" || { echo "$@: the loop is decided within a bound"; exit 1; }
+	./bitr tests/bitr-loop.btor2 -bmc 20 -loops pc > bitr-cut.txt; \
+	grep -q "loop: a path is at pc = 0 (0x0) again, 2 instructions after it was there" bitr-cut.txt && \
+	grep -q "loop:   i, was 0, is 1$$" bitr-cut.txt && grep "loop:   a, was 0, is 2$$" bitr-cut.txt || \
+	  { echo "$@: bitr does not say where the loop is and that a pass writes i and a"; exit 1; }
 	./bitr tests/bitr-loop.btor2 -bmc 1000 -cut pc 0 > bitr-cut.txt; \
 	grep -q "at pc = 0 a pass writes 2 words" bitr-cut.txt && grep "none is, however often the loop is passed" bitr-cut.txt || \
 	  { echo "$@: with the lemma and the cut bitr does not say that no bad state is reached"; exit 1; }
