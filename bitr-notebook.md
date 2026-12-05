@@ -423,6 +423,37 @@ What a partial proof says about the worlds of a question is used once. A claim a
 - **So for bitr going forward the direction is real as a check and not as a gain:** evaluating straight code is what it does cheaply already, and what it pays for are the questions.
 - **What the harness can do that a run cannot** is the step of an induction: read any state that satisfies an invariant, run the body once, bad if the invariant does not hold after it. With a run to the head of the loop, that is a proof for all bounds, from a checker that only knows bounds. It is written by hand here.
 
+## An invariant, by hand: a proof for all bounds from a checker that knows bounds
+
+A loop that runs as often as its input says, up to 2^64 times, so that no bound decides it:
+
+```
+read(0, x, 8); n = *x; a = 0; i = 0;
+while (i < n) { a = a + 2; i = i + 1; }
+if (a != 2 * n) return 1; else return 0;
+```
+
+It is never bad. Stopped at a bound, bitr leaves nearly all worlds as goals:
+
+| bound | at the bound, of 2^64 | work | time |
+| --- | --- | --- | --- |
+| 500 | all but 31 | 17.5M | 0.14 s |
+| 2,000 | no answer in 5 minutes | | |
+| 5,000 | all but 377 | 1,724M | 13 s |
+
+The invariant `a == 2 * i` and `i <= n`, guessed from the source, and three programs written by hand, each with any state read from the input. Predicted: all three have no bad world, and together take less than the run to 5,000.
+
+| check | what it is | bad worlds | work | time |
+| --- | --- | --- | --- | --- |
+| base | the program up to the loop, bad if the invariant does not hold there | 0 of 2^64 | 348,633 | 0.04 s |
+| step | any `a`, `i`, `n` with the invariant and `i < n`; the body; bad if the invariant does not hold after | 0 of 2^192 | 1,729,009 | 0.10 s |
+| exit | any `a`, `i`, `n` with the invariant and not `i < n`; what follows the loop | 0 of 2^192 | 1,151,299 | 0.10 s |
+
+- **It closes.** Base, step, and exit together say that no world is bad, for every bound: 3.2M work, a 500th of the run to 5,000, which decides 377 of 2^64 worlds. This is information that no run to a bound has, and it is one line of invariant.
+- **The step did not come back without `branch`.** Its half that says `i + 1 <= n` follows from `i < n`, a comparison and an increment of 64 bits, had no answer in 60 seconds with `branch` off and takes 0.075 seconds with it on. That is the instance on which `branch` wins, by 800 and more, three days after it was turned off for losing by 33 on 9 pigeons and by 4.5 on `factor`. So the best setting does differ between formulas, and by more than anything else measured here.
+- **Open:** why the run to 2,000 has no answer where the run to 5,000 has one in 13 seconds.
+- **What is by hand:** the three programs repeat the loop and what is around it, and that they are the loop of the program is not checked by anything. A mechanism would have to start the model itself at the head of the loop from any state that satisfies the invariant.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
