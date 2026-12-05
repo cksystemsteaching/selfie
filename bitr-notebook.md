@@ -514,6 +514,21 @@ Not built; what was looked at. The induction by hand needs three programs that r
 - **What it does to the rules:** the unknown words are no bits of a world, and the states they stand for are more than can be reached. A claim about them bounds the count from above only, the bijection as a bound, which bitr does not use so far. In worlds, those that come to the head are entered as not bad if step and exit find no bad state, and stay goals if not.
 - **Where it ends:** a loop that writes through a pointer it changes has no set of written words that a pass shows; with the pointer unknown the write is to all of memory. And a lemma has to name machine words, an address and not `a`, so bitr has to say what a loop writes before anyone can guess.
 
+## How many loops write only where they wrote before?
+
+A path can go on from the head of a loop with the words that the loop writes made unknown only if a pass shows which words these are. Counted on traces of the emulator: for every `while` loop, with the procedures it calls and the loops inside it, the addresses that each pass of an activation writes; a loop is *fixed* if, in every activation of four passes and more, no pass after the second writes an address that no pass before it wrote. Writes to the stack below the frame of the loop are left out: what is there is dead at the head. Nothing was predicted with a number.
+
+| program | loops with four passes and more | fixed | moving |
+| --- | --- | --- | --- |
+| the 18 symbolic examples, on the input `1` | 5 | 5 | 0 |
+| selfie compiling a symbolic example, 2.3M instructions | 10 | 3 | 7 |
+
+- **The loops of the examples are all fixed,** and write two addresses each.
+- **Selfie's are mostly not.** Seven of ten write to the heap or to data at addresses that are new in later passes: characters into a string, entries into a table, instructions into the binary. The three that are fixed write 19 to 30 addresses, and have a third of the passes, 1,169 of 3,529.
+- **It needed two corrections to count this.** By instruction and not by pass, nearly every loop looked moving, since a procedure that is called at two depths in one pass writes its frame at two addresses. And the frames of called procedures, 614 addresses that are new late, are below the frame of the loop and dead.
+- **So going on from the head of a loop covers the loops that are taught, and a minority of the loops of a real program.** The rest write through a pointer or an index that the loop changes, and need a lemma about where that points before anything else, which is another and a harder thing.
+- **What is small:** ten loops of 92 in selfie's source are in this run at all.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
