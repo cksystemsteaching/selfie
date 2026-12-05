@@ -131,7 +131,7 @@ The theorem is honest about its last condition. A stronger bracket never costs s
 
 **A claim has a status.** It is *justified* if it is a leaf that replays, the world when it is run, the clause in its region, or follows by a rule from claims that are; *guessed* if it is neither; and *refuted* once work on it has found it false, when the claim that was found takes its place. A guessed claim says where to look first and never enters a bound. So an answer is two intervals, what is justified, and what holds if the guesses do, and the work is done when they are the same and there is no goal.
 
-**There are two operations.** To **check** is to replay the leaves and the rules: no search, and the part that is trusted, as the reference is. A claim that fails becomes guessed, not false. To **refine** is to work on goals and guesses within a budget. Without a budget, refining ends in a proof; with none at all, it is checking. What comes back is a partial proof again, with its goals, how large they are, and what they have cost, which is what whoever guesses next needs.
+**There are two operations.** To **check** is to replay the leaves and the rules: no search, and the part that is trusted, as the reference is. A claim that fails becomes guessed, not false. To **refine** is to work on goals and guesses within a budget. Without a budget, refining ends in a proof; with none at all, it is checking. What comes back is a partial proof again, with its goals and how large they are, which is what whoever guesses next needs. What finding it took is not in it: a proof is about the question, and can be checked against the model, and what it cost is about a run, and is in the measure.
 
 ## The rules on a model
 
