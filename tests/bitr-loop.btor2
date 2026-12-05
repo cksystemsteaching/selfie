@@ -1,0 +1,51 @@
+; a loop that is passed as often as its open word n says, up to 2^32 times, so that no bound decides it:
+;
+;   0: if i < n goto 1 else goto 2
+;   1: a = a + 2; i = i + 1; goto 0
+;   2: halt
+;
+; bad if it halts with a != n + n, which it never does. The lemma at the end, that at 0 a is i + i
+; and i is at most n, holds when the loop is first at 0 and is kept by a pass, so with it and a cut
+; at pc = 0 no bad state is reached however often the loop is passed; make cut
+1 sort bitvec 1 ; Boolean
+2 sort bitvec 32 ; word
+3 sort bitvec 2 ; program counter
+10 zero 2 ; zero
+11 one 2 ; one
+12 constd 2 2 ; two
+20 constd 3 0 ; at 0, the head of the loop
+21 constd 3 1 ; at 1, its body
+22 constd 3 2 ; at 2, halted
+30 state 2 n ; open
+31 state 2 i ; the passes so far
+32 state 2 a ; twice as many
+33 state 3 pc ; the program counter
+40 init 2 31 10 ; no pass yet
+41 init 2 32 10
+42 init 3 33 20 ; begin at 0
+50 eq 1 33 20 ; pc == 0
+51 eq 1 33 21 ; pc == 1
+52 eq 1 33 22 ; pc == 2
+60 ult 1 31 30 ; i < n
+61 ite 3 60 21 22 ; from 0 to 1 if i < n, else to 2
+62 ite 3 51 20 22 ; from 1 to 0, and 2 stays
+63 ite 3 50 61 62
+64 next 3 33 63 ; the next program counter
+70 add 2 32 12 ; a + 2
+71 ite 2 51 70 32 ; at 1
+72 next 2 32 71 ; the next a
+73 add 2 31 11 ; i + 1
+74 ite 2 51 73 31 ; at 1
+75 next 2 31 74 ; the next i
+76 next 2 30 30 ; n stays
+80 add 2 30 30 ; n + n
+81 neq 1 32 80 ; a != n + n
+82 and 1 52 81 ; halted with a != n + n
+83 bad 82 halted-with-a-not-twice-n ; a is not twice n when the machine halts
+90 add 2 31 31 ; i + i
+91 eq 1 32 90 ; a == i + i
+92 ulte 1 31 30 ; i <= n
+93 and 1 91 92
+94 not 1 50
+95 or 1 94 93 ; at 0: a == i + i and i <= n
+96 constraint 95 at-0-a-is-twice-i-and-i-is-at-most-n ; the lemma

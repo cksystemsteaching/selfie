@@ -96,3 +96,6 @@ bitr-measure.txt
 bitr.m
 bitr-example-lemma.btor2
 bitr-goals.txt
+!tests/bitr-loop.btor2
+bitr-cut.txt
+bitr-cut.btor2

@@ -530,6 +530,23 @@ A path can go on from the head of a loop with the words that the loop writes mad
 - **So going on from the head of a loop covers the loops that are taught, and a minority of the loops of a real program.** The rest write through a pointer or an index that the loop changes, and need a lemma about where that points before anything else, which is another and a harder thing.
 - **What is small:** ten loops of 92 in selfie's source are in this run at all.
 
+## A cut: going on from the head of a loop
+
+Built as `-cut state value`. Predicted: on `loop.c` with its lemma, no bad state for any number of passes in under 10M work, where by hand it was 3.2M; and a wrong lemma is said to be wrong, with a state.
+
+| model | what is asked | answer | work |
+| --- | --- | --- | --- |
+| `loop.c`, rotor's model | to a bound of 5,000 | 377 of 2^64 worlds decided | 1,724M |
+| the same, the lemma, a cut at the head | for all bounds | no bad state; a pass writes 4 words | 1.48M |
+| `tests/bitr-loop.btor2`, 32 bits | to a bound of 300 | one path at the bound | 23.9M |
+| the same, the lemma, a cut at pc = 0 | for all bounds | no bad state; a pass writes 2 words | 0.43M |
+
+- **It holds,** at half the work of the three programs by hand, since base, step, and exit are one run.
+- **The four answers were each seen:** a lemma that does not hold at the head, by a world; one that a pass does not keep, by the state the pass began with, `i = 1` for "i is at most 1"; one that says too little, by a bad state that is called possible and not a witness; and the proof.
+- **What a pass writes came out of the arrays as they are:** the writes since the first time at the head are the end of a list. On rotor's model they are two words of the stack and two registers.
+- **The lemma for `loop.c` has to name a program counter and three indices of the stack segment.** Getting them took an hour and one wrong conversion from hexadecimal, which `-lemmas` caught at once, as a lemma that does not hold. Nobody will write such lemmas by hand for long: bitr has to say where a loop is and what it writes, in the words of the model.
+- **One cut, one loop, no counting, and paths at the head are taken to come from one another.** Nested loops are unrolled inside the pass, so the three-level loop is not proven by this.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.

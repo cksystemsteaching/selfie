@@ -969,6 +969,34 @@ goals: bitr selfie rotor
 	  { echo "$@: the world 55, which is in no goal, is at the bound for the reference"; exit 1; }; \
 	echo "$@: $$(grep -c ': goal [0-9]*: ' bitr-goals.txt) goals of $$worlds worlds, as many as are open, and each world printed is at the bound for the reference"
 
+# A cut: tests/bitr-loop.btor2 is a loop that is passed up to 2^32 times, so that no bound decides it. With
+# its lemma and a cut at the head of the loop, bitr goes on from any state that the lemma allows, finds the
+# lemma kept by a pass and no bad state, and says that none is reached however often the loop is passed. A
+# lemma that does not hold at the head, one that a pass does not keep, and one that says too little are each
+# said to be that. With words of 8 bits the reference counts no bad world; and the cut runs on mipster.
+cut-lemma := at-0-a-is-twice-i-and-i-is-at-most-n
+
+cut: bitr selfie
+	./bitr tests/bitr-loop.btor2 -bmc 300 | grep "bound of 300 instructions reached" || { echo "$@: the loop is decided within a bound"; exit 1; }
+	./bitr tests/bitr-loop.btor2 -bmc 1000 -cut pc 0 > bitr-cut.txt; \
+	grep -q "at pc = 0 a pass writes 2 words" bitr-cut.txt && grep "none is, however often the loop is passed" bitr-cut.txt || \
+	  { echo "$@: with the lemma and the cut bitr does not say that no bad state is reached"; exit 1; }
+	sed 's/^91 eq 1 32 90/91 eq 1 32 31/' tests/bitr-loop.btor2 > bitr-cut.btor2; \
+	./bitr bitr-cut.btor2 -bmc 1000 -cut pc 0 | grep "a lemma does not hold when the loop is first at pc = 0" || \
+	  { echo "$@: a lemma that does not hold at the head is not said to"; exit 1; }
+	sed 's/^92 ulte 1 31 30/92 ulte 1 31 11/; s/^93 and 1 91 92/93 and 1 92 92/' tests/bitr-loop.btor2 > bitr-cut.btor2; \
+	./bitr bitr-cut.btor2 -bmc 1000 -cut pc 0 > bitr-cut.txt; \
+	grep -q "lemma $(cut-lemma) is not kept by a pass from pc = 0" bitr-cut.txt && grep -q "state i = 1$$" bitr-cut.txt && \
+	grep "the lemmas are not kept by the loop at pc = 0" bitr-cut.txt || \
+	  { echo "$@: a lemma that a pass does not keep is not said to be that, from i = 1"; exit 1; }
+	sed 's/^93 and 1 91 92/93 and 1 92 92/' tests/bitr-loop.btor2 > bitr-cut.btor2; \
+	./bitr bitr-cut.btor2 -bmc 1000 -cut pc 0 | grep "the lemmas allow a state at pc = 0 from which a bad state is reached" || \
+	  { echo "$@: a lemma that says too little is not said to"; exit 1; }
+	sed 's/^2 sort bitvec 32/2 sort bitvec 8/' tests/bitr-loop.btor2 > bitr-cut.btor2; \
+	./bitr bitr-cut.btor2 -k 1000 -over n 0 8 | grep ": count 0 of 256 worlds" || { echo "$@: with 8 bits the reference counts a bad world"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-loop.btor2 -bmc 1000 -cut pc 0 | grep "none is, however often the loop is passed" || \
+	  { echo "$@: bitr on mipster does not say that no bad state is reached"; exit 1; }
+
 # The measure of a run is of the run and not of the build: bitr compiled by gcc and by selfie prints the
 # same three numbers, on the running example with and without the loop, on a formula, and on a model of a
 # binary; and on mipster, where every instruction is counted, a unit of work is between 200 and 2000
@@ -1114,7 +1142,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals measure map yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals cut measure map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1131,6 +1159,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) words
 	$(MAKE) example
 	$(MAKE) goals
+	$(MAKE) cut
 	$(MAKE) measure
 	$(MAKE) bit-length
 	$(MAKE) cdcl
