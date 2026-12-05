@@ -491,6 +491,19 @@ No. The leaves of the proof on the running example, counted in a copy of bitr: a
 - **One order with one budget does:** `branch` on for the first 10M of work, then off, is 384M with every formula answered, less than off alone, which leaves two without an answer. With 1M it is 460M, with 50M 500M. The budget is a number chosen on 15 formulas, and that is all the evidence there is for it.
 - **So far a decision is not due:** the lemmas that are checked to a bound ask questions of the first row.
 
+## `-lemmas`: a constraint that is checked
+
+With `-lemmas` the model checker asks, where it applies a constraint, whether a world of the path violates it, and prints the first. Predicted: a lemma that is true costs under 1.1 of the run on the running example, `sum` with 2 bytes, and the three-level loop, and a wrong one is reported with a world that violates it.
+
+| model | lemma | work without | work with `-lemmas` |
+| --- | --- | --- | --- |
+| the running example | at 1, x is at least 128 | 2,473 | 2,559 |
+| `sum`, 2 bytes | the program counter is aligned | 468,946 | 469,854 |
+| the three-level loop | the program counter is aligned | 9,573,334 | 9,577,332 |
+
+- **It holds:** 1.03, 1.002, and 1.0004. The wrong lemmas come back with a world: x = 255 for "at 3, the sum is at least x", and a first byte of 0 for "the first byte is not zero".
+- **A run that stops at the first bad state had said that the lemma holds,** when it had not looked at the path on which it does not. It says now that it looked at the worlds before a bad state was found.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.

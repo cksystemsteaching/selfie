@@ -822,12 +822,20 @@ example: bitr selfie rotor
 	printf '90 not 1 51\n91 or 1 90 60\n92 constraint 91 at-1-x-is-at-least-128\n' >> bitr-example-lemma.btor2; \
 	./bitr bitr-example-lemma.btor2 -bmc 4 -ledger -over x 0 8 | grep "ledger of paths: 2 bad, 254 halted, 0 constrained, 0 open: all 256 worlds" || \
 	  { echo "$@: a lemma that is true takes worlds out"; exit 1; }
+	./bitr bitr-example-lemma.btor2 -bmc 4 -count -lemmas -over x 0 8 | grep "1 of 1 lemmas hold in all worlds for 4 instructions" || \
+	  { echo "$@: a lemma that is true is not said to hold"; exit 1; }
 	cp tests/bitr-example.btor2 bitr-example-lemma.btor2; \
 	printf '90 not 1 53\n91 ugte 1 31 30\n92 or 1 90 91\n93 constraint 92 at-3-s-is-at-least-x\n' >> bitr-example-lemma.btor2; \
 	./bitr bitr-example-lemma.btor2 -bmc 4 -ledger -over x 0 8 | grep "ledger of paths: 1 bad, 127 halted, 128 constrained, 0 open: all 256 worlds" || \
 	  { echo "$@: the ledger of paths does not show the 128 worlds that a wrong lemma takes out"; exit 1; }; \
 	./bitr bitr-example-lemma.btor2 -k 10 -over x 0 8 | grep ": count 1 of 128 worlds" || \
 	  { echo "$@: the reference does not count 1 of the 128 worlds that a wrong lemma leaves"; exit 1; }
+	./bitr bitr-example-lemma.btor2 -bmc 4 -count -lemmas -over x 0 8 > bitr-example.txt; \
+	grep -q "lemma at-3-s-is-at-least-x violated after 3 instructions" bitr-example.txt && grep -q "0 of 1 lemmas hold in all worlds" bitr-example.txt || \
+	  { echo "$@: a lemma that is wrong is not said to be violated"; exit 1; }; \
+	x=$$(sed -n 's/.*: lemma world x = \([0-9]*\)$$/\1/p' bitr-example.txt); \
+	[ -n "$$x" ] && [ "$$x" -ge 128 ] || { echo "$@: the world $$x does not violate the lemma"; exit 1; }; \
+	echo "$@: the lemma that is wrong is violated by x = $$x"
 	./bitr tests/bitr-example.btor2 -bmc 4 -all | grep "witness x = " | sort | tr '\n' ' ' | grep "witness x = 167 .*witness x = 77 " || { echo "$@: bitr does not list 77 and 167"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 64 tests/bitr-example.btor2 -bmc 4 -count -over x 0 8 $(example-eager) | tee bitr-example.txt; \
 	grep -q ": count 2 to 256 of 256 worlds" bitr-example.txt || { echo "$@: the baseline on mipster does not count 2"; exit 1; }

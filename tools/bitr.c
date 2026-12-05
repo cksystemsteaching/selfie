@@ -860,6 +860,8 @@ uint64_t  control_value(uint64_t p);
 void      set_controls();
 uint64_t  path_waiting(uint64_t p);
 void      print_goal(uint64_t p, uint64_t open, uint64_t* worlds);
+void      check_lemma(uint64_t* line, uint64_t guard);
+void      print_lemmas();
 uint64_t  path_before_bound(uint64_t p);
 uint64_t same_known_elements(uint64_t a, uint64_t b);
 void     join_paths();
@@ -936,6 +938,15 @@ uint64_t reporting_goals = 0; // -goals: the paths at the bound are goals, and e
 uint64_t number_of_goals = 0;
 
 char* world_label = (char*) 0; // what a world that is printed is: a witness, or a world of a goal
+
+uint64_t checking_lemmas = 0; // -lemmas: a constraint is a lemma, and a world that violates it is reported
+
+uint64_t* lemma_violated = (uint64_t*) 0; // per nid of a constraint: a world was found that violates it
+
+uint64_t number_of_lemmas   = 0; // constraints looked at
+uint64_t violated_lemmas    = 0; // of which violated
+
+uint64_t stopped_at_first = 0; // the run stopped at a bad state, with paths that were not looked at
 
 uint64_t  frame_steps = 0;             // steps and cases of the path of the current frame
 uint64_t* frame_cases = (uint64_t*) 0;
@@ -7998,6 +8009,60 @@ uint64_t path_waiting(uint64_t p) {
   return 0;
 }
 
+void check_lemma(uint64_t* line, uint64_t guard) {
+  uint64_t nid;
+  uint64_t violated;
+
+  // a constraint as a lemma: it is to hold in all worlds, so a world of the
+  // path that violates it refutes it, and is printed, once per lemma. The
+  // world is taken out of the path all the same, as a constraint does.
+
+  nid = get_nid(line);
+
+  if (lemma_violated == (uint64_t*) 0)
+    lemma_violated = zmalloc((max_nid + 1) * sizeof(uint64_t));
+
+  if (*(lemma_violated + nid) == 0) {
+    *(lemma_violated + nid) = 1;
+
+    number_of_lemmas = number_of_lemmas + 1;
+  }
+
+  if (*(lemma_violated + nid) == 2)
+    return;
+
+  violated = aig_and(guard, aig_not(sym_bit(get_arg1(line))));
+
+  if (violated != AIG_FALSE)
+    if (aig_solve(violated)) {
+      *(lemma_violated + nid) = 2;
+
+      violated_lemmas = violated_lemmas + 1;
+
+      printf("%s: lemma %s violated after %lu instructions\n", selfie_name, (char*) get_arg2(line), frame_instructions());
+
+      world_label = "lemma world";
+
+      sym_block_model(16);
+
+      world_label = "witness";
+    }
+}
+
+void print_lemmas() {
+  if (checking_lemmas) {
+    if (stopped_at_first)
+      printf("%s: %lu of %lu lemmas hold in the worlds looked at before a bad state was found\n", selfie_name,
+        number_of_lemmas - violated_lemmas, number_of_lemmas);
+    else if (max_steps > 0)
+      printf("%s: %lu of %lu lemmas hold in all worlds for %lu instructions\n", selfie_name,
+        number_of_lemmas - violated_lemmas, number_of_lemmas, max_steps);
+    else
+      printf("%s: %lu of %lu lemmas hold in all worlds\n", selfie_name,
+        number_of_lemmas - violated_lemmas, number_of_lemmas);
+  }
+}
+
 void print_goal(uint64_t p, uint64_t open, uint64_t* worlds) {
   uint64_t* value;
 
@@ -8556,8 +8621,12 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
     line = line_of_nid(nid);
 
     if (line != UNUSED)
-      if (get_op(line) == OP_CONSTRAINT)
+      if (get_op(line) == OP_CONSTRAINT) {
+        if (checking_lemmas)
+          check_lemma(line, guard);
+
         guard = aig_and(guard, sym_bit(get_arg1(line)));
+      }
 
     nid = next_nid(nid);
   }
@@ -8681,8 +8750,12 @@ uint64_t bmc() {
 
           if (n > 0)
             if (counting_paths == 0)
-              if (stop_at_first)
+              if (stop_at_first) {
+                // not all worlds were looked at
+                stopped_at_first = 1;
+
                 return found;
+              }
         }
       }
 
@@ -9027,6 +9100,8 @@ void print_path_count() {
 }
 
 void print_bmc_statistics() {
+  print_lemmas();
+
   print_measures();
 
 
@@ -9934,7 +10009,10 @@ uint64_t bitr() {
       counting_paths = 1;
 
       stop_at_first = 0;
-    } else if (string_compare(argument, "-goals"))
+    } else if (string_compare(argument, "-lemmas"))
+      // with -bmc: a constraint is a lemma, and a world that violates it is printed
+      checking_lemmas = 1;
+    else if (string_compare(argument, "-goals"))
       // with -bmc: print the paths at the bound, each with one of its worlds
       reporting_goals = 1;
     else if (string_compare(argument, "-ledger")) {
