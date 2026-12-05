@@ -2,9 +2,9 @@
 
 Bitr is a bounded model checker for BTOR2 models, written in C\* as one file, `tools/bitr.c`, on `selfie.h` and `tools/btor2.h`. It reads BTOR2 and nothing else; rotor writes the models, of RISC-U and of RISC-R binaries (`riscr.md`).
 
-What bitr does can be said in one sentence: it unrolls a model for a number of steps, turns the result into a formula over bits, and counts the worlds in which the formula is true. In its simplest form it does exactly that, by a truth table, and that form is there to be run, as specification and as baseline. Everything else is a way of not doing one of the three: not unrolling what is not reached, not making bits of what is known, not looking at every world. Each of these is a switch that can be turned off.
+Bitr answers one kind of question: in how many worlds, one per value of what is not known, does a model reach a bad state within a number of steps. Its answer comes with a proof, and the proof is all there is to bitr: a count is established by the three rules by which anything is counted, the parts of a whole add up, independent parts multiply, and what corresponds one to one is equally many, and a proof that is not finished has goals. A witness, a refutation, a count, an invariant, and what a run knows when it is stopped are all such partial proofs.
 
-Why none of them changes the count is said with the three rules by which anything is counted: the parts of a whole add up, independent parts multiply, and what corresponds one to one is equally many. A proof of a count is built from these, and a proof that is not finished has goals. A witness, a refutation, a count, an invariant, and what a run knows when it is stopped are all such partial proofs. Bitr works on the goals of one until none is left.
+In its simplest form bitr runs the model on every world, and that form is there to be run, as specification and as baseline. Every known technique is a rule that proves the same count otherwise, by not doing something the baseline does: not unrolling what is not reached, not making bits of what is known, not looking at every world. Each is a switch that can be turned off.
 
 ## The architecture
 
@@ -15,32 +15,20 @@ Four things, and how bitr is to be built around them. Not all of it is built; wh
 3. **One loop: take a goal, use a rule, write down the claims.** The reference, the truth table, the loop on a formula, and the model checker are this loop with more or fewer rules to use.
 4. **A known technique is a rule.** It enters with the rule of counting it is a use of, with what justifies its claims, with a check that is cheaper than running all worlds if there is one, with a switch, and with what it does on the running example.
 
-The baseline is the loop with two rules: split a region by its next bit until it is one world, and run that. Every technique is then a way of proving the same count otherwise, and they are taught in this order, each one rule more:
+The baseline is the loop with two rules: split a region by its next bit until it is one world, and run that. Every technique is one rule more, and they are taught in this order:
 
 | | what is added | where below |
 | --- | --- | --- |
 | 1 | a model is a function, a world, running it | The running example |
 | 2 | counting by running every world | The baseline |
 | 3 | sum: regions, and running a region as one | Three rules of counting |
-| 4 | deciding a region: truth table, unit propagation, learning | Working on goals, and the switches of the loop |
+| 4 | deciding a region: truth table, unit propagation, learning | Working on goals; Techniques as rules |
 | 5 | whether and how many: or and plus | Three rules of counting |
 | 6 | time: paths, fork, join | The rules on a model |
-| 7 | what is equal on a region: `fold`, `hash` | The rules on a model |
+| 7 | what is equal on a region: `fold`, `hash` | The rules on a model; Techniques as rules |
 | 8 | product and bijection: what is independent, what is reversible, what is symmetric | Three rules of counting |
 | 9 | lemmas and induction: from a bound to all bounds | not built; by hand in `bitr-notebook.md` |
 | 10 | advice, checking, and what is trusted | What bitr is |
-
-A technique does not always make a proof shorter. On the running example, the leaves of the proof that 2 worlds are bad, where a leaf is a path taking a step in which nothing is asked, a row of a truth table, or a region that a rule of the loop disposes of:
-
-| | leaves |
-| --- | --- |
-| running every world | 256 |
-| the baseline: a truth table for every question | 1,028 |
-| not blasting what is known | 259 |
-| and not unrolling what is not reached | 647 |
-| and not looking at every world | 126, by 14 splits |
-
-Forking makes the proof longer where a truth table answers and shorter where the loop does, 126 leaves against 222 without it. And a proof by the loop can have more leaves than there are worlds, since every literal that a clause implies is a region disposed of: with the worlds that reach no bad state counted as well it has 905. What is short about it is the splits.
 
 ## The running example
 
@@ -64,7 +52,11 @@ bad = pc == 3 and s == 78
 
 There are 256 worlds, one per value of `x`, and the question is in how many of them a bad state is reached. The answer is 2: `x = 77` by way of 2, since 77 + 1 = 78, and `x = 167` by way of 1, since twice 167 is 334, which is 78 in a byte. `make example` has bitr find these two in every way this document describes.
 
-## The baseline: unroll, blast, count
+## The baseline: run every world
+
+The simplest proof of a count has a leaf per world: split the region of all worlds by its next bit until a region is one world, and run that world. The **reference** does exactly this with the evaluator, 256 runs on the example, and is the specification of every count. It is the one part of bitr that is trusted.
+
+Every technique works on regions and not on worlds, and for that the model has to be something that can be run on a region as one. So the baseline has a second form, which does the same on a formula: unroll, blast, count.
 
 **Unroll.** The state after a step is a function of the state before, so the state after t steps is a function of `x` alone. Writing that function out, step by step, is unrolling:
 
@@ -81,7 +73,7 @@ and the question is one formula over `x`: is the machine bad after 0, 1, 2, or 3
 
 **Count.** A truth table: for each of the 256 values of the inputs, compute the circuit, gate by gate in the order in which it was built, and count the rows in which it is true.
 
-That is all of bitr, logically. Run that way (`-no fork -no loop -no fold -no hash -no cancel`), the example is 851 and-gates and 1,027 rows of truth tables, and the count is 2.
+That is running every world again, on the circuit, and it is all of bitr, logically. Run that way (`-no fork -no loop -no fold -no hash -no cancel`), the example is 851 and-gates and 1,027 rows of truth tables, a table for every question that is asked, and the count is 2.
 
 One thing in it is not arbitrary. The table is over the *inputs* of the circuit, and everything else is computed from them. A circuit has a **direction**, from inputs to outputs, which the same formula written as a set of clauses has not: there every gate is a variable like any other, the example has hundreds of them, and a truth table over all of them has more rows than there are atoms. The baseline is feasible at all only because it knows which bits are open. Direction is kept explicit throughout.
 
@@ -217,32 +209,25 @@ In the example the frontier is one path for one step, on which `pc` is 0 and not
 
 **Corollary (one loop, with a boundary).** Explore does not say how the worlds of a guard that are in a bad state are counted, or whether a guard has a world at all. Those are questions about a formula, without direction, and the loop answers them. So there is one loop with a boundary in it: outside, a circuit that is generated by evaluation, as far as the goal at hand needs it, and split on conditions in the order of time; inside, a formula that is there as a whole and split on bits in any order. Where the boundary is drawn is a choice of the estimate, and the known ways of checking a model are positions of it: split on every open bit before the first step and nothing is left inside (the reference, concrete simulation of every world); split wherever the next program counter is a choice, and control is outside and data inside (symbolic execution, which is what bitr does); never split, and everything is inside (bounded model checking by unrolling, which is `-no fork`). And join is the sum rule from the parts to the whole: it is what state merging, visited states, the nodes of a decision diagram, and dynamic programming have in common, two regions with the same future are one.
 
-## What bitr is
+## Techniques as rules
 
-Bitr takes a partial proof and returns one whose leaves are true and whose gap is no larger: it checks what it is given, and works on the goals. A proof is where that stops. In this form it has one object, three rules, and one check: the partial proof, sum, product, and bijection, and the ledger.
+Every technique of bitr is a use of one of the three rules, is a switch, and avoids one of the three things the baseline does: unrolling, making bits, looking at every world. On the running example, turned on one kind after the other, with all 256 worlds accounted for (`-ledger`):
 
-**What handing a partial proof back saves, and what not,** measured on what is there (`bitr-notebook.md`). A region that is decided comes back as a clause of a formula or a constraint of a model, and its work is not done again: on a model without `join`, each half of the worlds handed back as decided halves the work, and on a formula the work that is left is that of the goals that are left, once most regions are handed back. Two things are not saved. The way to a goal is evaluated again, since a partial proof has guards and no states. And one decided region among many goals saves nothing on a formula, since the loop does not split where the proof did. Checking is cheap where a claim names what it follows from: a learned clause in a trace names the clauses it was resolved from, and replaying a run then takes less than the run; where it names none, the checker has to look, and took ten times longer and more.
+| | and-gates | questions | rows, or splits of the loop | leaves of the proof | regions | work | kept |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| running every world, the reference | | | | 256 | | | |
+| the baseline: unroll, blast, count | 851 | 7 | 1,027 rows | 1,028 | 1,031 | 441,161 | 1,972 |
+| not blasting what is known (`fold`, `hash`, `cancel`) | 73 | 3 | 513 rows | 515 | 516 | 42,677 | 261 |
+| and not unrolling what is not reached (`fork`) | 42 | 8 | 1,157 rows | 1,159 | 1,162 | 33,383 | 181 |
+| and not looking at every world (`loop`) | 42 | 8 | 146 splits | 905 | 291 | 13,331 | 533 |
 
-What is there of it: bitr begins with the trivial claim about a model or a formula, and returns a proof, or at a bound an interval. It uses the sum rule everywhere, the product for the bits a question does not reach, and the bijection as equality on a region. A lemma is taken as a `constraint` and checked by the ledger of paths. A region is given with `-fix` and `-over`, and a witness with `-i`. A run on a formula writes its proof as a trace, which a checker that trusts only the formula replays. A run that stops at a bound says what its goals are (`-goals`): for each path at the bound how many worlds it has, where it is, and one of its worlds, which can be run. What is not there: a status of claims, a budget other than the bound, reading claims and witnesses, the product of independent parts, and a bijection other than the identity.
+A leaf is a path taking a step in which nothing is asked, a row of a truth table, or a region that a rule of the loop disposes of; regions, work, and kept are the measure, below. The example is honest about itself. A technique does not always make the proof shorter: the baseline has four times the leaves of running every world, since every question is a table of its own; forking makes the circuit smaller and the questions more; and a proof by the loop has more leaves than there are worlds, since its regions are over all gates and every literal that a clause implies is a region disposed of. What is short about it is the splits. Forking pays where there is memory, where it is the difference between 0.04 seconds and no answer.
 
-None of this is new. The three rules are the first page of combinatorics. The loop and its cost are the self-reducibility of satisfiability and counting as search (Davis, Logemann, Loveland; Bacchus, Dalmao, Pitassi 2003; Jerrum, Valiant, Vazirani 1986), the trace of a search with sums and products is a proof and a circuit (Huang, Darwiche 2005; Sang, Bacchus, Beame, Kautz, Pitassi 2004), and cubes are a sum handed in. Equality on a region is partial evaluation, with the path conditions of symbolic execution as the regions (King 1976) and merged states (Kuznetsov, Kinder, Bucur, Candea 2012). A proof with goals is how an interactive prover works. What bitr adds is that the statements are executable and are about one object: one loop, the known solvers as settings of it, a ledger and a checker of traces that hold every run on a formula to the sum rule, and a ledger of paths that holds a counting run on a model to it where it is asked for.
+### Sum, on a model: not unrolling
 
-## Three ways of not doing it
+`fork`: where the next value of a state is a choice between constants, the path is split, one path per constant, and each goes on with a state it knows; without it there is one path, and the model is unrolled as it is. `join` and `wait`, which is off by default, are the rule from the parts to the whole, and are said under Using bitr.
 
-Every optimization of bitr is one of three kinds, by which part of the baseline it avoids, and every one is a switch. On the example, turned on one kind after the other:
-
-| | and-gates | questions | rows of truth tables, or decisions of the loop |
-| --- | --- | --- | --- |
-| the baseline: unroll, blast, count | 851 | 7 | 1,027 rows |
-| not blasting what is known (`fold`, `hash`, `cancel`) | 73 | 3 | 513 rows |
-| and not unrolling what is not reached (`fork`) | 42 | 8 | 1,157 rows |
-| and not looking at every world (`loop`) | 42 | 8 | 146 decisions |
-
-The example is honest about itself: forking makes its circuit smaller and its questions more, and pays only where there is memory, where it is the difference between 0.04 seconds and no answer.
-
-**Not unrolling.** `fork`: where the next value of a state is a choice between constants, the path is split, one path per constant, and each goes on with a state it knows; without it there is one path, and the model is unrolled as it is. `join` and `wait` are below.
-
-**Not blasting.**
+### Bijection, by the identity: not making bits
 
 | Switch | What it is | Without it |
 | --- | --- | --- |
@@ -254,7 +239,9 @@ The example is honest about itself: forking makes its circuit smaller and its qu
 
 The largest of them has no switch yet: an array is kept as the writes that made it, and a read at a known address finds its write without a gate. A read at an address that is not known is a choice over the whole array, which is what the baseline pays everywhere.
 
-**Not solving.** `loop`: a question about a formula goes to the loop; without it, to the truth table over the inputs of the formula. The loop has switches of its own, rules of its bracket and of its estimate:
+### Sum, on a formula: not looking at every world
+
+`loop`: a question about a formula goes to the loop; without it, to the truth table over the inputs of the formula. The loop has switches of its own, rules of its bracket and of its estimate:
 
 | Switch | Knob | Keeps | What it is |
 | --- | --- | --- | --- |
@@ -268,33 +255,9 @@ The largest of them has no switch yet: an array is kept as the writes that made 
 | `restart` | estimate | whether | give up all goals and begin again with what was learned; off when counting |
 | `jump` | estimate | whether | after an empty region, go back to the region in which the learned clause implies a literal, and bracket and split that region again; off when counting |
 
+### Known techniques, by rule
 
-## The measure
-
-Every run of bitr ends in three numbers, and every switch is a trade between them.
-
-- **Regions:** the sets of worlds that were looked at as one: a path taking a step, a region of the loop being bracketed, a row of a truth table. This is how much was searched.
-- **Work:** what looking at them took: characters read, bits of the lines of a model evaluated, gates built, clauses written, clauses looked at, and gates computed for a row, each counted as one. Work over regions is what a region costs, which is the price of not splitting it.
-- **Kept:** what was there to be looked up at the most, in words: the gates and the bit vectors of the model, the largest formula with what was learned and not forgotten, and the states of the paths alive.
-
-On the running example:
-
-| | regions | work | kept |
-| --- | --- | --- | --- |
-| the baseline | 1,031 | 441,161 | 1,972 |
-| not blasting what is known | 260 | 22,197 | 261 |
-| and not unrolling what is not reached | 650 | 18,535 | 181 |
-| and not looking at every world | 25 | 2,473 | 533 |
-
-Forking makes more regions of less work each, and the loop makes few regions and keeps a formula for it. Work is time without a clock: on mipster, which counts every instruction that bitr executes, a unit of work is 800 instructions, more or less by a factor of three, whatever the switches (`make measure`). `make map` writes the three numbers for every switch turned around, on the example, on formulas, and on models of binaries; what it shows so far, and what the three numbers do not show, is in `bitr-notebook.md`.
-
-## What steers it
-
-Each of the three kinds of laziness is a decision, taken again and again: go on unrolling here or split, make bits of this word or keep it, ask now or go on. What these decisions should be steered by is the open question of this work, and the fewest numbers that do it would be its result. Measured so far (`bitr-notebook.md`): neither the open bits of a region nor its entropy say what it costs. What did, wherever bitr did not come back, is how many values a word that decides the shape of the circuit, a program counter or an address, can have in a region as far as the checker knows: one, and it is evaluated; a few, and the region is split; many, and it is blasted and left to the loop. That is a count again, of a word in a region; `fold`, `fork`, and `ask` are rules about it. Measured once: no gate is built as long as every such word has one known value, and after that about 195 and-gates per cell that an access to memory may mean. It is a hypothesis with one measurement.
-
-## Known techniques by rule
-
-A technique is a way of using one of the three rules: what it splits on or takes apart, what closes a goal for it, and what it keeps. The last column says whether bitr has it.
+What is known elsewhere, by the rule it is a use of: what it splits on or takes apart, what closes a goal for it, and what it keeps. The last column says whether bitr has it.
 
 | Rule | Technique | How it uses the rule | In bitr |
 | --- | --- | --- | --- |
@@ -313,6 +276,30 @@ A technique is a way of using one of the three rules: what it splits on or takes
 | bijection | symmetry breaking, caching of components | a region that corresponds to one that is decided | no |
 | bijection | reversible computing | the step, forward and backward | proven for RISC-R (`make identity`), not used to count |
 | bijection, as a bound | abstract interpretation | a map that is not one to one gives hi and not lo | no |
+
+## The measure
+
+Every run of bitr ends in three numbers, and every switch is a trade between them. They are about a run and not about the proof it finds, which is the same whatever it took.
+
+- **Regions:** the sets of worlds that were looked at as one: a path taking a step, a region of the loop being bracketed, a row of a truth table. This is how much was searched.
+- **Work:** what looking at them took: characters read, bits of the lines of a model evaluated, gates built, clauses written, clauses looked at, and gates computed for a row, each counted as one. Work over regions is what a region costs, which is the price of not splitting it.
+- **Kept:** what was there to be looked up at the most, in words: the gates and the bit vectors of the model, the largest formula with what was learned and not forgotten, and the states of the paths alive.
+
+On the running example they are in the table above. Forking makes more regions of less work each, and the loop makes few regions and keeps a formula for it. Work is time without a clock: on mipster, which counts every instruction that bitr executes, a unit of work is 800 instructions, more or less by a factor of three, whatever the switches (`make measure`). `make map` writes the three numbers for every switch turned around, on the example, on formulas, and on models of binaries; what it shows so far, and what the three numbers do not show, is in `bitr-notebook.md`.
+
+## What steers it
+
+Each of the three things a technique may avoid is a decision, taken again and again: go on unrolling here or split, make bits of this word or keep it, ask now or go on. What these decisions should be steered by is the open question of this work, and the fewest numbers that do it would be its result. Measured so far (`bitr-notebook.md`): neither the open bits of a region nor its entropy say what it costs. What did, wherever bitr did not come back, is how many values a word that decides the shape of the circuit, a program counter or an address, can have in a region as far as the checker knows: one, and it is evaluated; a few, and the region is split; many, and it is blasted and left to the loop. That is a count again, of a word in a region; `fold`, `fork`, and `ask` are rules about it. Measured once: no gate is built as long as every such word has one known value, and after that about 195 and-gates per cell that an access to memory may mean. It is a hypothesis with one measurement.
+
+## What bitr is
+
+Bitr takes a partial proof and returns one whose leaves are true and whose gap is no larger: it checks what it is given, and works on the goals. A proof is where that stops. In this form it has one object, three rules, and one check: the partial proof, sum, product, and bijection, and the ledger.
+
+**What handing a partial proof back saves, and what not,** measured on what is there (`bitr-notebook.md`). A region that is decided comes back as a clause of a formula or a constraint of a model, and its work is not done again: on a model without `join`, each half of the worlds handed back as decided halves the work, and on a formula the work that is left is that of the goals that are left, once most regions are handed back. Two things are not saved. The way to a goal is evaluated again, since a partial proof has guards and no states. And one decided region among many goals saves nothing on a formula, since the loop does not split where the proof did. Checking is cheap where a claim names what it follows from: a learned clause in a trace names the clauses it was resolved from, and replaying a run then takes less than the run; where it names none, the checker has to look, and took ten times longer and more.
+
+What is there of it: bitr begins with the trivial claim about a model or a formula, and returns a proof, or at a bound an interval. It uses the sum rule everywhere, the product for the bits a question does not reach, and the bijection as equality on a region. A lemma is taken as a `constraint` and checked by the ledger of paths. A region is given with `-fix` and `-over`, and a witness with `-i`. A run on a formula writes its proof as a trace, which a checker that trusts only the formula replays. A run that stops at a bound says what its goals are (`-goals`): for each path at the bound how many worlds it has, where it is, and one of its worlds, which can be run. What is not there: a status of claims, a budget other than the bound, reading claims and witnesses, the product of independent parts, and a bijection other than the identity.
+
+None of this is new. The three rules are the first page of combinatorics. The loop and its cost are the self-reducibility of satisfiability and counting as search (Davis, Logemann, Loveland; Bacchus, Dalmao, Pitassi 2003; Jerrum, Valiant, Vazirani 1986), the trace of a search with sums and products is a proof and a circuit (Huang, Darwiche 2005; Sang, Bacchus, Beame, Kautz, Pitassi 2004), and cubes are a sum handed in. Equality on a region is partial evaluation, with the path conditions of symbolic execution as the regions (King 1976) and merged states (Kuznetsov, Kinder, Bucur, Candea 2012). A proof with goals is how an interactive prover works. What bitr adds is that the statements are executable and are about one object: one loop, the known solvers as settings of it, a ledger and a checker of traces that hold every run on a formula to the sum rule, and a ledger of paths that holds a counting run on a model to it where it is asked for.
 
 ## Using bitr
 
@@ -349,7 +336,7 @@ The model checker and the proof ask the loop whether, with all switches on but `
 | `make count` | the reference refuses an open state that is declared only in part, counts the inputs that `bitr -bmc -all` enumerates, the same number as RISC-U and as RISC-R, and the counts that the families of `examples/entropy` are built to have; the model checker with `-count` counts what the reference counts, and what the families are built to have at up to 128 open bits; the families at the larger sizes also without `join` and with `wait`; with `wait` the same counts on the symbolic examples, also within bounds that paths reach; on the symbolic examples and on `branch` the model checker keeps the ledger of paths (`-ledger`), which must account for all worlds |
 | `make ledger` | on 23 formulas and every setting of the switches the ledger accounts for all worlds, or is a report where the loop jumps, the trace replays to the count, the counts are the reference's and the answers babysat's; wrong traces are refused, also one that names clauses a learned clause does not follow from |
 | `make solver` | the 431 formulas that bitr generates when it model checks three examples, of up to 160,000 variables, are solved again from their files, and the checker of traces replays every run to its answer |
-| `make example` | the running example of this document: the reference counts 2 of 256, and bitr counts 2 as the baseline, then with each of the three kinds of laziness added, with the and-gates, questions, and rows that the table above has; it lists 77 and 167; a lemma that is true takes no world out, and for one that is wrong the ledger of paths shows the 128 worlds it takes out, of which the reference counts the rest; the baseline runs on mipster; and without `fork` bitr finds a bad state of a binary that is reached while the program counter is known |
+| `make example` | the running example of this document: the reference counts 2 of 256, and bitr counts 2 as the baseline, then with each of the three kinds of technique added, with the and-gates, questions, and rows that the table above has; it lists 77 and 167; a lemma that is true takes no world out, and for one that is wrong the ledger of paths shows the 128 worlds it takes out, of which the reference counts the rest; the baseline runs on mipster; and without `fork` bitr finds a bad state of a binary that is reached while the program counter is known |
 | `make words` | on two models of one operator each bitr finds the same bad inputs with and without `fold`, `hash`, and `cancel`, as many as the reference counts; on a model of a binary, with and without `hash`, with `ask`, and with `ask` instead of `fold`; without `fold` also on mipster, with and without `ask` |
 | `make others` | on formulas that were not written for bitr, the tests of cadical, bitr says satisfiable where kissat and cadical do and counts what ganak counts; a table of what the three take, also on the hardest formulas of bitr's own model checker. Fetches and builds the others |
 | `make goals` | the goals of a run that stops at a bound: on the running example after 2 steps the two halves of 128 worlds; on a symbolic example after 300 instructions as many worlds as the ledger of paths has open, each world printed is at the bound for the reference, and a world in no goal is not |
