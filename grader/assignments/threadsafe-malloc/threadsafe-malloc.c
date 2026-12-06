@@ -13,7 +13,6 @@ int main(int argc, char** argv) {
   uint64_t i;
   uint64_t* p1;
   uint64_t* p2;
-  uint64_t counter;
   uint64_t zero;
 
   thread = -1;
