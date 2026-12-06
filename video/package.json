@@ -7,6 +7,6 @@
     "capture": "node capture.mjs"
   },
   "dependencies": {
-    "puppeteer-core": "^24.0.0"
+    "puppeteer-core": "^26.0.0"
   }
 }
