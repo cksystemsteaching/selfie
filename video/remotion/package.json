@@ -7,7 +7,7 @@
     "render": "remotion render Explainer ../selfie-explainer.mp4 --concurrency=2"
   },
   "dependencies": {
-    "@remotion/cli": "^4.0.548",
+    "@remotion/cli": "^4.0.549",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "remotion": "^4.0.0"
