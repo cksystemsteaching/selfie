@@ -99,3 +99,4 @@ bitr-goals.txt
 !tests/bitr-loop.btor2
 bitr-cut.txt
 bitr-cut.btor2
+tests/bitr-loop.m

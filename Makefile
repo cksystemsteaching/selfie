@@ -981,8 +981,8 @@ cut: bitr selfie
 	./bitr tests/bitr-loop.btor2 -bmc 300 | grep "bound of 300 instructions reached" || { echo "$@: the loop is decided within a bound"; exit 1; }
 	./bitr tests/bitr-loop.btor2 -bmc 20 -loops pc > bitr-cut.txt; \
 	grep -q "loop: a path is at pc = 0 (0x0) again, 2 instructions after it was there" bitr-cut.txt && \
-	grep -q "loop:   i, was 0, is 1$$" bitr-cut.txt && grep "loop:   a, was 0, is 2$$" bitr-cut.txt || \
-	  { echo "$@: bitr does not say where the loop is and that a pass writes i and a"; exit 1; }
+	grep -q "loop:   i, was 0, is 1$$" bitr-cut.txt && grep -q "loop:   a, was 0, is 2$$" bitr-cut.txt && grep "loop:   n$$" bitr-cut.txt || \
+	  { echo "$@: bitr does not say where the loop is, that a pass writes i and a, and that it reads n"; exit 1; }
 	./bitr tests/bitr-loop.btor2 -bmc 1000 -cut pc 0 > bitr-cut.txt; \
 	grep -q "at pc = 0 a pass writes 2 words" bitr-cut.txt && grep "none is, however often the loop is passed" bitr-cut.txt || \
 	  { echo "$@: with the lemma and the cut bitr does not say that no bad state is reached"; exit 1; }
@@ -1001,6 +1001,38 @@ cut: bitr selfie
 	./bitr bitr-cut.btor2 -k 1000 -over n 0 8 | grep ": count 0 of 256 worlds" || { echo "$@: with 8 bits the reference counts a bad world"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-loop.btor2 -bmc 1000 -cut pc 0 | grep "none is, however often the loop is passed" || \
 	  { echo "$@: bitr on mipster does not say that no bad state is reached"; exit 1; }
+
+# The same on a binary, from what bitr says alone: tests/bitr-loop.c is a loop of up to 2^64 passes. From the
+# report of -loops on rotor's model of it, the head of the loop, the two elements of the stack that a pass
+# writes, from 0 to 1 and from 0 to 2, and the one that it reads and that is not one value, the lemma that
+# the second is twice the first and the first at most the third is written as lines of the model, with the
+# nids and sorts that the model has for the program counter and the stack; with it and a cut at the head
+# no bad state is reached however often the loop is passed.
+cut-binary: bitr selfie rotor
+	./selfie -c tests/bitr-loop.c -o tests/bitr-loop.m > /dev/null && \
+	./rotor -l tests/bitr-loop.m - 0 $(model-options) -bytestoread 8 -riscuonly > /dev/null || exit 1; \
+	m=tests/bitr-loop-rotorized-riscuonly.btor2; \
+	./bitr $$m -l tests/bitr-loop.m -bmc 300 -loops core-0-pc > bitr-cut.txt; \
+	i=$$(sed -n 's/.*loop:   core-0-loaded-stack-segment\[\([0-9]*\)\], was 0, is 1$$/\1/p' bitr-cut.txt | head -1); \
+	a=$$(sed -n 's/.*loop:   core-0-loaded-stack-segment\[\([0-9]*\)\], was 0, is 2$$/\1/p' bitr-cut.txt | head -1); \
+	n=$$(sed -n 's/.*loop:   core-0-loaded-stack-segment\[\([0-9]*\)\]$$/\1/p' bitr-cut.txt | head -1); \
+	head=$$(awk '/loop: a path is at core-0-pc = / { h = $$0; sub(/.*core-0-pc = /, "", h); sub(/ .*/, "", h) } /, was 0, is 2$$/ { print h; exit }' bitr-cut.txt); \
+	[ -n "$$i" ] && [ -n "$$a" ] && [ -n "$$n" ] && [ -n "$$head" ] || \
+	  { echo "$@: bitr does not say the head of the loop ($$head) and the words it writes ($$i, $$a) and reads ($$n)"; exit 1; }; \
+	pc=$$(sed -n 's/^\([0-9]*\) state [0-9]* core-0-pc .*/\1/p' $$m); \
+	word=$$(sed -n 's/^[0-9]* state \([0-9]*\) core-0-pc .*/\1/p' $$m); \
+	stack=$$(sed -n 's/^\([0-9]*\) state [0-9]* core-0-loaded-stack-segment .*/\1/p' $$m); \
+	sort=$$(sed -n 's/^[0-9]* state \([0-9]*\) core-0-loaded-stack-segment .*/\1/p' $$m); \
+	index=$$(sed -n "s/^$$sort sort array \([0-9]*\) .*/\1/p" $$m); \
+	cp $$m bitr-cut.btor2; \
+	printf '90000 constd %s %s\n90001 eq 1 %s 90000\n90002 constd %s %s\n90003 constd %s %s\n90004 constd %s %s\n' \
+	  $$word $$head $$pc $$index $$a $$index $$i $$index $$n >> bitr-cut.btor2; \
+	printf '90005 read %s %s 90002\n90006 read %s %s 90003\n90007 read %s %s 90004\n90008 add %s 90006 90006\n90009 eq 1 90005 90008\n' \
+	  $$word $$stack $$word $$stack $$word $$stack $$word >> bitr-cut.btor2; \
+	printf '90010 ulte 1 90006 90007\n90011 and 1 90009 90010\n90012 not 1 90001\n90013 or 1 90012 90011\n90014 constraint 90013 a-is-twice-i-and-i-is-at-most-n\n' >> bitr-cut.btor2; \
+	./bitr bitr-cut.btor2 -l tests/bitr-loop.m -bmc 5000 -cut core-0-pc $$head | grep "none is, however often the loop is passed" || \
+	  { echo "$@: with the lemma from what -loops says and a cut at $$head bitr does not say that no bad state is reached"; exit 1; }; \
+	echo "$@: the loop is at core-0-pc = $$head, writes the stack at $$i and $$a, reads it at $$n, and with the lemma no bad state is reached"
 
 # The measure of a run is of the run and not of the build: bitr compiled by gcc and by selfie prints the
 # same three numbers, on the running example with and without the loop, on a formula, and on a model of a
@@ -1147,7 +1179,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals cut measure map yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals cut cut-binary measure map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1165,6 +1197,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) example
 	$(MAKE) goals
 	$(MAKE) cut
+	$(MAKE) cut-binary
 	$(MAKE) measure
 	$(MAKE) bit-length
 	$(MAKE) cdcl

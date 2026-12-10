@@ -556,6 +556,8 @@ So that a lemma can be guessed without reading addresses out of a trace of the e
 - **The three-level loop:** its three heads, each with the element of the stack that counts and the word of the heap that is compared.
 - **A recursion is said as well,** where a procedure is entered again, with the frame it wrote; that is no place for a cut as it is built.
 - **What had to be left out:** a path that forks is at its value again in the next step and has written nothing, which is no loop.
+- **Then what a pass reads.** Every step reads the instruction, the frame pointer, and every state that its own next value is a function of, so what is said is only what was read, not written, and is not one value in all worlds of the path: what is known needs no lemma. On `loop.c` that is one word, element 8181 of the stack, where `n` is; on the loop model it is `n`. Predicted was that word and no more than six.
+- **So the report is enough to write the lemma for the binary.** `make cut-binary` does it without a person: the head and the three elements from the report, the nids and sorts from the model, the lemma as 15 lines, and the cut proves it.
 
 ## Tried and taken out
 

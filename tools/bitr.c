@@ -369,6 +369,19 @@ uint64_t* arr_iw   = (uint64_t*) 0; // index width
 uint64_t* arr_ew   = (uint64_t*) 0; // element width
 
 uint64_t arr_count    = 0;
+
+// what a step of a path reads, for -loops: pairs of an array and an index,
+// or of 0 and the nid of a bit-vector state
+
+uint64_t logging_reads = 0; // the step at hand is logged
+
+uint64_t* read_log = (uint64_t*) 0;
+
+uint64_t READ_LOG = 512; // the most reads of a step that are logged
+
+uint64_t number_of_reads = 0;
+
+void log_read(uint64_t a, uint64_t index);
 uint64_t arr_capacity = 0;
 
 uint64_t* memo_array = (uint64_t*) 0; // reads done: array,
@@ -877,6 +890,8 @@ void      print_cut();
 
 uint64_t* new_history(uint64_t* parent, uint64_t* states, uint64_t steps);
 void      print_written(uint64_t* states, uint64_t* before);
+void      keep_reads(uint64_t first);
+void      print_read(uint64_t* history, uint64_t* before);
 void      report_loop(uint64_t p);
 void      print_lemmas();
 uint64_t  path_before_bound(uint64_t p);
@@ -3906,12 +3921,24 @@ void memo_rehash() {
   }
 }
 
+void log_read(uint64_t a, uint64_t index) {
+  if (number_of_reads < READ_LOG) {
+    *(read_log + 2 * number_of_reads)     = a;
+    *(read_log + 2 * number_of_reads + 1) = index;
+
+    number_of_reads = number_of_reads + 1;
+  }
+}
+
 uint64_t* arr_read(uint64_t a, uint64_t* index) {
   uint64_t index_is_constant;
   uint64_t skipping;
   uint64_t h;
   uint64_t e;
   uint64_t* r;
+
+  if (logging_reads)
+    log_read(a, (uint64_t) index);
 
   // writes at other constant indices are skipped
 
@@ -7403,8 +7430,12 @@ uint64_t sym_eval(uint64_t* line) {
   else
     measure_work = measure_work + 1;
 
-  if (op == OP_STATE)
+  if (op == OP_STATE) {
+    if (logging_reads)
+      log_read(0, nid);
+
     value = *(sym_states + nid);
+  }
   else if (op == OP_INPUT)
     value = (uint64_t) bv_fresh(width_of(line));
   else if (is_constant_op(op))
@@ -8198,7 +8229,7 @@ uint64_t* new_history(uint64_t* parent, uint64_t* states, uint64_t steps) {
   uint64_t* history;
   uint64_t* value;
 
-  history = smalloc(5 * sizeof(uint64_t));
+  history = smalloc(6 * sizeof(uint64_t));
 
   value = (uint64_t*) *(states + loops_slot);
 
@@ -8206,6 +8237,7 @@ uint64_t* new_history(uint64_t* parent, uint64_t* states, uint64_t steps) {
   *(history + 2) = (uint64_t) states;
   *(history + 3) = steps;
   *(history + 4) = 0;
+  *(history + 5) = 0;
 
   if (bv_is_constant(value))
     *(history + 1) = bv_value(value);
@@ -8260,6 +8292,157 @@ void print_written(uint64_t* states, uint64_t* before) {
 
     i = i + 1;
   }
+}
+
+void keep_reads(uint64_t first) {
+  uint64_t* reads;
+  uint64_t i;
+
+  // what the step that was just taken read is kept with the histories of
+  // the paths that it led to, the paths of the next frame from first on
+
+  reads = smalloc((2 * number_of_reads + 1) * sizeof(uint64_t));
+
+  *reads = number_of_reads;
+
+  i = 0;
+
+  while (i < 2 * number_of_reads) {
+    *(reads + 1 + i) = *(read_log + i);
+
+    i = i + 1;
+  }
+
+  while (first < number_of_next_paths) {
+    if (*(next_histories + first) != 0)
+      *((uint64_t*) *(next_histories + first) + 5) = (uint64_t) reads;
+
+    first = first + 1;
+  }
+}
+
+void print_read(uint64_t* history, uint64_t* before) {
+  uint64_t* states;
+  uint64_t* reads;
+  uint64_t* value;
+  uint64_t* index;
+  uint64_t* line;
+  uint64_t a;
+  uint64_t slot;
+  uint64_t i;
+  uint64_t j;
+  uint64_t known;
+  uint64_t said;
+  uint64_t first;
+  uint64_t number;
+
+  // the words that were read since before and not written, and are not one
+  // value in all worlds of the path: what a pass depends on that is not
+  // known, such as the bound of a loop. They are entered behind the words
+  // written, so that each is said once.
+
+  states = (uint64_t*) *(history + 2);
+
+  first = number_of_cut_words;
+
+  said = 0;
+
+  while (history != before) {
+    reads = (uint64_t*) *(history + 5);
+
+    number = 0;
+
+    if (reads != (uint64_t*) 0)
+      number = *reads;
+
+    i = 0;
+
+    while (i < number) {
+      a = *(reads + 1 + 2 * i);
+
+      index = (uint64_t*) 0;
+
+      known = 1;
+
+      if (a == 0) {
+        // a bit-vector state
+        slot = *(state_slots + *(reads + 2 + 2 * i));
+
+        value = (uint64_t*) *(states + slot);
+
+        if (slot == loops_slot)
+          known = 0;
+        else if (not(is_bitvector(get_sid(line_of_nid(*(slot_nids + slot))))))
+          // an array state as a whole: its elements are read one by one
+          known = 0;
+      } else {
+        index = (uint64_t*) *(reads + 2 + 2 * i);
+
+        // the state that the array is: at the bottom of its writes
+
+        while (*(arr_kind + a) != ARR_BASE) {
+          if (*(arr_kind + a) == ARR_WRITE)
+            a = *(arr_x + a);
+          else
+            a = *(arr_y + a);
+        }
+
+        slot = 0;
+
+        if (*(arr_y + a) == 2)
+          // an array of values that is no state
+          known = 0;
+        else if (not(bv_is_constant(index)))
+          known = 0;
+        else {
+          line = (uint64_t*) *(arr_x + a);
+
+          slot = *(state_slots + get_nid(line));
+
+          value = arr_read(*(states + slot), index);
+        }
+      }
+
+      if (known)
+        if (bv_is_constant(value))
+          known = 0;
+
+      j = 0;
+
+      while (j < number_of_cut_words) {
+        if (*(cut_slots + j) == slot)
+          if (*(cut_indices + j) == (uint64_t) index)
+            known = 0;
+
+        j = j + 1;
+      }
+
+      if (known)
+        if (number_of_cut_words < CUT_WORDS) {
+          *(cut_slots + number_of_cut_words)   = slot;
+          *(cut_indices + number_of_cut_words) = (uint64_t) index;
+
+          number_of_cut_words = number_of_cut_words + 1;
+
+          if (said == 0) {
+            printf("%s: loop: and read, of what is not one value and was not written,\n", selfie_name);
+
+            said = 1;
+          }
+
+          if (index == (uint64_t*) 0)
+            printf("%s: loop:   %s\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))));
+          else
+            printf("%s: loop:   %s[%lu]\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))), bv_value(index));
+        }
+
+      i = i + 1;
+    }
+
+    history = (uint64_t*) *history;
+  }
+
+  number_of_cut_words = first;
 }
 
 void report_loop(uint64_t p) {
@@ -8325,6 +8508,8 @@ void report_loop(uint64_t p) {
         loops_name, value, value, *(history + 3) - *(before + 3));
 
       print_written(states, (uint64_t*) *(before + 2));
+
+      print_read(history, before);
 
       if (i == 0)
         printf("%s: loop:   and more, at an index that is not one value, or in a state that was joined\n", selfie_name);
@@ -9322,6 +9507,8 @@ uint64_t bmc() {
 
     loops_said = zmalloc(LOOPS * sizeof(uint64_t));
 
+    read_log = zmalloc(2 * READ_LOG * sizeof(uint64_t));
+
     *path_histories = (uint64_t) new_history((uint64_t*) 0, (uint64_t*) *path_states, 0);
   }
 
@@ -9369,9 +9556,21 @@ uint64_t bmc() {
         guard = path_before_bound(p);
 
         if (guard != AIG_FALSE) {
+          if (loops_name != (char*) 0) {
+            number_of_reads = 0;
+
+            logging_reads = 1;
+          }
+
           n = path_step(guard, (uint64_t*) *(path_states + p), *(path_steps + p), (uint64_t*) *(path_cases + p));
 
           cut_step = 0;
+
+          if (logging_reads) {
+            logging_reads = 0;
+
+            keep_reads(cut_next_paths);
+          }
 
           found = found + n;
 
