@@ -10,7 +10,7 @@ One section per day: what was done, each step as prediction against outcome, and
 
 | step | predicted | outcome |
 | --- | --- | --- |
-| baseline on HWMCC'24, bound 50, 60 s | `btormc` answers ≥ 60% of 264; bitr `-no fork` about half of that; bitr with `fork` < 10%; equal depths | `btormc` 60%, holds; `-no fork` 22%, refuted; `fork` 12%, refuted narrowly; no depth disagrees, holds. Pono 56%, AVR 55%, rIC3 word-level 41% so far. Bitr takes 3 times `btormc`'s time where both answer |
+| baseline on HWMCC'24, bound 50, 60 s | `btormc` answers ≥ 60% of 264; bitr `-no fork` about half of that; bitr with `fork` < 10%; equal depths | `btormc` 60%, holds; `-no fork` 22%, refuted; `fork` 12%, refuted narrowly; no depth disagrees, holds. Of 264: `btormc` 60%, AVR 55%, Pono 53%, rIC3 bit-level 50%, rIC3 word-level 44%; rIC3 too fails on the 32-bit arrays. Bitr takes 3 times `btormc`'s time where both answer |
 | baseline on the SAT formulas, 60 s | kissat answers ≥ 3 times what the loop answers | refuted: 32 against 19 of 188, 1.7 times; the loop proves 4 small formulas that kissat does not answer in 60 s, one not in 110 s |
 | the earlier frames told to later questions | conflicts halve on `anderson.3` | refuted: a third fewer there, none fewer on five other models; dropped |
 | `block`, a blocking literal per watch | ≥ 25% less time on `anderson.3` and its hardest formula | refuted: 11% and 20% less time, work 2.4 times less; taken out (`2238001`, reverted) |
