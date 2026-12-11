@@ -2943,17 +2943,20 @@ uint64_t bv_hash(uint64_t* bv) {
   uint64_t h;
   uint64_t i;
 
+  // every literal is multiplied, the last one too, and the high half is
+  // added to the low half, which is the part of the hash the table uses
+
   w = *bv;
   h = w;
   i = 0;
 
   while (i < w) {
-    h = h * 1099511628211 + bv_lit(bv, i);
+    h = (h + bv_lit(bv, i)) * 1099511628211;
 
     i = i + 1;
   }
 
-  return (h / 65536) % bv_table_size;
+  return (h + h / 4294967296) % bv_table_size;
 }
 
 uint64_t bv_equal(uint64_t* a, uint64_t* b) {
