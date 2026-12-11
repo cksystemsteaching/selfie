@@ -765,6 +765,14 @@ uint64_t* literal_occurs = (uint64_t*) 0; // per literal: whether it occurs in a
 
 void bump(uint64_t variable);
 
+uint64_t heap_before(uint64_t a, uint64_t b);
+void     heap_place(uint64_t i, uint64_t variable);
+void     heap_up(uint64_t i);
+void     heap_down(uint64_t i);
+void     heap_insert(uint64_t variable);
+void     heap_pop();
+void     heap_make();
+
 uint64_t estimate();
 
 // the estimate of a region: the literal to make true first, for the
@@ -788,6 +796,15 @@ uint64_t estimate_jumps    = 1; // switch jump: go back to where a learned claus
 uint64_t* variable_activities = (uint64_t*) 0; // per variable: how much learned clauses name it, the recent ones more
 
 uint64_t activity_increment = 1;
+
+// the variables by activity, the most active first and among equal ones
+// the first, so that the top is the variable the scan of all would give;
+// an assigned variable stays in the heap until it is at the top
+
+uint64_t* heap_variables = (uint64_t*) 0; // the heap, from 0 on
+uint64_t* heap_positions = (uint64_t*) 0; // per variable: its position in the heap plus 1, 0 if not in it
+
+uint64_t heap_size = 0;
 
 uint64_t empty_since_restart = 0;  // regions found empty since the loop began again
 uint64_t restart_limit       = 32; // and how many of them make it begin again
@@ -5182,6 +5199,9 @@ void reset_formula(uint64_t variables) {
 
     variable_activities = zmalloc(variables * sizeof(uint64_t));
 
+    heap_variables = smalloc(variables * sizeof(uint64_t));
+    heap_positions = zmalloc(variables * sizeof(uint64_t));
+
     level_stamps = zmalloc((variables + 1) * sizeof(uint64_t));
 
     seen_stack = smalloc(variables * sizeof(uint64_t));
@@ -5212,6 +5232,8 @@ void reset_formula(uint64_t variables) {
 
       *(variable_activities + i) = 0;
 
+      *(heap_positions + i) = 0;
+
       *(level_stamps + i) = 0;
 
       *(watch_sizes + 2 * i)     = 0;
@@ -5226,6 +5248,18 @@ void reset_formula(uint64_t variables) {
   trail_size  = 0;
   trail_level = 0;
   propagated  = 0;
+
+  // all activities are zero: the heap is the variables in order
+
+  heap_size = 0;
+
+  i = 0;
+
+  while (i < variables) {
+    heap_insert(i);
+
+    i = i + 1;
+  }
 
   if (clause_capacity == 0) {
     clause_capacity  = 1024;
@@ -5424,6 +5458,9 @@ void unassign_to(uint64_t mark) {
     *(variable_phases + literal_variable(*(trail + trail_size))) = *(variable_values + literal_variable(*(trail + trail_size)));
 
     *(variable_values + literal_variable(*(trail + trail_size))) = VALUE_OPEN;
+
+    if (*(heap_positions + literal_variable(*(trail + trail_size))) == 0)
+      heap_insert(literal_variable(*(trail + trail_size)));
   }
 
   if (trail_size == 0)
@@ -6985,6 +7022,9 @@ void bump(uint64_t variable) {
 
   *(variable_activities + variable) = *(variable_activities + variable) + activity_increment;
 
+  if (*(heap_positions + variable) != 0)
+    heap_up(*(heap_positions + variable) - 1);
+
   if (*(variable_activities + variable) > two_to_the_power_of(60)) {
     v = 0;
 
@@ -6995,6 +7035,110 @@ void bump(uint64_t variable) {
     }
 
     activity_increment = activity_increment / two_to_the_power_of(30) + 1;
+
+    // halving makes activities equal that were not: the order is made again
+
+    heap_make();
+  }
+}
+
+uint64_t heap_before(uint64_t a, uint64_t b) {
+  // whether variable a comes before variable b: more activity, or as much and a lower number
+
+  if (*(variable_activities + a) > *(variable_activities + b))
+    return 1;
+  else if (*(variable_activities + a) == *(variable_activities + b))
+    return a < b;
+  else
+    return 0;
+}
+
+void heap_place(uint64_t i, uint64_t variable) {
+  *(heap_variables + i) = variable;
+
+  *(heap_positions + variable) = i + 1;
+}
+
+void heap_up(uint64_t i) {
+  uint64_t variable;
+  uint64_t parent;
+
+  variable = *(heap_variables + i);
+
+  while (i > 0) {
+    parent = (i - 1) / 2;
+
+    if (heap_before(variable, *(heap_variables + parent))) {
+      heap_place(i, *(heap_variables + parent));
+
+      i = parent;
+    } else {
+      heap_place(i, variable);
+
+      return;
+    }
+  }
+
+  heap_place(0, variable);
+}
+
+void heap_down(uint64_t i) {
+  uint64_t variable;
+  uint64_t child;
+
+  variable = *(heap_variables + i);
+
+  child = 2 * i + 1;
+
+  while (child < heap_size) {
+    if (child + 1 < heap_size)
+      if (heap_before(*(heap_variables + child + 1), *(heap_variables + child)))
+        child = child + 1;
+
+    if (heap_before(*(heap_variables + child), variable)) {
+      heap_place(i, *(heap_variables + child));
+
+      i = child;
+
+      child = 2 * i + 1;
+    } else
+      child = heap_size;
+  }
+
+  heap_place(i, variable);
+}
+
+void heap_insert(uint64_t variable) {
+  heap_size = heap_size + 1;
+
+  heap_place(heap_size - 1, variable);
+
+  heap_up(heap_size - 1);
+}
+
+void heap_pop() {
+  // the top leaves the heap
+
+  *(heap_positions + *heap_variables) = 0;
+
+  heap_size = heap_size - 1;
+
+  if (heap_size > 0) {
+    heap_place(0, *(heap_variables + heap_size));
+
+    heap_down(0);
+  }
+}
+
+void heap_make() {
+  uint64_t i;
+
+  i = heap_size / 2;
+
+  while (i > 0) {
+    i = i - 1;
+
+    heap_down(i);
   }
 }
 
@@ -7017,6 +7161,22 @@ uint64_t estimate() {
     if (clauses_visited > BRANCH_WORK)
       // counting does not begin again: the order from here on
       branching = 0;
+
+  if (branching) {
+    // the open variable of most activity is the top of the heap, once the
+    // assigned variables above it are dropped
+
+    while (*(variable_values + *heap_variables) != VALUE_OPEN)
+      heap_pop();
+
+    best = *heap_variables;
+
+    if (estimate_phases)
+      if (*(variable_phases + best) == VALUE_FALSE)
+        return 2 * best + 1;
+
+    return 2 * best;
+  }
 
   best = number_of_variables;
 
