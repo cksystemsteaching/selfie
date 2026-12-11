@@ -21,3 +21,12 @@ One section per day: what was done, each step as prediction against outcome, and
 
 1. *Arrays with an index of 32 bits* (75 models that bitr cannot start): an array that nothing was written to is kept as its reads, one value each, equal where their indices are, instead of all its elements. That changes how the bit blaster keeps arrays, the core, and is for ck to say go to; until then it is not started.
 2. *Time* (130 models out of time, 3 times `btormc` where both answer): the loop's time on these models is in questions that share all but one frame of the unrolling and are each asked from an empty formula. The cheapest experiment first: how many of the clauses learned for one frame are about gates that the next frame's formula has as well, and would be true there.
+
+**Evening: what one frame learns, kept for the next.** Measured outside bitr first: CaDiCaL 1.7.3 on bitr's own questions, written with the variables numbered by the gates of the graph, once frame by frame and once in a row with the bad state of each frame an assumption.
+
+| step | predicted | outcome |
+| --- | --- | --- |
+| in a row on `anderson.3` | at most half the conflicts and half the time | refuted: two thirds of the conflicts, half the time; on a model of 48 frames a 17th of the time |
+| in a row on the 24 models bitr `-no fork` answers in more than 10 s | at most a third of the time in total | holds: 229 s against 863 s, 27%; 9% in the median; 22 of the 24 ask the loop at all |
+
+Part of the gain is what was learned, part is that the formula is read once and not once a frame; bitr does both a frame. So the next switch is incremental questions in the loop: clauses of gates added as the cone grows, the bad state of a frame an assumption, learned clauses kept. Margin, stated before it is built: half of bitr's time with `-no fork` on these 22 models, and no instance of the yardstick slower by more than a tenth.
