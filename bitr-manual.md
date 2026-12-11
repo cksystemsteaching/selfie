@@ -4,7 +4,7 @@ The reference for `tools/bitr.c`: its commands, what its switches do beyond what
 
 ## Commands
 
-Bitr is one file, `tools/bitr.c`: a parser of BTOR2 with bit vectors of at most 64 bits, which makes the lines of the operators that rotor does not write from those that it does, a simulator, a bit blaster, the *reference*, which runs the simulator on every world and is the specification of every count, the loop on formulas, the bounded model checker, which is the loop on a model, and the identity check, that one model undoes another on all states. There is no other solver.
+Bitr is one file, `tools/bitr.c`: a parser of BTOR2 with bit vectors of at most 64 bits and arrays of bit vectors, which makes the lines of the operators that rotor does not write from those that it does, a simulator, a bit blaster, the *reference*, which runs the simulator on every world and is the specification of every count, the loop on formulas, the bounded model checker, which is the loop on a model, and the identity check, that one model undoes another on all states. There is no other solver.
 
 ```
 bitr model.btor2 [ -l binary ] [ -i file ] [ -k steps ] [ -p ]                          simulate

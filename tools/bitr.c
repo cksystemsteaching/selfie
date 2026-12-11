@@ -1800,6 +1800,12 @@ void parse_model() {
           arg2 = line_of_token(scan_token());
           arg3 = line_of_token(scan_token());
 
+          if (or(is_bitvector(arg2) == 0, is_bitvector(arg3) == 0)) {
+            printf("%s: arrays of arrays are not supported, in line %lu\n", selfie_name, nid);
+
+            exit(EXITCODE_SYSTEMERROR);
+          }
+
           comment = scan_comment();
 
           line = new_array(arg2, arg3, comment);
