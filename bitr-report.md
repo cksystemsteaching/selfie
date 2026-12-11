@@ -11,9 +11,9 @@ One section per day: what was done, each step as prediction against outcome, and
 | step | predicted | outcome |
 | --- | --- | --- |
 | baseline on HWMCC'24, bound 50, 60 s | `btormc` answers ≥ 60% of 264; bitr `-no fork` about half of that; bitr with `fork` < 10%; equal depths | running |
-| baseline on the SAT formulas, 60 s | kissat answers ≥ 3 times what the loop answers | running; so far 28 against 18 of 172, both far from 3 times apart |
+| baseline on the SAT formulas, 60 s | kissat answers ≥ 3 times what the loop answers | refuted: 32 against 19 of 188, 1.7 times; the loop proves 4 small formulas that kissat does not answer in 60 s, one not in 110 s |
 | the earlier frames told to later questions | conflicts halve on `anderson.3` | refuted: a third fewer there, none fewer on five other models; dropped |
-| `block`, a blocking literal per watch | ≥ 25% less time on `anderson.3` and its hardest formula | work 2.4 times less, instructions 10% and 16% less; time to be measured on an idle machine; not in the repository yet |
+| `block`, a blocking literal per watch | ≥ 25% less time on `anderson.3` and its hardest formula | refuted: 11% and 20% less time, work 2.4 times less; taken out (`2238001`, reverted) |
 
 **What the first model says.** On `anderson.3` all checkers find the bad state at depth 14: rIC3 in 1.3 s, AVR in 1.2 to 2.4, `btormc` in 3.2, Pono in 3.9, bitr `-no fork` in 11. With `fork` bitr has no answer at bound 4: in a circuit every state of one bit is a choice between two constants, and paths go from 6 to 111 to 6,292 in three steps. Bitr's time is the loop, 72% in `propagate`; each question starts from an empty formula, and the questions of consecutive frames share all but one frame.
 
