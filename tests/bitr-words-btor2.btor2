@@ -1,0 +1,24 @@
+; the operators of BTOR2 that rotor does not write, which bitr reads as
+; operators that it does: an open byte x is bad if its low four bits are
+; all set (redand), its two high bits are clear (redor, negated), and its
+; bits 5 and 4 differ (redxor), so x is 31 or 47; also ones, xnor, and a
+; symbol after the operands; make words
+1 sort bitvec 1 ; Boolean
+2 sort bitvec 8 ; byte
+3 sort bitvec 4
+4 sort bitvec 2
+10 ones 2 ; 255
+20 state 2 x ; open
+21 next 2 20 20 ; x stays
+30 slice 3 20 3 0 low
+31 redand 1 30 ; low four bits all set
+32 slice 4 20 7 6
+33 redor 1 32 ; a high bit set
+34 slice 4 20 5 4
+35 redxor 1 34 ; bits 5 and 4 differ
+36 xnor 2 20 10 ; x xnor ones is x
+37 eq 1 36 20 ; always true
+40 and 1 31 -33
+41 and 1 40 35
+42 and 1 41 37 bad-x
+50 bad 42 x-is-31-or-47 ; the byte is bad
