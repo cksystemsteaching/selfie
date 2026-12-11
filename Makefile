@@ -985,6 +985,8 @@ cut: bitr selfie
 	grep -q "loop: a path is at pc = 0 (0x0) again, 2 instructions after it was there" bitr-cut.txt && \
 	grep -q "loop:   i, was 0, is 1$$" bitr-cut.txt && grep -q "loop:   a, was 0, is 2$$" bitr-cut.txt && grep "loop:   n$$" bitr-cut.txt || \
 	  { echo "$@: bitr does not say where the loop is, that a pass writes i and a, and that it reads n"; exit 1; }
+	grep -q "loop: a path is at pc = 0 (0x0) once more" bitr-cut.txt && grep -q "loop:   i, was 1, is 2$$" bitr-cut.txt && grep "loop:   a, was 2, is 4$$" bitr-cut.txt || \
+	  { echo "$@: bitr does not say what a second pass writes"; exit 1; }
 	./bitr tests/bitr-loop.btor2 -bmc 1000 -cut pc 0 > bitr-cut.txt; \
 	grep -q "at pc = 0 a pass writes 2 words" bitr-cut.txt && grep "none is, however often the loop is passed" bitr-cut.txt || \
 	  { echo "$@: with the lemma and the cut bitr does not say that no bad state is reached"; exit 1; }
@@ -997,8 +999,9 @@ cut: bitr selfie
 	grep "the lemmas are not kept by the loop at pc = 0" bitr-cut.txt || \
 	  { echo "$@: a lemma that a pass does not keep is not said to be that, from i = 1"; exit 1; }
 	sed 's/^93 and 1 91 92/93 and 1 92 92/' tests/bitr-loop.btor2 > bitr-cut.btor2; \
-	./bitr bitr-cut.btor2 -bmc 1000 -cut pc 0 | grep "the lemmas allow a state at pc = 0 from which a bad state is reached" || \
-	  { echo "$@: a lemma that says too little is not said to"; exit 1; }
+	./bitr bitr-cut.btor2 -bmc 1000 -cut pc 0 > bitr-cut.txt; \
+	grep -q "state i = [0-9]*$$" bitr-cut.txt && grep "the lemmas allow a state at pc = 0 from which a bad state is reached" bitr-cut.txt || \
+	  { echo "$@: a lemma that says too little is not said to, with the state that it allows"; exit 1; }
 	sed 's/^2 sort bitvec 32/2 sort bitvec 8/' tests/bitr-loop.btor2 > bitr-cut.btor2; \
 	./bitr bitr-cut.btor2 -k 1000 -over n 0 8 | grep ": count 0 of 256 worlds" || { echo "$@: with 8 bits the reference counts a bad world"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-loop.btor2 -bmc 1000 -cut pc 0 | grep "none is, however often the loop is passed" || \
@@ -1006,6 +1009,8 @@ cut: bitr selfie
 	./bitr tests/bitr-loops.btor2 -bmc 40 -loops pc > bitr-cut.txt; \
 	grep -q "loop: a path is at pc = 0 (0x0) again" bitr-cut.txt && grep "loop: a path is at pc = 2 (0x2) again" bitr-cut.txt || \
 	  { echo "$@: bitr does not say where the two loops are"; exit 1; }
+	[ $$(sed -n '/pc = 2 (0x2) again/,/loop: a path/p' bitr-cut.txt | grep -c "loop:   n$$") = 0 ] || \
+	  { echo "$@: the inner loop is said to read n, which it does not"; exit 1; }
 	./bitr tests/bitr-loops.btor2 -bmc 300 -cut pc 0 | grep "paths are at the bound" || \
 	  { echo "$@: a cut at the head of the outer loop alone decides the loop in it"; exit 1; }
 	./bitr tests/bitr-loops.btor2 -bmc 1000 -cut pc 0 -cut pc 2 > bitr-cut.txt; \

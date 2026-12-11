@@ -381,7 +381,10 @@ uint64_t READ_LOG = 512; // the most reads of a step that are logged
 
 uint64_t number_of_reads = 0;
 
+uint64_t read_first = 0; // the first read of the next value that is being evaluated
+
 void log_read(uint64_t a, uint64_t index);
+void forget_reads(uint64_t nid);
 uint64_t arr_capacity = 0;
 
 uint64_t* memo_array = (uint64_t*) 0; // reads done: array,
@@ -885,6 +888,7 @@ uint64_t  at_cut(uint64_t* states);
 uint64_t  cut_writes(uint64_t* states, uint64_t* before, uint64_t adding);
 uint64_t* cut_havoc(uint64_t* states);
 void      cut_arrival(uint64_t p);
+void      print_supposed();
 void      check_kept(uint64_t* line, uint64_t guard);
 void      print_cut();
 
@@ -1066,7 +1070,8 @@ uint64_t* next_histories = (uint64_t*) 0; // the same for the paths of the next 
 
 uint64_t* frame_history = (uint64_t*) 0; // of the path that takes a step
 
-uint64_t* loops_said = (uint64_t*) 0; // the values that were said
+uint64_t* loops_said  = (uint64_t*) 0; // the values that were said
+uint64_t* loops_twice = (uint64_t*) 0; // per value said: a second pass was said as well
 
 uint64_t LOOPS = 256; // the most values that are said
 
@@ -3954,12 +3959,52 @@ void memo_rehash() {
 }
 
 void log_read(uint64_t a, uint64_t index) {
+  uint64_t i;
+
+  if (a == 0) {
+    // a bit-vector state: once for the next value that is being evaluated
+    i = read_first;
+
+    while (i < number_of_reads) {
+      if (*(read_log + 2 * i) == 0)
+        if (*(read_log + 2 * i + 1) == index)
+          return;
+
+      i = i + 1;
+    }
+  }
+
   if (number_of_reads < READ_LOG) {
     *(read_log + 2 * number_of_reads)     = a;
     *(read_log + 2 * number_of_reads + 1) = index;
 
     number_of_reads = number_of_reads + 1;
   }
+}
+
+void forget_reads(uint64_t nid) {
+  uint64_t i;
+  uint64_t kept;
+
+  // a state whose next value is the state itself was looked at and not
+  // read: its reads for that next value are taken out of the log again
+
+  kept = read_first;
+
+  i = read_first;
+
+  while (i < number_of_reads) {
+    if (or(*(read_log + 2 * i) != 0, *(read_log + 2 * i + 1) != nid)) {
+      *(read_log + 2 * kept)     = *(read_log + 2 * i);
+      *(read_log + 2 * kept + 1) = *(read_log + 2 * i + 1);
+
+      kept = kept + 1;
+    }
+
+    i = i + 1;
+  }
+
+  number_of_reads = kept;
 }
 
 uint64_t* arr_read(uint64_t a, uint64_t* index) {
@@ -7451,6 +7496,10 @@ uint64_t sym_eval(uint64_t* line) {
 
   nid = get_nid(line);
 
+  if (logging_reads)
+    if (get_op(line) == OP_STATE)
+      log_read(0, nid);
+
   if (*(sym_stamps + nid) == sym_frame)
     return *(sym_values + nid);
 
@@ -7462,12 +7511,8 @@ uint64_t sym_eval(uint64_t* line) {
   else
     measure_work = measure_work + 1;
 
-  if (op == OP_STATE) {
-    if (logging_reads)
-      log_read(0, nid);
-
+  if (op == OP_STATE)
     value = *(sym_states + nid);
-  }
   else if (op == OP_INPUT)
     value = (uint64_t) bv_fresh(width_of(line));
   else if (is_constant_op(op))
@@ -8478,6 +8523,7 @@ void print_read(uint64_t* history, uint64_t* before) {
 }
 
 void report_loop(uint64_t p) {
+  uint64_t said;
   uint64_t* history;
   uint64_t* before;
   uint64_t* states;
@@ -8513,24 +8559,35 @@ void report_loop(uint64_t p) {
     if (*(before + 1) == value) {
       *(history + 4) = 1;
 
-      // said only where the path was not at a value again the step before,
-      // which is the first of the values of a loop, and only once
+      // once for a value, and once more for a pass after that, which tells
+      // apart what one pass does not: twice from plus one
 
-      if (*history != 0)
-        if (*((uint64_t*) *history + 4))
-          return;
+      said = 0;
 
       i = 0;
 
       while (i < number_of_loops) {
-        if (*(loops_said + i) == value)
-          return;
+        if (*(loops_said + i) == value) {
+          if (*(loops_twice + i))
+            return;
+
+          said = i + 1;
+        }
 
         i = i + 1;
       }
 
-      if (number_of_loops == LOOPS)
-        return;
+      if (said == 0) {
+        // said first only where the path was not at a value again the step
+        // before, which is the first of the values of a loop
+
+        if (*history != 0)
+          if (*((uint64_t*) *history + 4))
+            return;
+
+        if (number_of_loops == LOOPS)
+          return;
+      }
 
       states = (uint64_t*) *(history + 2);
 
@@ -8540,15 +8597,22 @@ void report_loop(uint64_t p) {
 
       if (i)
         if (number_of_cut_words == 0)
-          // nothing was written: the path did not go anywhere, as where it forks
+          // nothing was written: the path did not go anywhere
           return;
 
-      *(loops_said + number_of_loops) = value;
+      if (said == 0) {
+        *(loops_said + number_of_loops) = value;
 
-      number_of_loops = number_of_loops + 1;
+        number_of_loops = number_of_loops + 1;
 
-      printf("%s: loop: a path is at %s = %lu (0x%lX) again, %lu instructions after it was there, and wrote\n", selfie_name,
-        loops_name, value, value, *(history + 3) - *(before + 3));
+        printf("%s: loop: a path is at %s = %lu (0x%lX) again, %lu instructions after it was there, and wrote\n", selfie_name,
+          loops_name, value, value, *(history + 3) - *(before + 3));
+      } else {
+        *(loops_twice + said - 1) = 1;
+
+        printf("%s: loop: a path is at %s = %lu (0x%lX) once more, %lu instructions after it was there, and wrote\n", selfie_name,
+          loops_name, value, value, *(history + 3) - *(before + 3));
+      }
 
       print_written(states, (uint64_t*) *(before + 2));
 
@@ -8869,14 +8933,46 @@ void cut_arrival(uint64_t p) {
   store_cut();
 }
 
-void check_kept(uint64_t* line, uint64_t guard) {
-  uint64_t violated;
+void print_supposed() {
   uint64_t i;
   uint64_t slot;
   uint64_t n;
   uint64_t* slots;
   uint64_t* indices;
   uint64_t* words;
+
+  // the state that the lemmas allowed and that the paths at hand went on
+  // from, by the words that were supposed at its cut, in the world found
+
+  if (cut_origin == 0)
+    return;
+
+  slots   = (uint64_t*) *(cuts_slots + cut_origin - 1);
+  indices = (uint64_t*) *(cuts_indices + cut_origin - 1);
+  words   = (uint64_t*) *(cuts_words + cut_origin - 1);
+
+  n = *(cuts_count + cut_origin - 1);
+
+  if (cut_origin - 1 == current_cut)
+    n = number_of_cut_words;
+
+  i = 0;
+
+  while (i < n) {
+    slot = *(slots + i);
+
+    if (*(indices + i) == 0)
+      printf("%s: state %s = %lu\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))), bv_model((uint64_t*) *(words + i)));
+    else
+      printf("%s: state %s[%lu] = %lu\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))),
+        bv_value((uint64_t*) *(indices + i)), bv_model((uint64_t*) *(words + i)));
+
+    i = i + 1;
+  }
+}
+
+void check_kept(uint64_t* line, uint64_t guard) {
+  uint64_t violated;
 
   // after a pass from any state that the lemmas allow: a state in which a
   // lemma does not hold again says that the lemmas are not kept, and is
@@ -8896,28 +8992,7 @@ void check_kept(uint64_t* line, uint64_t guard) {
       printf("%s: lemma %s is not kept by a pass from %s = %lu, beginning with\n", selfie_name, (char*) get_arg2(line),
         cut_name, *(cuts_value + cut_origin - 1));
 
-      slots   = (uint64_t*) *(cuts_slots + cut_origin - 1);
-      indices = (uint64_t*) *(cuts_indices + cut_origin - 1);
-      words   = (uint64_t*) *(cuts_words + cut_origin - 1);
-
-      n = *(cuts_count + cut_origin - 1);
-
-      if (cut_origin - 1 == current_cut)
-        n = number_of_cut_words;
-
-      i = 0;
-
-      while (i < n) {
-        slot = *(slots + i);
-
-        if (*(indices + i) == 0)
-          printf("%s: state %s = %lu\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))), bv_model((uint64_t*) *(words + i)));
-        else
-          printf("%s: state %s[%lu] = %lu\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))),
-            bv_value((uint64_t*) *(indices + i)), bv_model((uint64_t*) *(words + i)));
-
-        i = i + 1;
-      }
+      print_supposed();
     }
 }
 
@@ -9352,6 +9427,8 @@ void path_successors(uint64_t guard, uint64_t* states) {
       if (get_op(line) == OP_NEXT) {
         slot = *(state_slots + get_nid(get_arg1(line)));
 
+        read_first = number_of_reads;
+
         number_of_cases = 0;
 
         if (and(path_forks, is_bitvector(get_sid(line)))) {
@@ -9394,11 +9471,16 @@ void path_successors(uint64_t guard, uint64_t* states) {
 
           if (value != *(states + slot))
             changed = 1;
+          else if (logging_reads)
+            // the state stays as it is: it was not read for its next value
+            forget_reads(get_nid(get_arg1(line)));
         }
       }
 
     nid = next_nid(nid);
   }
+
+  read_first = 0;
 
   keep_states(successor, states);
 
@@ -9602,7 +9684,9 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
 
       cut_from = *(cuts_value + cut_origin - 1);
 
-      printf("%s: this bad state is reached from a state that the lemmas allow at %s = %lu, maybe by no run\n", selfie_name, cut_name, cut_from);
+      printf("%s: this bad state is reached from a state that the lemmas allow at %s = %lu, maybe by no run:\n", selfie_name, cut_name, cut_from);
+
+      print_supposed();
 
       // it is no witness, and the path is at an end
       measure_work = measure_work + aig_ands - gates;
@@ -9700,7 +9784,8 @@ uint64_t bmc() {
     cut_slots   = zmalloc(CUT_WORDS * sizeof(uint64_t));
     cut_indices = zmalloc(CUT_WORDS * sizeof(uint64_t));
 
-    loops_said = zmalloc(LOOPS * sizeof(uint64_t));
+    loops_said  = zmalloc(LOOPS * sizeof(uint64_t));
+    loops_twice = zmalloc(LOOPS * sizeof(uint64_t));
 
     read_log = zmalloc(2 * READ_LOG * sizeof(uint64_t));
 
