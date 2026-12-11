@@ -5187,41 +5187,46 @@ void reset_formula(uint64_t variables) {
   number_of_variables = variables;
 
   if (variables > variable_capacity) {
-    variable_capacity = variables;
+    // twice as much as before, since what was made before is not given back
 
-    watch_lists      = zmalloc(2 * variables * sizeof(uint64_t));
-    watch_sizes      = zmalloc(2 * variables * sizeof(uint64_t));
-    watch_capacities = zmalloc(2 * variables * sizeof(uint64_t));
+    variable_capacity = 2 * variable_capacity;
 
-    variable_values  = zmalloc(variables * sizeof(uint64_t));
-    variable_levels  = zmalloc(variables * sizeof(uint64_t));
-    variable_reasons = zmalloc(variables * sizeof(uint64_t));
-    variable_seen    = zmalloc(variables * sizeof(uint64_t));
-    variable_phases  = zmalloc(variables * sizeof(uint64_t));
+    if (variables > variable_capacity)
+      variable_capacity = variables;
 
-    variable_activities = zmalloc(variables * sizeof(uint64_t));
+    watch_lists      = zmalloc(2 * variable_capacity * sizeof(uint64_t));
+    watch_sizes      = zmalloc(2 * variable_capacity * sizeof(uint64_t));
+    watch_capacities = zmalloc(2 * variable_capacity * sizeof(uint64_t));
 
-    heap_variables = smalloc(variables * sizeof(uint64_t));
-    heap_positions = zmalloc(variables * sizeof(uint64_t));
+    variable_values  = zmalloc(variable_capacity * sizeof(uint64_t));
+    variable_levels  = zmalloc(variable_capacity * sizeof(uint64_t));
+    variable_reasons = zmalloc(variable_capacity * sizeof(uint64_t));
+    variable_seen    = zmalloc(variable_capacity * sizeof(uint64_t));
+    variable_phases  = zmalloc(variable_capacity * sizeof(uint64_t));
 
-    level_stamps = zmalloc((variables + 1) * sizeof(uint64_t));
+    variable_activities = zmalloc(variable_capacity * sizeof(uint64_t));
 
-    seen_stack = smalloc(variables * sizeof(uint64_t));
+    heap_variables = smalloc(variable_capacity * sizeof(uint64_t));
+    heap_positions = zmalloc(variable_capacity * sizeof(uint64_t));
 
-    learned_from = smalloc((variables + 1) * sizeof(uint64_t));
-    learned    = smalloc((variables + 1) * sizeof(uint64_t));
+    level_stamps = zmalloc((variable_capacity + 1) * sizeof(uint64_t));
 
-    model_values   = zmalloc(variables * sizeof(uint64_t));
-    literal_occurs = zmalloc(2 * variables * sizeof(uint64_t));
+    seen_stack = smalloc(variable_capacity * sizeof(uint64_t));
 
-    trail = smalloc(variables * sizeof(uint64_t));
+    learned_from = smalloc((variable_capacity + 1) * sizeof(uint64_t));
+    learned    = smalloc((variable_capacity + 1) * sizeof(uint64_t));
 
-    ledger_empty     = zmalloc((variables + 1) * sizeof(uint64_t));
-    ledger_full      = zmalloc((variables + 1) * sizeof(uint64_t));
-    ledger_propagate = zmalloc((variables + 1) * sizeof(uint64_t));
-    ledger_pure      = zmalloc((variables + 1) * sizeof(uint64_t));
-    ledger_learn     = zmalloc((variables + 1) * sizeof(uint64_t));
-    ledger_open      = zmalloc((variables + 1) * sizeof(uint64_t));
+    model_values   = zmalloc(variable_capacity * sizeof(uint64_t));
+    literal_occurs = zmalloc(2 * variable_capacity * sizeof(uint64_t));
+
+    trail = smalloc(variable_capacity * sizeof(uint64_t));
+
+    ledger_empty     = zmalloc((variable_capacity + 1) * sizeof(uint64_t));
+    ledger_full      = zmalloc((variable_capacity + 1) * sizeof(uint64_t));
+    ledger_propagate = zmalloc((variable_capacity + 1) * sizeof(uint64_t));
+    ledger_pure      = zmalloc((variable_capacity + 1) * sizeof(uint64_t));
+    ledger_learn     = zmalloc((variable_capacity + 1) * sizeof(uint64_t));
+    ledger_open      = zmalloc((variable_capacity + 1) * sizeof(uint64_t));
   } else {
     i = 0;
 
