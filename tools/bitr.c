@@ -806,6 +806,8 @@ uint64_t* heap_positions = (uint64_t*) 0; // per variable: its position in the h
 
 uint64_t heap_size = 0;
 
+uint64_t first_open = 0; // no variable below it is open
+
 uint64_t empty_since_restart = 0;  // regions found empty since the loop began again
 uint64_t restart_limit       = 32; // and how many of them make it begin again
 uint64_t first_restart_limit = 32; // the first time
@@ -5253,6 +5255,8 @@ void reset_formula(uint64_t variables) {
 
   heap_size = 0;
 
+  first_open = 0;
+
   i = 0;
 
   while (i < variables) {
@@ -5461,6 +5465,9 @@ void unassign_to(uint64_t mark) {
 
     if (*(heap_positions + literal_variable(*(trail + trail_size))) == 0)
       heap_insert(literal_variable(*(trail + trail_size)));
+
+    if (literal_variable(*(trail + trail_size)) < first_open)
+      first_open = literal_variable(*(trail + trail_size));
   }
 
   if (trail_size == 0)
@@ -7143,7 +7150,6 @@ void heap_make() {
 }
 
 uint64_t estimate() {
-  uint64_t variable;
   uint64_t best;
   uint64_t branching;
 
@@ -7178,27 +7184,12 @@ uint64_t estimate() {
     return 2 * best;
   }
 
-  best = number_of_variables;
+  // the first open variable, from the lowest one that may be open
 
-  variable = 0;
+  while (*(variable_values + first_open) != VALUE_OPEN)
+    first_open = first_open + 1;
 
-  while (variable < number_of_variables) {
-    if (*(variable_values + variable) == VALUE_OPEN) {
-      if (best == number_of_variables)
-        best = variable;
-      else if (branching)
-        if (*(variable_activities + variable) > *(variable_activities + best))
-          best = variable;
-
-      if (branching == 0)
-        // the first open variable
-        variable = number_of_variables;
-    }
-
-    variable = variable + 1;
-  }
-
-  // an undecided region has an open variable
+  best = first_open;
 
   if (estimate_phases)
     if (*(variable_phases + best) == VALUE_FALSE)
