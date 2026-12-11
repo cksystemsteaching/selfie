@@ -30,3 +30,5 @@ One section per day: what was done, each step as prediction against outcome, and
 | in a row on the 24 models bitr `-no fork` answers in more than 10 s | at most a third of the time in total | holds: 229 s against 863 s, 27%; 9% in the median; 22 of the 24 ask the loop at all |
 
 Part of the gain is what was learned, part is that the formula is read once and not once a frame; bitr does both a frame. So the next switch is incremental questions in the loop: clauses of gates added as the cone grows, the bad state of a frame an assumption, learned clauses kept. Margin, stated before it is built: half of bitr's time with `-no fork` on these 22 models, and no instance of the yardstick slower by more than a tenth.
+
+The switch is drafted in `bitr-notebook.md` as `carry`. One decision is for ck before code: one formula for the whole run, shared by every question including those of `fork`, or one for the frames of `-no fork` only, where it was measured. Meanwhile: the four models that bitr refuses with "init array sort mismatch".
