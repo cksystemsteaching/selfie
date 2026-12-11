@@ -999,6 +999,7 @@ uint64_t cut_phase = 0;
 uint64_t CUT_BASE  = 1; // in this step the lemmas are checked, whatever -lemmas says
 uint64_t CUT_ANY   = 2; // in this step the lemmas are supposed
 uint64_t CUT_AGAIN = 3; // in this step the lemmas are checked, and the path is at an end
+uint64_t CUT_CHECK = 4; // in this step the lemmas are checked and nothing else is done
 
 uint64_t cut_step = 0; // what the step at hand is, 0 if no path is at the cut
 
@@ -1018,6 +1019,37 @@ uint64_t cut_possible = 0; // a bad state is reached from a state that the lemma
 uint64_t cut_passes   = 0; // paths that came to the cut again with the lemmas supposed
 
 uint64_t cut_next_paths = 0; // the paths of the next frame before the path at hand took its step
+
+// there may be more than one cut, for loops in loops: the cut at hand is
+// in the variables above, and all of them are in these tables. A path
+// that comes to any cut with the lemmas supposed is at an end, so the
+// words of a cut are all words in which two states at it differ, whatever
+// loop wrote them: a path that comes to a cut with a word that is not one
+// of them goes on from there with that word any word as well.
+
+uint64_t MAX_CUTS = 16;
+
+uint64_t number_of_cuts = 0;
+uint64_t current_cut    = 0;
+
+uint64_t* cuts_value   = (uint64_t*) 0;
+uint64_t* cuts_phase   = (uint64_t*) 0;
+uint64_t* cuts_states  = (uint64_t*) 0;
+uint64_t* cuts_any     = (uint64_t*) 0;
+uint64_t* cuts_slots   = (uint64_t*) 0;
+uint64_t* cuts_indices = (uint64_t*) 0;
+uint64_t* cuts_words   = (uint64_t*) 0;
+uint64_t* cuts_count   = (uint64_t*) 0;
+uint64_t* cuts_passes  = (uint64_t*) 0;
+
+uint64_t cut_origin   = 0; // the cut, plus one, from which the paths at hand go on with the lemmas supposed, or 0
+uint64_t cut_base_at  = 0; // the value of the cut at which a lemma did not hold on a state that a run reaches
+uint64_t cut_kept_at  = 0; // the value of the cut at which a lemma was not kept
+uint64_t cut_from     = 0; // the value of the cut from whose states a bad state is reached
+
+void     add_cut(uint64_t value);
+void     select_cut(uint64_t c);
+void     store_cut();
 
 // -loops state: where a path is, by the value of the state, the program
 // counter, at a value at which it was before, it is said so once, with the
@@ -8449,6 +8481,7 @@ void report_loop(uint64_t p) {
   uint64_t* history;
   uint64_t* before;
   uint64_t* states;
+  uint64_t* word;
   uint64_t value;
   uint64_t i;
 
@@ -8458,6 +8491,16 @@ void report_loop(uint64_t p) {
 
   if (history == (uint64_t*) 0)
     return;
+
+  // where the path is, is said by its state now: a path that came from a
+  // fork has the value of its case only after its history was begun
+
+  word = (uint64_t*) *((uint64_t*) *(history + 2) + loops_slot);
+
+  if (bv_is_constant(word))
+    *(history + 1) = bv_value(word);
+  else
+    *(history + 1) = -1;
 
   value = *(history + 1);
 
@@ -8523,15 +8566,76 @@ void report_loop(uint64_t p) {
   }
 }
 
+void add_cut(uint64_t value) {
+  if (cuts_value == (uint64_t*) 0) {
+    cuts_value   = zmalloc(MAX_CUTS * sizeof(uint64_t));
+    cuts_phase   = zmalloc(MAX_CUTS * sizeof(uint64_t));
+    cuts_states  = zmalloc(MAX_CUTS * sizeof(uint64_t));
+    cuts_any     = zmalloc(MAX_CUTS * sizeof(uint64_t));
+    cuts_slots   = zmalloc(MAX_CUTS * sizeof(uint64_t));
+    cuts_indices = zmalloc(MAX_CUTS * sizeof(uint64_t));
+    cuts_words   = zmalloc(MAX_CUTS * sizeof(uint64_t));
+    cuts_count   = zmalloc(MAX_CUTS * sizeof(uint64_t));
+    cuts_passes  = zmalloc(MAX_CUTS * sizeof(uint64_t));
+  }
+
+  if (number_of_cuts == MAX_CUTS) {
+    printf("%s: more than %lu cuts\n", selfie_name, MAX_CUTS);
+
+    exit(EXITCODE_BADARGUMENTS);
+  }
+
+  *(cuts_value + number_of_cuts) = value;
+
+  *(cuts_slots + number_of_cuts)   = (uint64_t) zmalloc(CUT_WORDS * sizeof(uint64_t));
+  *(cuts_indices + number_of_cuts) = (uint64_t) zmalloc(CUT_WORDS * sizeof(uint64_t));
+  *(cuts_words + number_of_cuts)   = (uint64_t) zmalloc(CUT_WORDS * sizeof(uint64_t));
+
+  number_of_cuts = number_of_cuts + 1;
+}
+
+void select_cut(uint64_t c) {
+  current_cut = c;
+
+  cut_value  = *(cuts_value + c);
+  cut_phase  = *(cuts_phase + c);
+  cut_states = (uint64_t*) *(cuts_states + c);
+  any_states = (uint64_t*) *(cuts_any + c);
+
+  cut_slots   = (uint64_t*) *(cuts_slots + c);
+  cut_indices = (uint64_t*) *(cuts_indices + c);
+  cut_words   = (uint64_t*) *(cuts_words + c);
+
+  number_of_cut_words = *(cuts_count + c);
+}
+
+void store_cut() {
+  *(cuts_phase + current_cut)  = cut_phase;
+  *(cuts_states + current_cut) = (uint64_t) cut_states;
+  *(cuts_any + current_cut)    = (uint64_t) any_states;
+  *(cuts_count + current_cut)  = number_of_cut_words;
+}
+
 uint64_t at_cut(uint64_t* states) {
   uint64_t* value;
+  uint64_t c;
+
+  // the cut that the state is at, plus one, or 0
 
   value = (uint64_t*) *(states + cut_slot);
 
-  if (bv_is_constant(value))
-    return bv_value(value) == cut_value;
-  else
-    return 0;
+  if (bv_is_constant(value)) {
+    c = 0;
+
+    while (c < number_of_cuts) {
+      if (bv_value(value) == *(cuts_value + c))
+        return c + 1;
+
+      c = c + 1;
+    }
+  }
+
+  return 0;
 }
 
 uint64_t cut_writes(uint64_t* states, uint64_t* before, uint64_t adding) {
@@ -8668,18 +8772,24 @@ uint64_t* cut_havoc(uint64_t* states) {
 
 void cut_arrival(uint64_t p) {
   uint64_t* states;
+  uint64_t c;
+  uint64_t grows;
 
-  // path p is about to take a step: is it at the cut, and for which time
+  // path p is about to take a step: is it at a cut, and for which time
 
   cut_step = 0;
 
-  if (cut_name == (char*) 0)
+  if (number_of_cuts == 0)
     return;
 
   states = (uint64_t*) *(path_states + p);
 
-  if (not(at_cut(states)))
+  c = at_cut(states);
+
+  if (c == 0)
     return;
+
+  select_cut(c - 1);
 
   if (cut_phase == CUT_BEFORE) {
     // the first time: the lemmas are to hold, and the state is kept
@@ -8691,17 +8801,11 @@ void cut_arrival(uint64_t p) {
     // again, after a pass: the lemmas are to hold, then the words that the
     // pass wrote are any words, and the lemmas are supposed
 
-    cut_slots   = zmalloc(CUT_WORDS * sizeof(uint64_t));
-    cut_indices = zmalloc(CUT_WORDS * sizeof(uint64_t));
-    cut_words   = zmalloc(CUT_WORDS * sizeof(uint64_t));
-
     if (cut_writes(states, cut_states, 1)) {
       // the lemmas are checked here on the state as it is, in a step of its own
-      cut_step = CUT_BASE;
+      cut_step = CUT_CHECK;
 
       path_step(*(path_guards + p), states, *(path_steps + p), (uint64_t*) *(path_cases + p));
-
-      number_of_next_paths = cut_next_paths;
 
       any_states = cut_havoc(states);
 
@@ -8709,6 +8813,8 @@ void cut_arrival(uint64_t p) {
 
       cut_phase = CUT_SUPPOSE;
       cut_step  = CUT_ANY;
+
+      cut_origin = c;
 
       printf("%s: at %s = %lu a pass writes %lu words: from here on they are any that the lemmas allow\n", selfie_name,
         cut_name, cut_value, number_of_cut_words);
@@ -8720,26 +8826,64 @@ void cut_arrival(uint64_t p) {
   } else if (cut_phase == CUT_SUPPOSE) {
     // once more, from a state that the lemmas allow: do they hold again?
 
+    *(cuts_passes + current_cut) = *(cuts_passes + current_cut) + 1;
+
     cut_passes = cut_passes + 1;
 
-    if (not(cut_writes(states, any_states, 0))) {
-      cut_phase = CUT_FAILED;
+    grows = number_of_cut_words;
 
-      printf("%s: at %s = %lu a pass writes a word that the pass before did not: no proof by this cut\n", selfie_name, cut_name, cut_value);
+    if (cut_writes(states, any_states, 0))
+      // and the path is at an end
+      cut_step = CUT_AGAIN;
+    else {
+      // the state differs from the one that paths went on from here in a
+      // word that is not one of the words of this cut, as it does when a
+      // loop around this one has written it: the lemmas are checked, and
+      // the path goes on from here with that word any word as well
+
+      cut_step = CUT_AGAIN;
+
+      path_step(*(path_guards + p), states, *(path_steps + p), (uint64_t*) *(path_cases + p));
+
+      if (cut_writes(states, any_states, 1)) {
+        any_states = cut_havoc(states);
+
+        *(path_states + p) = (uint64_t) any_states;
+
+        cut_step = CUT_ANY;
+
+        cut_origin = c;
+
+        printf("%s: at %s = %lu %lu more words are written by a loop around it: they are any that the lemmas allow as well\n", selfie_name,
+          cut_name, cut_value, number_of_cut_words - grows);
+      } else {
+        cut_phase = CUT_FAILED;
+
+        cut_step = 0;
+
+        printf("%s: at %s = %lu it cannot be said which words are written: no proof by this cut\n", selfie_name, cut_name, cut_value);
+      }
     }
-
-    cut_step = CUT_AGAIN;
   }
+
+  store_cut();
 }
 
 void check_kept(uint64_t* line, uint64_t guard) {
   uint64_t violated;
   uint64_t i;
   uint64_t slot;
+  uint64_t n;
+  uint64_t* slots;
+  uint64_t* indices;
+  uint64_t* words;
 
   // after a pass from any state that the lemmas allow: a state in which a
-  // lemma does not hold again says that the lemmas are not kept by the
-  // loop, and is printed, by the words that were supposed
+  // lemma does not hold again says that the lemmas are not kept, and is
+  // printed, by the words that were supposed at the cut the pass began at
+
+  if (cut_origin == 0)
+    return;
 
   violated = aig_and(guard, aig_not(sym_bit(get_arg1(line))));
 
@@ -8747,18 +8891,30 @@ void check_kept(uint64_t* line, uint64_t guard) {
     if (aig_solve(violated)) {
       cut_not_kept = cut_not_kept + 1;
 
-      printf("%s: lemma %s is not kept by a pass from %s = %lu, beginning with\n", selfie_name, (char*) get_arg2(line), cut_name, cut_value);
+      cut_kept_at = cut_value;
+
+      printf("%s: lemma %s is not kept by a pass from %s = %lu, beginning with\n", selfie_name, (char*) get_arg2(line),
+        cut_name, *(cuts_value + cut_origin - 1));
+
+      slots   = (uint64_t*) *(cuts_slots + cut_origin - 1);
+      indices = (uint64_t*) *(cuts_indices + cut_origin - 1);
+      words   = (uint64_t*) *(cuts_words + cut_origin - 1);
+
+      n = *(cuts_count + cut_origin - 1);
+
+      if (cut_origin - 1 == current_cut)
+        n = number_of_cut_words;
 
       i = 0;
 
-      while (i < number_of_cut_words) {
-        slot = *(cut_slots + i);
+      while (i < n) {
+        slot = *(slots + i);
 
-        if (*(cut_indices + i) == 0)
-          printf("%s: state %s = %lu\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))), bv_model((uint64_t*) *(cut_words + i)));
+        if (*(indices + i) == 0)
+          printf("%s: state %s = %lu\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))), bv_model((uint64_t*) *(words + i)));
         else
           printf("%s: state %s[%lu] = %lu\n", selfie_name, (char*) get_arg1(line_of_nid(*(slot_nids + slot))),
-            bv_value((uint64_t*) *(cut_indices + i)), bv_model((uint64_t*) *(cut_words + i)));
+            bv_value((uint64_t*) *(indices + i)), bv_model((uint64_t*) *(words + i)));
 
         i = i + 1;
       }
@@ -8766,29 +8922,54 @@ void check_kept(uint64_t* line, uint64_t guard) {
 }
 
 void print_cut() {
-  if (cut_name == (char*) 0)
+  uint64_t c;
+  uint64_t supposed;
+
+  if (number_of_cuts == 0)
     return;
 
-  if (cut_phase == CUT_BEFORE)
-    printf("%s: no path came to %s = %lu\n", selfie_name, cut_name, cut_value);
-  else if (cut_phase == CUT_ONCE)
-    printf("%s: no path came to %s = %lu twice\n", selfie_name, cut_name, cut_value);
-  else if (cut_phase == CUT_SUPPOSE) {
-    if (violated_lemmas > 0)
-      printf("%s: a lemma does not hold when the loop is first at %s = %lu: no proof by this cut\n", selfie_name, cut_name, cut_value);
-    else if (cut_not_kept > 0)
-      printf("%s: the lemmas are not kept by the loop at %s = %lu: no proof by this cut\n", selfie_name, cut_name, cut_value);
-    else if (cut_possible)
-      printf("%s: the lemmas allow a state at %s = %lu from which a bad state is reached: they say too little, or a run reaches it\n", selfie_name, cut_name, cut_value);
-    else if (bound_paths > 0)
-      printf("%s: the lemmas are kept by the loop at %s = %lu on %lu paths, and %lu paths are at the bound\n", selfie_name,
-        cut_name, cut_value, cut_passes, bound_paths);
-    else
-    {
-      printf("%s: the lemmas hold at %s = %lu and are kept by a pass, on %lu paths, and no bad state is reached:\n", selfie_name,
-        cut_name, cut_value, cut_passes);
-      printf("%s: none is, however often the loop is passed\n", selfie_name);
+  supposed = 0;
+
+  c = 0;
+
+  while (c < number_of_cuts) {
+    if (*(cuts_phase + c) == CUT_BEFORE)
+      printf("%s: no path came to %s = %lu\n", selfie_name, cut_name, *(cuts_value + c));
+    else if (*(cuts_phase + c) == CUT_ONCE)
+      printf("%s: no path came to %s = %lu twice\n", selfie_name, cut_name, *(cuts_value + c));
+    else if (*(cuts_phase + c) == CUT_SUPPOSE)
+      supposed = supposed + 1;
+
+    c = c + 1;
+  }
+
+  if (supposed == 0)
+    return;
+
+  if (violated_lemmas > 0)
+    printf("%s: a lemma does not hold when the loop is first at %s = %lu: no proof by this cut\n", selfie_name, cut_name, cut_base_at);
+  else if (cut_not_kept > 0)
+    printf("%s: the lemmas are not kept by the loop at %s = %lu: no proof by this cut\n", selfie_name, cut_name, cut_kept_at);
+  else if (cut_possible)
+    printf("%s: the lemmas allow a state at %s = %lu from which a bad state is reached: they say too little, or a run reaches it\n", selfie_name, cut_name, cut_from);
+  else if (bound_paths > 0)
+    printf("%s: the lemmas are kept on the %lu paths that came to a cut again, and %lu paths are at the bound\n", selfie_name,
+      cut_passes, bound_paths);
+  else {
+    c = 0;
+
+    while (c < number_of_cuts) {
+      if (*(cuts_phase + c) == CUT_SUPPOSE)
+        printf("%s: the lemmas hold at %s = %lu and are kept by a pass, on %lu paths, and no bad state is reached:\n", selfie_name,
+          cut_name, *(cuts_value + c), *(cuts_passes + c));
+
+      c = c + 1;
     }
+
+    if (supposed == 1)
+      printf("%s: none is, however often the loop is passed\n", selfie_name);
+    else
+      printf("%s: none is, however often the loops are passed\n", selfie_name);
   }
 }
 
@@ -9316,6 +9497,7 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
   uint64_t* line;
   uint64_t unconstrained;
   uint64_t gates;
+  uint64_t violated;
   uint64_t n;
   uint64_t i;
 
@@ -9355,10 +9537,23 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
       if (get_op(line) == OP_CONSTRAINT) {
         if (cut_step == CUT_AGAIN)
           check_kept(line, guard);
-        else if (cut_step != CUT_ANY)
+        else if (cut_step != CUT_ANY) {
           // where the state is any state the lemmas are supposed, not checked
-          if (checking_lemmas + cut_step > 0)
+          if (cut_step > 0) {
+            if (cut_origin > 0)
+              // the path comes from a state that the lemmas allow at another cut
+              check_kept(line, guard);
+            else {
+              violated = violated_lemmas;
+
+              check_lemma(line, guard);
+
+              if (violated_lemmas > violated)
+                cut_base_at = cut_value;
+            }
+          } else if (checking_lemmas)
             check_lemma(line, guard);
+        }
 
         guard = aig_and(guard, sym_bit(get_arg1(line)));
       }
@@ -9373,14 +9568,12 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
     return 0;
   }
 
-  if (cut_step == CUT_BASE)
-    if (cut_phase == CUT_ONCE)
-      if (cut_states != states) {
-        // the second time at the cut: only the lemmas were to be checked
-        measure_work = measure_work + aig_ands - gates;
+  if (cut_step == CUT_CHECK) {
+    // only the lemmas were to be checked
+    measure_work = measure_work + aig_ands - gates;
 
-        return 0;
-      }
+    return 0;
+  }
 
   if (keeping_ledger)
     if (guard != unconstrained)
@@ -9404,10 +9597,12 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
         guard = AIG_FALSE;
     }
   } else if (n > 0) {
-    if (cut_phase == CUT_SUPPOSE) {
+    if (cut_origin > 0) {
       cut_possible = 1;
 
-      printf("%s: this bad state is reached from a state that the lemmas allow at %s = %lu, maybe by no run\n", selfie_name, cut_name, cut_value);
+      cut_from = *(cuts_value + cut_origin - 1);
+
+      printf("%s: this bad state is reached from a state that the lemmas allow at %s = %lu, maybe by no run\n", selfie_name, cut_name, cut_from);
 
       // it is no witness, and the path is at an end
       measure_work = measure_work + aig_ands - gates;
@@ -10847,8 +11042,10 @@ uint64_t bitr() {
       loops_name = get_argument();
     else if (string_compare(argument, "-cut")) {
       // with -bmc: where the state has the value, go on from any state that the lemmas allow
-      cut_name  = get_argument();
-      cut_value = atoi(get_argument());
+      // more than once for more than one cut, by the same state
+      cut_name = get_argument();
+
+      add_cut(atoi(get_argument()));
     } else if (string_compare(argument, "-lemmas"))
       // with -bmc: a constraint is a lemma, and a world that violates it is printed
       checking_lemmas = 1;

@@ -559,6 +559,21 @@ So that a lemma can be guessed without reading addresses out of a trace of the e
 - **Then what a pass reads.** Every step reads the instruction, the frame pointer, and every state that its own next value is a function of, so what is said is only what was read, not written, and is not one value in all worlds of the path: what is known needs no lemma. On `loop.c` that is one word, element 8181 of the stack, where `n` is; on the loop model it is `n`. Predicted was that word and no more than six.
 - **So the report is enough to write the lemma for the binary.** `make cut-binary` does it without a person: the head and the three elements from the report, the nids and sorts from the model, the lemma as 15 lines, and the cut proves it.
 
+## More than one cut: a loop in a loop
+
+`-cut` more than once. Predicted: on `tests/bitr-loops.btor2`, a loop in a loop of up to 2^32 passes each, a cut at each head gives the proof in under 2M work, and a cut at one head alone leaves paths at the bound.
+
+| cuts | answer | work |
+| --- | --- | --- |
+| at the outer head | 2 paths at the bound of 300 | |
+| at both heads | no bad state however often the loops are passed | 88,539 |
+| at the inner head | the same | |
+
+- **Half of the prediction is wrong, and it is the instructive half.** A cut at the inner head alone gives the proof: every way around the outer loop passes the inner head, so one cut is on every way around. What is needed is that, as Floyd said it, and not a cut per loop.
+- **The words of a cut are not what its own loop writes.** A path that ends at a cut is covered only if the paths that went on from that cut went on from any state it may be in there, and it may differ in what the loop around wrote. So a path that comes to a cut with a word that is not one of its words goes on from there with that word unknown as well, and the words grow until they do not: at the outer head from 1 to 4, at the inner head from 3 to 4.
+- **What is lost with more than one cut:** which of a wrong lemma's failures it is. Once any path goes on from a cut, a lemma that fails on a state that a run does reach is said to be not kept, since all paths count as coming from a state that the lemmas allow. It is still no proof, and said so.
+- **A defect of `-loops` that this showed.** It said the inner loop and not the outer. A path that comes from a fork has the value of its case written into its state after its history was begun, so its history had it at the value before. What looked like "a path that forks is at its value again and has written nothing" was that, and the rule that left it out was hiding a defect. The value is taken from the state when the path takes its step now.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.

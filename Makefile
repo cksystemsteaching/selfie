@@ -974,7 +974,9 @@ goals: bitr selfie rotor
 # lemma kept by a pass and no bad state, and says that none is reached however often the loop is passed. A
 # lemma that does not hold at the head, one that a pass does not keep, and one that says too little are each
 # said to be that. With words of 8 bits the reference counts no bad world; and the cut runs on mipster.
-# Where the cut is, and which words a pass writes, bitr says with -loops.
+# Where the cut is, and which words a pass writes, bitr says with -loops. tests/bitr-loops.btor2 is a loop in
+# a loop: a cut at the outer head alone leaves the inner loop to be unrolled; a cut at each head, or one at
+# the inner head, which every way around passes, does; with words of 4 bits the reference counts no bad world.
 cut-lemma := at-0-a-is-twice-i-and-i-is-at-most-n
 
 cut: bitr selfie
@@ -1001,6 +1003,21 @@ cut: bitr selfie
 	./bitr bitr-cut.btor2 -k 1000 -over n 0 8 | grep ": count 0 of 256 worlds" || { echo "$@: with 8 bits the reference counts a bad world"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-loop.btor2 -bmc 1000 -cut pc 0 | grep "none is, however often the loop is passed" || \
 	  { echo "$@: bitr on mipster does not say that no bad state is reached"; exit 1; }
+	./bitr tests/bitr-loops.btor2 -bmc 40 -loops pc > bitr-cut.txt; \
+	grep -q "loop: a path is at pc = 0 (0x0) again" bitr-cut.txt && grep "loop: a path is at pc = 2 (0x2) again" bitr-cut.txt || \
+	  { echo "$@: bitr does not say where the two loops are"; exit 1; }
+	./bitr tests/bitr-loops.btor2 -bmc 300 -cut pc 0 | grep "paths are at the bound" || \
+	  { echo "$@: a cut at the head of the outer loop alone decides the loop in it"; exit 1; }
+	./bitr tests/bitr-loops.btor2 -bmc 1000 -cut pc 0 -cut pc 2 > bitr-cut.txt; \
+	grep -q "more words are written by a loop around it" bitr-cut.txt && grep "none is, however often the loops are passed" bitr-cut.txt || \
+	  { echo "$@: with a cut at each head bitr does not say that no bad state is reached"; exit 1; }
+	./bitr tests/bitr-loops.btor2 -bmc 1000 -cut pc 2 | grep "none is, however often the loop is passed" || \
+	  { echo "$@: a cut at the head of the inner loop, which every way around passes, does not do"; exit 1; }
+	sed 's/^96 eq 1 34 91/96 eq 1 34 35/' tests/bitr-loops.btor2 > bitr-cut.btor2; \
+	./bitr bitr-cut.btor2 -bmc 1000 -cut pc 0 -cut pc 2 | grep "the lemmas are not kept by the loop" || \
+	  { echo "$@: with two cuts a lemma that is not kept is not said to be that"; exit 1; }
+	sed 's/^2 sort bitvec 32/2 sort bitvec 4/' tests/bitr-loops.btor2 > bitr-cut.btor2; \
+	./bitr bitr-cut.btor2 -k 2000 -over n 0 4 -over m 0 4 | grep ": count 0 of 256 worlds" || { echo "$@: with 4 bits the reference counts a bad world"; exit 1; }
 
 # The same on a binary, from what bitr says alone: tests/bitr-loop.c is a loop of up to 2^64 passes. From the
 # report of -loops on rotor's model of it, the head of the loop, the two elements of the stack that a pass
