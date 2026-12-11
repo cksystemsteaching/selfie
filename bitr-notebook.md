@@ -574,6 +574,26 @@ So that a lemma can be guessed without reading addresses out of a trace of the e
 - **What is lost with more than one cut:** which of a wrong lemma's failures it is. Once any path goes on from a cut, a lemma that fails on a state that a run does reach is said to be not kept, since all paths count as coming from a state that the lemmas allow. It is still no proof, and said so.
 - **A defect of `-loops` that this showed.** It said the inner loop and not the outer. A path that comes from a fork has the value of its case written into its state after its history was begun, so its history had it at the value before. What looked like "a path that forks is at its value again and has written nothing" was that, and the rule that left it out was hiding a defect. The value is taken from the state when the path takes its step now.
 
+## A model guesses the lemma
+
+Three fresh instances of a language model, each with one problem, the `bitr` binary, and a guide to the commands, to the five answers of `-cut`, and to how a `constraint` is written; the lemma and all comments taken out of the models, and told not to read the repository. Predicted: the two small models are proven within 3 runs of `-cut` each, the binary within 6.
+
+| problem | runs of `-cut` | lemma found |
+| --- | --- | --- |
+| `tests/bitr-loop.btor2`, one loop | 2 | at 0, `a` is `i + i` and `i` is at most `n`; the first run, without the second half, was said to say too little |
+| `tests/bitr-loops.btor2`, a loop in a loop | 1 | at 0 and at 2, `a` is `t + t`, with a cut at each |
+| rotor's model of the loop compiled from C\*, with its source | 1 | at the head that `-loops` said, element 8180 of the stack is twice element 8179, which is at most element 8181 |
+
+- **It holds, and it says less than it seems.** The problems are the three that the mechanism was built on, each with a lemma of one or two lines. And none of the three guessed from bitr's reports alone, as each said itself: the relation between the words written came from the report, `a` twice `i` from "was 0, is 1" next to "was 0, is 2"; the bound, `i` at most `n`, came from reading the exit of the loop in the model or the source; and for the loop in a loop the `bad` line says the lemma outright.
+- **What the report did that nothing else could:** on the binary it said which program counter is the head and which elements of which array are `i`, `a`, and `n`. The instance went from the report and the source to 15 lines of BTOR2 that were right the first time.
+- **What the instances found missing,** each a small thing that can be built:
+  - the answer "they say too little" prints the input and not the words of the state that the lemmas allowed, which would have shown `i` above `n`;
+  - `-loops` shows one pass, and one pair of values fits `a` is twice `i` as well as `a` is `i` plus one; a second pass would tell them apart;
+  - the outer loop is said to write `i` only, since the path that was first there again had passed over the inner loop; that it writes more shows only in the run with cuts;
+  - the inner loop is said to read `n`, which it does not: every bit-vector state counts as read in every step, since its next value is a function of it;
+  - nothing marks the step in which `read` takes a byte as a loop of the model and not of the program, and registers that are temporaries are listed like variables;
+  - "halted after n instructions on all inputs that reach no bad state" is printed in a run with a cut and reads as a statement about the program.
+
 ## Tried and taken out
 
 - **`choose`, a word that is a choice between a few constants** (commit `d6245ab` of the branch `RISC-R`, about 500 lines). A word could be known to be one of at most 4 constants, each with a literal that is true in the worlds in which the word is that constant; operations, reads, and writes went through the choice, a program counter that was a choice forked, paths were joined also where a register was one constant on one path and another on the other, and where the program counter or an address was known in no other way, the loop was asked for its values on the path. It was built to move the boundary of Theorem 4. Counts and bad states were the same with and without it, and 35 of the 36 models of the symbolic examples did not change at all. Where it joined more, it lost: in the nested recursion, paths at different depths of the recursion were joined and forked again where they return, 378 forks instead of 52 and 49 seconds instead of 2.5, and no better with 2 or with 8 constants to a choice. With `wait` as RISC-R it did not end, even on an example with two forks: after a join a register was used as an address that was not known to be a choice, and where it stopped being known was not found. The lesson is in the process now: the prediction that joining paths at different depths is overhead was there before the code, and a count of how often paths at one program counter differ only in registers would have cost an hour instead of a session. What was not tried is the other use of a choice, a path that does not fork where its program counter is one of a few.
