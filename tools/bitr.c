@@ -726,14 +726,12 @@ uint64_t bracket_pure       = 0; // switch pure: pure literals, only if asking w
 uint64_t bracket_learns     = 1; // switch learn: a clause from every region found empty
 uint64_t bracket_reduces    = 1; // switch reduce: learned clauses are forgotten again
 uint64_t bracket_watches    = 1; // switch watch: look only at clauses of which a watched literal became false
-uint64_t bracket_blocks     = 1; // switch block: a clause is not looked at where its other watched literal is true
 
 uint64_t bracket_from = 0; // the first clause the region has not been bracketed with
 
 uint64_t* watch_lists      = (uint64_t*) 0; // per literal: the clauses that watch it
 uint64_t* watch_sizes      = (uint64_t*) 0;
 uint64_t* watch_capacities = (uint64_t*) 0;
-uint64_t* watch_blockers   = (uint64_t*) 0; // per literal: per clause of its list, the other literal the clause watched then
 
 uint64_t* variable_seen = (uint64_t*) 0; // per variable: part of the clause being learned
 uint64_t* seen_stack    = (uint64_t*) 0; // the variables seen, to forget them again
@@ -5166,7 +5164,6 @@ void reset_formula(uint64_t variables) {
     watch_lists      = zmalloc(2 * variables * sizeof(uint64_t));
     watch_sizes      = zmalloc(2 * variables * sizeof(uint64_t));
     watch_capacities = zmalloc(2 * variables * sizeof(uint64_t));
-    watch_blockers   = zmalloc(2 * variables * sizeof(uint64_t));
 
     variable_values  = zmalloc(variables * sizeof(uint64_t));
     variable_levels  = zmalloc(variables * sizeof(uint64_t));
@@ -6279,51 +6276,35 @@ void imply_by(uint64_t literal, uint64_t clause) {
 
 void attach(uint64_t literal, uint64_t clause) {
   uint64_t* list;
-  uint64_t* blockers;
   uint64_t* bigger;
-  uint64_t* bigger_blockers;
   uint64_t size;
-  uint64_t first;
   uint64_t i;
 
   // the clause watches the literal: it is looked at when the literal
-  // becomes false; next to it, its blocker, the other literal it watches
-  // now, which is one of its literals: if that is true, so is the clause
+  // becomes false
 
-  list     = (uint64_t*) *(watch_lists + literal);
-  blockers = (uint64_t*) *(watch_blockers + literal);
-  size     = *(watch_sizes + literal);
+  list = (uint64_t*) *(watch_lists + literal);
+  size = *(watch_sizes + literal);
 
   if (size == *(watch_capacities + literal)) {
     *(watch_capacities + literal) = 2 * size + 4;
 
-    bigger          = smalloc(*(watch_capacities + literal) * sizeof(uint64_t));
-    bigger_blockers = smalloc(*(watch_capacities + literal) * sizeof(uint64_t));
+    bigger = smalloc(*(watch_capacities + literal) * sizeof(uint64_t));
 
     i = 0;
 
     while (i < size) {
-      *(bigger + i)          = *(list + i);
-      *(bigger_blockers + i) = *(blockers + i);
+      *(bigger + i) = *(list + i);
 
       i = i + 1;
     }
 
-    list     = bigger;
-    blockers = bigger_blockers;
+    list = bigger;
 
-    *(watch_lists + literal)    = (uint64_t) list;
-    *(watch_blockers + literal) = (uint64_t) blockers;
+    *(watch_lists + literal) = (uint64_t) list;
   }
 
-  first = *(clause_starts + clause);
-
   *(list + size) = clause;
-
-  if (*(clause_literals + first) == literal)
-    *(blockers + size) = *(clause_literals + first + 1);
-  else
-    *(blockers + size) = *(clause_literals + first);
 
   *(watch_sizes + literal) = size + 1;
 }
@@ -6463,38 +6444,31 @@ uint64_t examine(uint64_t clause) {
 uint64_t propagate() {
   uint64_t false_literal;
   uint64_t* list;
-  uint64_t* blockers;
   uint64_t size;
   uint64_t i;
   uint64_t j;
   uint64_t clause;
-  uint64_t blocker;
   uint64_t first;
   uint64_t last;
   uint64_t other;
   uint64_t k;
   uint64_t found;
   uint64_t empty;
-  uint64_t looking;
 
   // unit propagation by two watched literals: a clause is looked at only
   // when one of the two literals it watches becomes false. It then watches
   // another literal that is not false, if there is one; if not, its other
   // watched literal is all that is left of it: true, and the clause is
   // satisfied; open, and the clause implies it; false, and the region is
-  // empty. With block, a clause whose blocker in the list is true is not
-  // looked at: the blocker is one of its literals, and the other literal
-  // the clause watched when it was put in the list. Returns BRACKET_EMPTY,
-  // with the clause, or BRACKET_UNDECIDED.
+  // empty. Returns BRACKET_EMPTY, with the clause, or BRACKET_UNDECIDED.
 
   while (propagated < trail_size) {
     false_literal = negation(*(trail + propagated));
 
     propagated = propagated + 1;
 
-    list     = (uint64_t*) *(watch_lists + false_literal);
-    blockers = (uint64_t*) *(watch_blockers + false_literal);
-    size     = *(watch_sizes + false_literal);
+    list = (uint64_t*) *(watch_lists + false_literal);
+    size = *(watch_sizes + false_literal);
 
     empty = 0;
 
@@ -6502,93 +6476,74 @@ uint64_t propagate() {
     j = 0;
 
     while (i < size) {
-      clause  = *(list + i);
-      blocker = *(blockers + i);
+      clause = *(list + i);
 
       i = i + 1;
 
-      looking = 1;
+      first = *(clause_starts + clause);
+      last  = *(clause_starts + clause + 1);
 
-      if (bracket_blocks)
-        if (literal_value(blocker) == VALUE_TRUE) {
-          // the clause is true: it stays in the list, and is not looked at
-          *(list + j)     = clause;
-          *(blockers + j) = blocker;
+      // the literal is the second of the clause, if the clause watches it
+
+      if (*(clause_literals + first) == false_literal) {
+        *(clause_literals + first)     = *(clause_literals + first + 1);
+        *(clause_literals + first + 1) = false_literal;
+      }
+
+      if (*(clause_deleted + clause))
+        // forgotten: out of the list
+        found = 1;
+      else if (*(clause_literals + first + 1) != false_literal)
+        // the clause watches another literal by now: out of the list
+        found = 1;
+      else if (empty) {
+        // the region is empty already: the rest of the list stays
+        *(list + j) = clause;
+
+        j = j + 1;
+
+        found = 1;
+      } else
+        found = 0;
+
+      if (found == 0) {
+        clauses_visited = clauses_visited + 1;
+
+        other = *(clause_literals + first);
+
+        if (literal_value(other) == VALUE_TRUE) {
+          *(list + j) = clause;
 
           j = j + 1;
+        } else {
+          k = first + 2;
 
-          looking = 0;
-        }
+          while (k < last) {
+            if (literal_value(*(clause_literals + k)) != VALUE_FALSE) {
+              // watch this literal instead
+              *(clause_literals + first + 1) = *(clause_literals + k);
+              *(clause_literals + k)         = false_literal;
 
-      if (looking) {
-        first = *(clause_starts + clause);
-        last  = *(clause_starts + clause + 1);
+              attach(*(clause_literals + first + 1), clause);
 
-        // the literal is the second of the clause, if the clause watches it
+              found = 1;
 
-        if (*(clause_literals + first) == false_literal) {
-          *(clause_literals + first)     = *(clause_literals + first + 1);
-          *(clause_literals + first + 1) = false_literal;
-        }
+              k = last;
+            } else
+              k = k + 1;
+          }
 
-        if (*(clause_deleted + clause))
-          // forgotten: out of the list
-          found = 1;
-        else if (*(clause_literals + first + 1) != false_literal)
-          // the clause watches another literal by now: out of the list
-          found = 1;
-        else if (empty) {
-          // the region is empty already: the rest of the list stays
-          *(list + j)     = clause;
-          *(blockers + j) = blocker;
-
-          j = j + 1;
-
-          found = 1;
-        } else
-          found = 0;
-
-        if (found == 0) {
-          clauses_visited = clauses_visited + 1;
-
-          other = *(clause_literals + first);
-
-          if (literal_value(other) == VALUE_TRUE) {
-            *(list + j)     = clause;
-            *(blockers + j) = other;
+          if (found == 0) {
+            *(list + j) = clause;
 
             j = j + 1;
-          } else {
-            k = first + 2;
 
-            while (k < last) {
-              if (literal_value(*(clause_literals + k)) != VALUE_FALSE) {
-                // watch this literal instead
-                *(clause_literals + first + 1) = *(clause_literals + k);
-                *(clause_literals + k)         = false_literal;
+            if (literal_value(other) == VALUE_FALSE) {
+              bracket_clause = clause;
 
-                attach(*(clause_literals + first + 1), clause);
-
-                found = 1;
-
-                k = last;
-              } else
-                k = k + 1;
-            }
-
-            if (found == 0) {
-              *(list + j)     = clause;
-              *(blockers + j) = other;
-
-              j = j + 1;
-
-              if (literal_value(other) == VALUE_FALSE) {
-                bracket_clause = clause;
-
-                empty = 1;
-              } else
-                imply_by(other, clause);
-            }
+              empty = 1;
+            } else
+              imply_by(other, clause);
           }
         }
       }
@@ -11152,8 +11107,7 @@ uint64_t set_switch(char* name, uint64_t value) {
     bracket_reduces = value;
   else if (string_compare(name, "watch"))
     bracket_watches = value;
-  else if (string_compare(name, "block"))
-    bracket_blocks = value;
+
   else if (string_compare(name, "fold"))
     blast_folds = value;
   else if (string_compare(name, "hash"))
@@ -11213,7 +11167,6 @@ uint64_t bitr_formula(uint64_t whether) {
       bracket_learns     = 0;
       bracket_reduces    = 0;
       bracket_watches    = 0;
-      bracket_blocks     = 0;
 
       estimate_branches = 0;
       estimate_phases   = 0;
