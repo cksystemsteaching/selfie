@@ -850,7 +850,7 @@ example: bitr selfie rotor
 # on a model of a binary it does without hash, and without fold if the loop is asked instead (ask);
 # and bitr without fold runs on mipster, with and without ask
 words: bitr selfie rotor
-	for m in product sum; do \
+	for m in product sum btor2; do \
 	  f=tests/bitr-words-$$m.btor2; \
 	  ./bitr $$f -bmc 4 -all | grep ": bad \|: witness " | sort > bitr-words.txt; \
 	  w=$$(grep -c ": bad " bitr-words.txt); \

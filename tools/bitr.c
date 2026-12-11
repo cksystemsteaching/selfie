@@ -112,6 +112,10 @@ uint64_t* line_of_nid(uint64_t nid);
 void      set_line_of_nid(uint64_t nid, uint64_t* line);
 uint64_t* line_of_token(char* token);
 
+void      number_nids();
+uint64_t* ones_of(uint64_t* sid);
+uint64_t* parse_derived(char* token);
+
 char*     canonical_op(char* token);
 
 void      parse_error(char* message);
@@ -1356,6 +1360,16 @@ char* scan_comment() {
   if (at_end_of_line())
     return (char*) 0;
 
+  if (model_character() != 59) {
+    // a symbol that names the line, which bitr does not keep
+    scan_token();
+
+    skip_blanks();
+
+    if (at_end_of_line())
+      return (char*) 0;
+  }
+
   if (model_character() != 59)
     parse_error("comment expected");
 
@@ -1548,12 +1562,114 @@ uint64_t* line_of_token(char* token) {
   if (token == (char*) 0)
     parse_error("nid expected");
 
+  if (load_character(token, 0) == 45) {
+    // a negated operand, -nid, is the bitwise negation of nid
+    line = line_of_nid(0 - parse_decimal(token));
+
+    if (line == UNUSED)
+      parse_error("undefined nid");
+
+    return new_unary(OP_NOT, get_sid(line), line, "negated operand");
+  }
+
   line = line_of_nid(parse_decimal(token));
 
   if (line == UNUSED)
     parse_error("undefined nid");
 
   return line;
+}
+
+void number_nids() {
+  uint64_t* line;
+
+  // the lines that the parser made for a negated operand or an operator
+  // that rotor does not write get nids after the last one of the model,
+  // since what is evaluated is remembered by nid
+
+  line = last_line;
+
+  while (line != UNUSED) {
+    if (get_nid(line) == 0) {
+      set_line_of_nid(max_nid + 1, line);
+
+      set_nid(line, max_nid);
+    }
+
+    line = get_pred(line);
+  }
+}
+
+uint64_t* ones_of(uint64_t* sid) {
+  // the constant with all bits of the bit-vector sort sid set
+  if (eval_bitvec_size(sid) >= SIZEOFUINT64INBITS)
+    return new_constant(OP_CONSTD, sid, 0 - 1, "ones");
+  else
+    return new_constant(OP_CONSTD, sid, two_to_the_power_of(eval_bitvec_size(sid)) - 1, "ones");
+}
+
+uint64_t* parse_derived(char* token) {
+  uint64_t* sid;
+  uint64_t* arg1;
+  uint64_t* arg2;
+  uint64_t* line;
+  uint64_t  i;
+
+  // an operator of BTOR2 that rotor does not write, as the lines of
+  // operators that it does write, or UNUSED: the model stays a model of
+  // the operators that bitr evaluates and blasts
+
+  if (string_compare(token, "ones")) {
+    sid = line_of_token(scan_token());
+
+    scan_comment();
+
+    return ones_of(sid);
+  } else if (string_compare(token, "redor")) {
+    // some bit is set: the word is not zero
+    sid  = line_of_token(scan_token());
+    arg1 = line_of_token(scan_token());
+
+    scan_comment();
+
+    return new_binary(OP_NEQ, sid, arg1, new_constant(OP_CONSTD, get_sid(arg1), 0, "zero"), "redor");
+  } else if (string_compare(token, "redand")) {
+    // all bits are set
+    sid  = line_of_token(scan_token());
+    arg1 = line_of_token(scan_token());
+
+    scan_comment();
+
+    return new_binary(OP_EQ, sid, arg1, ones_of(get_sid(arg1)), "redand");
+  } else if (string_compare(token, "redxor")) {
+    // the parity of the bits, bit by bit
+    sid  = line_of_token(scan_token());
+    arg1 = line_of_token(scan_token());
+
+    scan_comment();
+
+    line = new_slice(sid, arg1, 0, 0, "redxor");
+
+    i = 1;
+
+    while (i < eval_bitvec_size(get_sid(arg1))) {
+      line = new_binary(OP_XOR, sid, line, new_slice(sid, arg1, i, i, "redxor"), "redxor");
+
+      i = i + 1;
+    }
+
+    return line;
+  } else if (string_compare(token, "xnor")) {
+    sid  = line_of_token(scan_token());
+    arg1 = line_of_token(scan_token());
+    arg2 = line_of_token(scan_token());
+
+    scan_comment();
+
+    return new_unary(OP_NOT, sid, new_binary(OP_XOR, sid, arg1, arg2, "xnor"), "xnor");
+  }
+
+  return UNUSED;
 }
 
 char* canonical_op(char* token) {
@@ -1657,12 +1773,14 @@ void parse_model() {
 
       op = canonical_op(token);
 
-      if (op == (char*) 0)
-        parse_error("unknown operator");
-
       line = UNUSED;
 
-      if (op == OP_SORT) {
+      if (op == (char*) 0) {
+        line = parse_derived(token);
+
+        if (line == UNUSED)
+          parse_error("unknown operator");
+      } else if (op == OP_SORT) {
         token = scan_token();
 
         if (token == (char*) 0)
@@ -1847,6 +1965,8 @@ void parse_model() {
       skip_line();
     }
   }
+
+  number_nids();
 
   printf("%s: %lu lines with %lu sorts, %lu states, %lu inits, %lu nexts, %lu bads, and %lu constraints parsed from %s\n", selfie_name,
     number_of_lines, number_of_sorts, number_of_states, number_of_inits, number_of_nexts, number_of_bads, number_of_constraints, model_name);
@@ -7506,9 +7626,17 @@ uint64_t sym_eval(uint64_t* line) {
   op = get_op(line);
 
   // a line evaluated is work, a bit vector by its bits
-  if (is_bitvector(get_sid(line)))
+  if (is_bitvector(get_sid(line))) {
+    if (width_of(line) > SIZEOFUINT64INBITS) {
+      // a word is a machine word: a model may have wider ones only where
+      // they are never evaluated, as rotor's multiplications of RV32M
+      printf("%s: bit vectors of more than 64 bits are not supported, in line %lu\n", selfie_name, get_nid(line));
+
+      exit(EXITCODE_SYSTEMERROR);
+    }
+
     measure_work = measure_work + width_of(line);
-  else
+  } else
     measure_work = measure_work + 1;
 
   if (op == OP_STATE)
@@ -10979,6 +11107,7 @@ uint64_t set_switch(char* name, uint64_t value) {
     bracket_reduces = value;
   else if (string_compare(name, "watch"))
     bracket_watches = value;
+
   else if (string_compare(name, "fold"))
     blast_folds = value;
   else if (string_compare(name, "hash"))

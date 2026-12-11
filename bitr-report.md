@@ -1,0 +1,20 @@
+# bitr: daily report
+
+One section per day: what was done, each step as prediction against outcome, and what is next. The measurements themselves are in `bitr-notebook.md`; the benchmarks, the other checkers, and the scripts that run them are outside the repository, in `/root/bench` and `/root/others` on the machine of the session.
+
+## 2026-12-11
+
+**Set up.** Bitwuzla, Boolector's `btormc`, Pono, rIC3, and AVR built from GitHub. The models of HWMCC'24 (640, both word-level tracks) and the formulas of the main track of the SAT competition of 2024 with fewer than 50,000 clauses (188) downloaded. A runner that gives each checker a bound and a time and reads its answer and the depth of its witness.
+
+**Bitr reads the BTOR2 of others.** It read rotor's BTOR2 only: 69 of 640 models parsed. Now 264 do: the parser makes `ones`, `redor`, `redand`, `redxor`, `xnor`, negated operands, and symbols after operands from the operators that rotor writes. The other 376 have words of more than 64 bits, which bitr does not hold, and says so where such a word is evaluated. Two bugs on the way, each found by a check: lines without a nid shared one value (found on the first model, bad after 1 step instead of 15), and refusing a sort of 128 bits refused rotor's own models (`make sim`). Checked by `make words` on a model with each operator, and by `make reversible`.
+
+| step | predicted | outcome |
+| --- | --- | --- |
+| baseline on HWMCC'24, bound 50, 60 s | `btormc` answers ≥ 60% of 264; bitr `-no fork` about half of that; bitr with `fork` < 10%; equal depths | running |
+| baseline on the SAT formulas, 60 s | kissat answers ≥ 3 times what the loop answers | running; so far 28 against 18 of 172, both far from 3 times apart |
+| the earlier frames told to later questions | conflicts halve on `anderson.3` | refuted: a third fewer there, none fewer on five other models; dropped |
+| `block`, a blocking literal per watch | ≥ 25% less time on `anderson.3` and its hardest formula | work 2.4 times less, instructions 10% and 16% less; time to be measured on an idle machine; not in the repository yet |
+
+**What the first model says.** On `anderson.3` all checkers find the bad state at depth 14: rIC3 in 1.3 s, AVR in 1.2 to 2.4, `btormc` in 3.2, Pono in 3.9, bitr `-no fork` in 11. With `fork` bitr has no answer at bound 4: in a circuit every state of one bit is a choice between two constants, and paths go from 6 to 111 to 6,292 in three steps. Bitr's time is the loop, 72% in `propagate`; each question starts from an empty formula, and the questions of consecutive frames share all but one frame.
+
+**Next.** The baseline tables; `block` measured idle and kept or taken out; which models fail in bitr for reasons other than time (arrays with an index of 32 bits run out of memory in the concrete evaluator, 34 models; an array initialized by an element, 4); and what the questions of consecutive frames share, counted before anything is built for it.
