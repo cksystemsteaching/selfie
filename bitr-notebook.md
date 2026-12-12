@@ -740,6 +740,10 @@ On `anderson.3` two thirds of the conflicts and half the time, where at most hal
 
 **`minimize` again: held, it misses.** With the first restart after 512, the 24 models take 81.9 seconds with `minimize` and 84.3 without, 97%, where 90% to 105% was predicted and 85% is the margin; the same answers. The 30 times more regions are gone; what is left is `anderson.3` 15% faster, `a16-p074` 28%, and `dblclockfft_butterfly_ck1-p063` 30% slower. It stays out.
 
+**The search on `anderson.3`, a probe.** With the switches of the search turned off one at a time, the conflicts stay between 29,000 and 33,400 and the time between 9.4 and 10.7 seconds: `-no phase` 29,072, `-no restart` 33,369, `-no branch`, the first open variable instead of the most active one, 28,991 and the fastest, and `-no reduce` changes nothing, since `forget` is never reached. No rule of the estimate makes the factor of 2.4 to CaDiCaL's conflicts; it is not one rule of the search.
+
+**Predicted: the HWMCC table with the heap made at the first split and restarts after 512.** At bound 50 and 60 seconds, `-no fork` answers at least 76 of 264 (72 now) and `fork` at least 38 (37); nothing answered before is lost; bad states at the depths of before. Stop: the run, about two hours.
+
 
 ## Tried and taken out
 
