@@ -56,3 +56,5 @@ The HWMCC table with both repairs: `-no fork` answers 72 of 264 (from 68), `fork
 The heap of the loop is now made at the first split, of the variables open then, instead of all variables of the question, most of which are assigned before the first split: predicted at 6% on two rows, 8.6% and 4.4% measured, the yardstick by default from 15.64 to 15.21 seconds, the measures the same.
 
 `carry`, measured again on today's code: 62% of the time on the 24 models, where 50% is the margin, and the yardstick 9% slower. It stays in the lab. A question's cone is encoded, watched, and examined again for every question, and that is now the largest part of what is left on the yardstick; what would take it out without the watch lists of the whole run is a formula that keeps per question only the clauses of the question, which is a question of shape for ck.
+
+`block`, a blocking literal in the watch lists: built and taken out. It halved the clauses `propagate` looks at on `anderson.3` and saved nothing, since the search grew by 5% and the larger entries cost 4% to 6%. Where `propagate`'s 60 instructions a step go is not known yet.
