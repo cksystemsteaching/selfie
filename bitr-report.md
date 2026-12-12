@@ -70,3 +70,5 @@ The HWMCC table again, with the heap made at the first split and restarts after 
 The heap is 27% of the time on `a16-p074`: 38 variables leave its top for every split. Keeping each variable's activity next to it in the heap changed no measure and took 4% off that model and 1% off the 24, where 5% was the condition. Not kept; what would help is fewer pops, not cheaper ones.
 
 The 2.4 times more conflicts than CaDiCaL on `anderson.3`, probed on its 14 questions as DIMACS files: CaDiCaL with its search taken down to bitr's rules still needs 2.7 times fewer, and no rule turned off on either side, nor three ways of keeping activities tried in copies of bitr, closes the gap. What is left is how literals are propagated and which conflict is found first; that is the next count.
+
+`queue`, CaDiCaL's way of choosing the variable bumped last, which halves CaDiCaL's conflicts on `anderson.3`: predicted to halve bitr's too, and refuted by a copy before it was built. Done as CaDiCaL does it, it takes 92% of bitr's conflicts on `anderson.3` and runs out of time on `a16-p074`. What makes bitr need 2.4 times CaDiCaL's conflicts is not how it chooses a variable.
