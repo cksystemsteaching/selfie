@@ -738,6 +738,8 @@ On `anderson.3` two thirds of the conflicts and half the time, where at most hal
 
 **Predicted: `minimize` again, with the first restart after 512.** What made `minimize` 2.25 times slower was the search with restarts after 32: with `-no restart` it was 113,346 regions on `dblclockfft_butterfly_ck1-p063` against 104,919 without it. With restarts after 512 the 30 times more regions should be gone, and what is left is what shorter clauses do for this loop. Predicted: on the 24 models `minimize` between 90% and 105% of the time without it, which misses its margin of 85% stated before; `anderson.3` again about 90%; the same answers. If it reaches 85%, it lands as a switch with its trace check. Stop: the run.
 
+**`minimize` again: held, it misses.** With the first restart after 512, the 24 models take 81.9 seconds with `minimize` and 84.3 without, 97%, where 90% to 105% was predicted and 85% is the margin; the same answers. The 30 times more regions are gone; what is left is `anderson.3` 15% faster, `a16-p074` 28%, and `dblclockfft_butterfly_ck1-p063` 30% slower. It stays out.
+
 
 ## Tried and taken out
 
