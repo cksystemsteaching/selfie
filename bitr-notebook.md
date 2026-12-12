@@ -761,6 +761,10 @@ On `anderson.3` two thirds of the conflicts and half the time, where at most hal
 
 **Predicted: no budget for `branch` on the 24 models.** With `BRANCH_WORK` so large that no question reaches it: the 24 models with `-no fork` at bound 50 at most 75% of the time, the same answers; on the yardstick by default no slower in all, no row slower by more than a tenth and 0.05 seconds. What the budget was for, pigeons and the steps of the induction, is measured again next to it, and if they need it, the budget becomes a number per clause of the formula and not per run. Stop: the two runs.
 
+**No budget on the 24 models: refuted.** 82.8 seconds against 88.5, 94%, where at most 75% was predicted, with the same answers. `anderson.3` takes 4.1 seconds against 10.3, 40%; the other 23 are within 6% either way, since no question of theirs looks at 10 million clauses. The default stays as it is.
+
+**Predicted: no budget on the HWMCC table.** Where the questions are as large as those of `anderson.3`, the budget turns the search to the order; such models are more likely among the 189 that `-no fork` does not answer in 60 seconds than among the 24 it answers. Predicted: at bound 50 and 60 seconds, `-no fork` answers at least 78 of 264 (75 now) and `fork` at least 42 (40), nothing answered now is lost, the bad states at the depths of now. If so, the budget becomes a number per clause of the formula, checked on the 534 formulas it was chosen on. Stop: the run, about two hours.
+
 ## Tried and taken out
 
 - **The activity of each variable of the heap kept next to it** (commit `6618b48a` of the local branch `heapkeys-lab`, about 40 lines), a repair that changed no measure. A variable implied stays in the heap until it is at the top, so on `a16-p074` 38 variables leave the top for every split, each 14 levels down, and the heap was 27% of the cycles. With the activities in the heap's own order a level read one array; it took 4% off `a16-p074` and 1% off the 24 models, where 5% and 5% were stated, and the heap stayed at 21% of the cycles.
