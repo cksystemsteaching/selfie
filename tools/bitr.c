@@ -408,6 +408,7 @@ uint64_t skip_size  = 0;
 uint64_t skip_count = 0;
 
 uint64_t* arr_below = (uint64_t*) 0; // per write: the first array below it that is not a write at a constant index
+uint64_t* arr_constant = (uint64_t*) 0; // per write: whether its index is constant
 
 uint64_t* written_keys  = (uint64_t*) 0; // the constant indices ever written, on any path
 uint64_t  written_size  = 0;
@@ -3922,7 +3923,8 @@ void init_arrays() {
   arr_iw   = zmalloc(arr_capacity * sizeof(uint64_t));
   arr_ew   = zmalloc(arr_capacity * sizeof(uint64_t));
 
-  arr_below = zmalloc(arr_capacity * sizeof(uint64_t));
+  arr_below    = zmalloc(arr_capacity * sizeof(uint64_t));
+  arr_constant = zmalloc(arr_capacity * sizeof(uint64_t));
 
   arr_count = 1;
 
@@ -3954,7 +3956,8 @@ uint64_t arr_new(uint64_t kind, uint64_t x, uint64_t y, uint64_t z, uint64_t iw,
     arr_iw   = grow_words(arr_iw, arr_capacity, 2 * arr_capacity);
     arr_ew   = grow_words(arr_ew, arr_capacity, 2 * arr_capacity);
 
-    arr_below = grow_words(arr_below, arr_capacity, 2 * arr_capacity);
+    arr_below    = grow_words(arr_below, arr_capacity, 2 * arr_capacity);
+    arr_constant = grow_words(arr_constant, arr_capacity, 2 * arr_capacity);
 
     arr_capacity = 2 * arr_capacity;
   }
@@ -4043,8 +4046,11 @@ uint64_t arr_write(uint64_t a, uint64_t* index, uint64_t* value) {
   else
     *(arr_below + w) = a;
 
-  if (bv_is_constant(index))
+  if (bv_is_constant(index)) {
+    *(arr_constant + w) = 1;
+
     written_put((uint64_t) index);
+  }
 
   return w;
 }
@@ -4161,7 +4167,7 @@ void skip_rehash() {
 
 uint64_t is_constant_write(uint64_t a) {
   if (*(arr_kind + a) == ARR_WRITE)
-    return bv_is_constant((uint64_t*) *(arr_y + a));
+    return *(arr_constant + a);
   else
     return 0;
 }
@@ -4263,7 +4269,7 @@ uint64_t skip_writes(uint64_t a, uint64_t* index) {
     if (*(arr_kind + a) == ARR_WRITE) {
       if (*(arr_y + a) == (uint64_t) index)
         going = 0;
-      else if (bv_is_constant((uint64_t*) *(arr_y + a))) {
+      else if (*(arr_constant + a)) {
         h = skip_hash(a, index);
 
         while (*(skip_array + h) != 0) {
