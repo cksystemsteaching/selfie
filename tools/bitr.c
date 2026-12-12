@@ -9829,7 +9829,7 @@ void join_paths() {
 }
 
 uint64_t check_bads(uint64_t guard) {
-  uint64_t nid;
+  uint64_t i;
   uint64_t* line;
   uint64_t any;
   uint64_t b;
@@ -9846,21 +9846,20 @@ uint64_t check_bads(uint64_t guard) {
   while (searching) {
     any = AIG_FALSE;
 
-    nid = 1;
+    i = 0;
 
-    while (nid <= max_nid) {
-      line = line_of_nid(nid);
+    while (i < number_of_property_lines) {
+      line = (uint64_t*) *(property_lines + i);
 
-      if (line != UNUSED)
-        if (get_op(line) == OP_BAD) {
-          b = sym_bit(get_arg1(line));
+      if (get_op(line) == OP_BAD) {
+        b = sym_bit(get_arg1(line));
 
-          *(bad_lits + nid) = b;
+        *(bad_lits + get_nid(line)) = b;
 
-          any = aig_or(any, b);
-        }
+        any = aig_or(any, b);
+      }
 
-      nid = next_nid(nid);
+      i = i + 1;
     }
 
     bad_any = any;
@@ -9876,17 +9875,16 @@ uint64_t check_bads(uint64_t guard) {
     }
 
     if (aig_solve(aig_and(aig_and(guard, blocked), any))) {
-      nid = 1;
+      i = 0;
 
-      while (nid <= max_nid) {
-        line = line_of_nid(nid);
+      while (i < number_of_property_lines) {
+        line = (uint64_t*) *(property_lines + i);
 
-        if (line != UNUSED)
-          if (get_op(line) == OP_BAD)
-            if (aig_model(*(bad_lits + nid)))
-              printf("%s: bad %s after %lu instructions\n", selfie_name, (char*) get_arg2(line), frame_instructions());
+        if (get_op(line) == OP_BAD)
+          if (aig_model(*(bad_lits + get_nid(line))))
+            printf("%s: bad %s after %lu instructions\n", selfie_name, (char*) get_arg2(line), frame_instructions());
 
-        nid = next_nid(nid);
+        i = i + 1;
       }
 
       // the witness is excluded from now on
@@ -9913,7 +9911,7 @@ uint64_t check_bads(uint64_t guard) {
 }
 
 void path_successors(uint64_t guard, uint64_t* states) {
-  uint64_t nid;
+  uint64_t n;
   uint64_t* line;
   uint64_t* successor;
   uint64_t slot;
@@ -9934,66 +9932,63 @@ void path_successors(uint64_t guard, uint64_t* states) {
   forks   = 0;
   last    = 0;
 
-  nid = 1;
+  n = 0;
 
-  while (nid <= max_nid) {
-    line = line_of_nid(nid);
+  while (n < number_of_next_lines) {
+    line = (uint64_t*) *(next_lines + n);
 
-    if (line != UNUSED)
-      if (get_op(line) == OP_NEXT) {
-        slot = *(state_slots + get_nid(get_arg1(line)));
+    slot = *(state_slots + get_nid(get_arg1(line)));
 
-        read_first = number_of_reads;
+    read_first = number_of_reads;
 
+    number_of_cases = 0;
+
+    if (and(path_forks, is_bitvector(get_sid(line)))) {
+      cases_constant = 1;
+      cases_visited  = 0;
+
+      sym_cases(get_arg2(line), AIG_TRUE);
+
+      if (cases_constant == 0)
+        // not a choice between constants as a whole: no case may be taken for all
         number_of_cases = 0;
+    }
 
-        if (and(path_forks, is_bitvector(get_sid(line)))) {
-          cases_constant = 1;
-          cases_visited  = 0;
+    if (number_of_cases > 1) {
+      *(fork_slots + forks)  = slot;
+      *(fork_firsts + forks) = last;
+      *(fork_counts + forks) = number_of_cases;
 
-          sym_cases(get_arg2(line), AIG_TRUE);
+      i = 0;
 
-          if (cases_constant == 0)
-            // not a choice between constants as a whole: no case may be taken for all
-            number_of_cases = 0;
-        }
+      while (i < number_of_cases) {
+        *(fork_guards + last + i) = *(case_guards + i);
+        *(fork_values + last + i) = *(case_values + i);
 
-        if (number_of_cases > 1) {
-          *(fork_slots + forks)  = slot;
-          *(fork_firsts + forks) = last;
-          *(fork_counts + forks) = number_of_cases;
-
-          i = 0;
-
-          while (i < number_of_cases) {
-            *(fork_guards + last + i) = *(case_guards + i);
-            *(fork_values + last + i) = *(case_values + i);
-
-            i = i + 1;
-          }
-
-          last = last + number_of_cases;
-
-          forks = forks + 1;
-
-          changed = 1;
-        } else {
-          if (number_of_cases == 1)
-            value = *case_values;
-          else
-            value = sym_eval(get_arg2(line));
-
-          *(successor + slot) = value;
-
-          if (value != *(states + slot))
-            changed = 1;
-          else if (logging_reads)
-            // the state stays as it is: it was not read for its next value
-            forget_reads(get_nid(get_arg1(line)));
-        }
+        i = i + 1;
       }
 
-    nid = next_nid(nid);
+      last = last + number_of_cases;
+
+      forks = forks + 1;
+
+      changed = 1;
+    } else {
+      if (number_of_cases == 1)
+        value = *case_values;
+      else
+        value = sym_eval(get_arg2(line));
+
+      *(successor + slot) = value;
+
+      if (value != *(states + slot))
+        changed = 1;
+      else if (logging_reads)
+        // the state stays as it is: it was not read for its next value
+        forget_reads(get_nid(get_arg1(line)));
+    }
+
+    n = n + 1;
   }
 
   read_first = 0;
@@ -10091,7 +10086,6 @@ void path_successors(uint64_t guard, uint64_t* states) {
 }
 
 uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* cases) {
-  uint64_t nid;
   uint64_t* line;
   uint64_t unconstrained;
   uint64_t gates;
@@ -10126,37 +10120,36 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
 
   // constraints
 
-  nid = 1;
+  n = 0;
 
-  while (nid <= max_nid) {
-    line = line_of_nid(nid);
+  while (n < number_of_property_lines) {
+    line = (uint64_t*) *(property_lines + n);
 
-    if (line != UNUSED)
-      if (get_op(line) == OP_CONSTRAINT) {
-        if (cut_step == CUT_AGAIN)
-          check_kept(line, guard);
-        else if (cut_step != CUT_ANY) {
-          // where the state is any state the lemmas are supposed, not checked
-          if (cut_step > 0) {
-            if (cut_origin > 0)
-              // the path comes from a state that the lemmas allow at another cut
-              check_kept(line, guard);
-            else {
-              violated = violated_lemmas;
+    if (get_op(line) == OP_CONSTRAINT) {
+      if (cut_step == CUT_AGAIN)
+        check_kept(line, guard);
+      else if (cut_step != CUT_ANY) {
+        // where the state is any state the lemmas are supposed, not checked
+        if (cut_step > 0) {
+          if (cut_origin > 0)
+            // the path comes from a state that the lemmas allow at another cut
+            check_kept(line, guard);
+          else {
+            violated = violated_lemmas;
 
-              check_lemma(line, guard);
-
-              if (violated_lemmas > violated)
-                cut_base_at = cut_value;
-            }
-          } else if (checking_lemmas)
             check_lemma(line, guard);
-        }
 
-        guard = aig_and(guard, sym_bit(get_arg1(line)));
+            if (violated_lemmas > violated)
+              cut_base_at = cut_value;
+          }
+        } else if (checking_lemmas)
+          check_lemma(line, guard);
       }
 
-    nid = next_nid(nid);
+      guard = aig_and(guard, sym_bit(get_arg1(line)));
+    }
+
+    n = n + 1;
   }
 
   if (cut_step == CUT_AGAIN) {
@@ -10266,6 +10259,9 @@ uint64_t bmc() {
   sym_init(0);
 
   link_nids();
+
+  // the next, constraint, and bad lines, listed once for all steps
+  collect_lines();
 
   init_paths();
 
