@@ -40,3 +40,9 @@ The switch is drafted in `bitr-notebook.md` as `carry`. One decision is for ck b
 **Late: the table again, and memory.** With the hash and the heap `-no fork` answers 68 of 264 (from 59), where at least 85 was predicted: refuted. Fourteen models that ran out of time now run out of memory. A repair: the memory of the loop is now made for twice as many variables each time, not for exactly as many, since what was made before is not given back; `minepump_spec3_product45` from 7.4 GB to 1.4 and from 32 s to 7.7, regions, work, and kept unchanged. The `pals_lcr` and `eca` models keep 11 GB for another reason, the gates of hundreds of 32-bit divisions and multiplications a step; that is the next open question, and with it `carry`, which waits for ck.
 
 **End of day.** With the four repairs (hash, heap, first open variable, memory of the loop) bitr answers 68 (`-no fork`) and 35 (`fork`) of 264, from 59 and 31, all at the depths of the other checkers. Of the 88 that `btormc` answers and bitr does not, 42 are arrays of 32-bit index and 43 are the loop's own search. Both next steps wait for ck: the arrays are a change to the core, and `carry` has one open choice of shape (one formula for the run, or for the frames of `-no fork`).
+
+## 2026-12-12
+
+ck says go on two things: arrays of 32-bit index (a change to the core, with its statement in `bitr.md`) and `carry` with one formula for the whole run. Arrays first, since they are 42 of the 88 models that `btormc` answers and bitr does not; all 42 stop where `btor2.h` makes an array of 2^32 elements.
+
+Arrays: refuted before measured. Kept as what was written and as their reads (lab branch `arrays-lab`), all 42 models get past `btor2.h` and then need equality of whole arrays, which every one of them uses for the program's memory. That is a question of shape for ck, in the notebook.
