@@ -800,9 +800,14 @@ uint64_t estimate();
 // ------------------------ GLOBAL VARIABLES -----------------------
 
 uint64_t estimate_branches = 1; // switch branch: split on the open variable that learned clauses name most,
-                                // for the first BRANCH_WORK clauses a question looks at, and in order after that
+                                // for the first clauses a question looks at, and in order after that: BRANCH_WORK
+                                // if it counts, BRANCH_WORK_PER_CLAUSE for each clause of the formula if it asks whether
 
 uint64_t BRANCH_WORK = 10000000; // it wins by much on some formulas and loses by much on others, see bitr-notebook.md
+
+uint64_t BRANCH_WORK_PER_CLAUSE = 25000; // a question of model checking reaches 10 million in less than a second
+
+uint64_t branch_budget = 0; // the clauses the question at hand may look at before it begins again in order
 
 uint64_t branch_gave_up = 0; // the question at hand has looked at more clauses than that
 uint64_t forgetting_all = 0; // and begins again with nothing learned
@@ -5982,7 +5987,7 @@ void count_region() {
       if (estimate_branches)
         if (asking_whether)
           if (branch_gave_up == 0)
-            if (clauses_visited > BRANCH_WORK) {
+            if (clauses_visited > branch_budget) {
               // a question that is not answered by now is one of those on which
               // the order does better: it begins again, in order, with nothing learned
               branch_gave_up = 1;
@@ -6297,6 +6302,8 @@ void reset_loop() {
   empty_since_restart = 0;
 
   restart_limit = first_restart_limit;
+
+  branch_budget = BRANCH_WORK_PER_CLAUSE * number_of_clauses;
 
   if (first_reduce_limit == 0)
     reduce_limit = number_of_clauses / 2 + 100;
@@ -7406,7 +7413,7 @@ uint64_t estimate() {
   // the weakest estimate: the first open variable, true first, which is
   // the order in which babysat goes through the assignments; with branch,
   // the open variable of the most activity, the first of them, as long as
-  // the question has looked at no more than BRANCH_WORK clauses; with
+  // the question has looked at no more than its budget of clauses; with
   // phase, first the value the variable had last
 
   branching = estimate_branches;
