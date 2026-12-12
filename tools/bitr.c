@@ -786,6 +786,7 @@ void     heap_place(uint64_t i, uint64_t variable);
 void     heap_up(uint64_t i);
 void     heap_down(uint64_t i);
 void     heap_insert(uint64_t variable);
+void     heap_open();
 void     heap_pop();
 void     heap_make();
 
@@ -821,6 +822,7 @@ uint64_t* heap_variables = (uint64_t*) 0; // the heap, from 0 on
 uint64_t* heap_positions = (uint64_t*) 0; // per variable: its position in the heap plus 1, 0 if not in it
 
 uint64_t heap_size = 0;
+uint64_t heap_made = 0; // whether the heap has been made for the formula at hand
 
 uint64_t first_open = 0; // no variable below it is open
 
@@ -5485,19 +5487,12 @@ void reset_formula(uint64_t variables) {
   trail_level = 0;
   propagated  = 0;
 
-  // all activities are zero: the heap is the variables in order
+  // the heap is made when it is first asked for, of the variables open then
 
   heap_size = 0;
+  heap_made = 0;
 
   first_open = 0;
-
-  i = 0;
-
-  while (i < variables) {
-    heap_insert(i);
-
-    i = i + 1;
-  }
 
   if (clause_capacity == 0) {
     clause_capacity  = 1024;
@@ -5697,8 +5692,9 @@ void unassign_to(uint64_t mark) {
 
     *(variable_values + literal_variable(*(trail + trail_size))) = VALUE_OPEN;
 
-    if (*(heap_positions + literal_variable(*(trail + trail_size))) == 0)
-      heap_insert(literal_variable(*(trail + trail_size)));
+    if (heap_made)
+      if (*(heap_positions + literal_variable(*(trail + trail_size))) == 0)
+        heap_insert(literal_variable(*(trail + trail_size)));
 
     if (literal_variable(*(trail + trail_size)) < first_open)
       first_open = literal_variable(*(trail + trail_size));
@@ -7371,6 +7367,26 @@ void heap_pop() {
   }
 }
 
+void heap_open() {
+  uint64_t v;
+
+  // the heap of the variables open now: one assigned now that is opened
+  // again enters it then, and one assigned at level 0 is not open again in
+  // the question; before the first split all activities are zero, and the
+  // heap is the open variables in order
+
+  heap_made = 1;
+
+  v = 0;
+
+  while (v < number_of_variables) {
+    if (*(variable_values + v) == VALUE_OPEN)
+      heap_insert(v);
+
+    v = v + 1;
+  }
+}
+
 void heap_make() {
   uint64_t i;
 
@@ -7405,6 +7421,9 @@ uint64_t estimate() {
   if (branching) {
     // the open variable of most activity is the top of the heap, once the
     // assigned variables above it are dropped
+
+    if (heap_made == 0)
+      heap_open();
 
     while (*(variable_values + *heap_variables) != VALUE_OPEN)
       heap_pop();
