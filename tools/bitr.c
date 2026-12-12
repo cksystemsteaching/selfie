@@ -275,6 +275,8 @@ uint64_t* arr_base_read(uint64_t a, uint64_t* index, uint64_t bit, uint64_t pref
 uint64_t  memo_hash(uint64_t a, uint64_t* index);
 void      memo_rehash();
 uint64_t* arr_read(uint64_t a, uint64_t* index);
+uint64_t  is_constant_write(uint64_t a);
+void      written_put(uint64_t key);
 
 // ------------------------ GLOBAL CONSTANTS -----------------------
 
@@ -397,6 +399,19 @@ uint64_t* memo_value = (uint64_t*) 0; // and result
 
 uint64_t memo_size  = 0;
 uint64_t memo_count = 0;
+
+uint64_t* skip_array = (uint64_t*) 0; // reads at a constant index gone back from: array,
+uint64_t* skip_index = (uint64_t*) 0; // index,
+uint64_t* skip_value = (uint64_t*) 0; // and the array they arrived at
+
+uint64_t skip_size  = 0;
+uint64_t skip_count = 0;
+
+uint64_t* arr_below = (uint64_t*) 0; // per write: the first array below it that is not a write at a constant index
+
+uint64_t* written_keys  = (uint64_t*) 0; // the constant indices ever written, on any path
+uint64_t  written_size  = 0;
+uint64_t  written_count = 0;
 
 // -----------------------------------------------------------------
 // ----------------------------- COUNT -----------------------------
@@ -3907,6 +3922,8 @@ void init_arrays() {
   arr_iw   = zmalloc(arr_capacity * sizeof(uint64_t));
   arr_ew   = zmalloc(arr_capacity * sizeof(uint64_t));
 
+  arr_below = zmalloc(arr_capacity * sizeof(uint64_t));
+
   arr_count = 1;
 
   memo_size = 131072;
@@ -3914,6 +3931,18 @@ void init_arrays() {
   memo_array = zmalloc(memo_size * sizeof(uint64_t));
   memo_index = zmalloc(memo_size * sizeof(uint64_t));
   memo_value = zmalloc(memo_size * sizeof(uint64_t));
+
+  skip_size  = 131072;
+  skip_count = 0;
+
+  skip_array = zmalloc(skip_size * sizeof(uint64_t));
+  skip_index = zmalloc(skip_size * sizeof(uint64_t));
+  skip_value = zmalloc(skip_size * sizeof(uint64_t));
+
+  written_size  = 131072;
+  written_count = 0;
+
+  written_keys = zmalloc(written_size * sizeof(uint64_t));
 }
 
 uint64_t arr_new(uint64_t kind, uint64_t x, uint64_t y, uint64_t z, uint64_t iw, uint64_t ew) {
@@ -3924,6 +3953,8 @@ uint64_t arr_new(uint64_t kind, uint64_t x, uint64_t y, uint64_t z, uint64_t iw,
     arr_z    = grow_words(arr_z, arr_capacity, 2 * arr_capacity);
     arr_iw   = grow_words(arr_iw, arr_capacity, 2 * arr_capacity);
     arr_ew   = grow_words(arr_ew, arr_capacity, 2 * arr_capacity);
+
+    arr_below = grow_words(arr_below, arr_capacity, 2 * arr_capacity);
 
     arr_capacity = 2 * arr_capacity;
   }
@@ -3990,6 +4021,8 @@ uint64_t* arr_probe(uint64_t a, uint64_t* index) {
 }
 
 uint64_t arr_write(uint64_t a, uint64_t* index, uint64_t* value) {
+  uint64_t w;
+
   // a write to the index of the write below replaces that write
 
   if (*(arr_kind + a) == ARR_WRITE)
@@ -4001,7 +4034,19 @@ uint64_t arr_write(uint64_t a, uint64_t* index, uint64_t* value) {
   if (arr_probe(a, index) == value)
     return a;
 
-  return arr_new(ARR_WRITE, a, (uint64_t) index, (uint64_t) value, *(arr_iw + a), *(arr_ew + a));
+  w = arr_new(ARR_WRITE, a, (uint64_t) index, (uint64_t) value, *(arr_iw + a), *(arr_ew + a));
+
+  // below a write, the first array that is not a write at a constant index
+
+  if (is_constant_write(a))
+    *(arr_below + w) = *(arr_below + a);
+  else
+    *(arr_below + w) = a;
+
+  if (bv_is_constant(index))
+    written_put((uint64_t) index);
+
+  return w;
 }
 
 uint64_t arr_ite(uint64_t c, uint64_t a, uint64_t b) {
@@ -4063,6 +4108,198 @@ uint64_t* arr_base_read(uint64_t a, uint64_t* index, uint64_t bit, uint64_t pref
 
 uint64_t memo_hash(uint64_t a, uint64_t* index) {
   return ((a * 6364136223846793005 + (uint64_t) index * 1442695040888963407) / 65536) % memo_size;
+}
+
+uint64_t skip_hash(uint64_t a, uint64_t* index) {
+  return ((a * 6364136223846793005 + (uint64_t) index * 1442695040888963407) / 65536) % skip_size;
+}
+
+void skip_put(uint64_t a, uint64_t* index, uint64_t b) {
+  uint64_t h;
+
+  h = skip_hash(a, index);
+
+  while (*(skip_array + h) != 0) {
+    h = h + 1;
+
+    if (h == skip_size)
+      h = 0;
+  }
+
+  *(skip_array + h) = a;
+  *(skip_index + h) = (uint64_t) index;
+  *(skip_value + h) = b;
+}
+
+void skip_rehash() {
+  uint64_t* old_array;
+  uint64_t* old_index;
+  uint64_t* old_value;
+  uint64_t old_size;
+  uint64_t i;
+
+  old_array = skip_array;
+  old_index = skip_index;
+  old_value = skip_value;
+  old_size  = skip_size;
+
+  skip_size = 2 * skip_size;
+
+  skip_array = zmalloc(skip_size * sizeof(uint64_t));
+  skip_index = zmalloc(skip_size * sizeof(uint64_t));
+  skip_value = zmalloc(skip_size * sizeof(uint64_t));
+
+  i = 0;
+
+  while (i < old_size) {
+    if (*(old_array + i) != 0)
+      skip_put(*(old_array + i), (uint64_t*) *(old_index + i), *(old_value + i));
+
+    i = i + 1;
+  }
+}
+
+uint64_t is_constant_write(uint64_t a) {
+  if (*(arr_kind + a) == ARR_WRITE)
+    return bv_is_constant((uint64_t*) *(arr_y + a));
+  else
+    return 0;
+}
+
+uint64_t written_hash(uint64_t key) {
+  return ((key * 6364136223846793005) / 65536) % written_size;
+}
+
+uint64_t written_find(uint64_t key) {
+  uint64_t h;
+
+  h = written_hash(key);
+
+  while (*(written_keys + h) != 0) {
+    if (*(written_keys + h) == key)
+      return 1;
+
+    h = h + 1;
+
+    if (h == written_size)
+      h = 0;
+  }
+
+  return 0;
+}
+
+void written_insert(uint64_t key) {
+  uint64_t h;
+
+  h = written_hash(key);
+
+  while (*(written_keys + h) != 0) {
+    h = h + 1;
+
+    if (h == written_size)
+      h = 0;
+  }
+
+  *(written_keys + h) = key;
+}
+
+void written_put(uint64_t key) {
+  uint64_t* old_keys;
+  uint64_t old_size;
+  uint64_t i;
+
+  // the set of the constant indices ever written, on any path
+
+  if (written_find(key))
+    return;
+
+  written_insert(key);
+
+  written_count = written_count + 1;
+
+  if (2 * written_count > written_size) {
+    old_keys = written_keys;
+    old_size = written_size;
+
+    written_size = 2 * written_size;
+
+    written_keys = zmalloc(written_size * sizeof(uint64_t));
+
+    i = 0;
+
+    while (i < old_size) {
+      if (*(old_keys + i) != 0)
+        written_insert(*(old_keys + i));
+
+      i = i + 1;
+    }
+  }
+}
+
+uint64_t skip_writes(uint64_t a, uint64_t* index) {
+  uint64_t from;
+  uint64_t h;
+  uint64_t going;
+
+  // a read at a constant index goes back over the writes at other constant
+  // indices; where it arrives does not depend on the path, so it is
+  // remembered, and a read goes back only over the writes since the read
+  // before at its index
+
+  if (written_find((uint64_t) index) == 0) {
+    // no write at the index, on any path: all writes at constant indices
+    // are gone back over at once
+
+    if (is_constant_write(a))
+      return *(arr_below + a);
+    else
+      return a;
+  }
+
+  from  = a;
+  going = 1;
+
+  while (going) {
+    if (*(arr_kind + a) == ARR_WRITE) {
+      if (*(arr_y + a) == (uint64_t) index)
+        going = 0;
+      else if (bv_is_constant((uint64_t*) *(arr_y + a))) {
+        h = skip_hash(a, index);
+
+        while (*(skip_array + h) != 0) {
+          if (*(skip_array + h) == a)
+            if (*(skip_index + h) == (uint64_t) index) {
+              a = *(skip_value + h);
+
+              going = 0;
+
+              h = skip_size - 1;
+            }
+
+          h = h + 1;
+
+          if (h == skip_size)
+            h = 0;
+        }
+
+        if (going)
+          a = *(arr_x + a);
+      } else
+        going = 0;
+    } else
+      going = 0;
+  }
+
+  if (a != from) {
+    skip_put(from, index, a);
+
+    skip_count = skip_count + 1;
+
+    if (2 * skip_count > skip_size)
+      skip_rehash();
+  }
+
+  return a;
 }
 
 void memo_rehash() {
@@ -4156,8 +4393,6 @@ void forget_reads(uint64_t nid) {
 }
 
 uint64_t* arr_read(uint64_t a, uint64_t* index) {
-  uint64_t index_is_constant;
-  uint64_t skipping;
   uint64_t h;
   uint64_t e;
   uint64_t* r;
@@ -4167,24 +4402,12 @@ uint64_t* arr_read(uint64_t a, uint64_t* index) {
 
   // writes at other constant indices are skipped
 
-  index_is_constant = bv_is_constant(index);
+  if (bv_is_constant(index))
+    a = skip_writes(a, index);
 
-  skipping = 1;
-
-  while (skipping) {
-    if (*(arr_kind + a) == ARR_WRITE) {
-      if (*(arr_y + a) == (uint64_t) index)
-        return (uint64_t*) *(arr_z + a);
-      else if (index_is_constant) {
-        if (bv_is_constant((uint64_t*) *(arr_y + a)))
-          a = *(arr_x + a);
-        else
-          skipping = 0;
-      } else
-        skipping = 0;
-    } else
-      skipping = 0;
-  }
+  if (*(arr_kind + a) == ARR_WRITE)
+    if (*(arr_y + a) == (uint64_t) index)
+      return (uint64_t*) *(arr_z + a);
 
   h = memo_hash(a, index);
 
