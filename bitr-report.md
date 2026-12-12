@@ -60,3 +60,5 @@ The heap of the loop is now made at the first split, of the variables open then,
 `block`, a blocking literal in the watch lists: built and taken out. It halved the clauses `propagate` looks at on `anderson.3` and saved nothing, since the search grew by 5% and the larger entries cost 4% to 6%. Where `propagate`'s 60 instructions a step go is not known yet.
 
 The profile of `anderson.3` by line: the loop is not slow per conflict, 0.31 milliseconds against CaDiCaL's 0.22, it needs 2.4 times as many conflicts. `minimize`, the learned clause made smaller as every CDCL solver since MiniSat does, left out 44.5% of the literals learned, took 10% off `anderson.3`, and made the 24 models 2.25 times slower: built and taken out, and why it slows `dblclockfft` and `a16` by up to 30 times in regions is open.
+
+Restarts: the loop began again after 32 empty regions and at every question from 32 again; on the 24 models that cost a third of the time. With the first restart after 512 the 24 models take 68% of the time, the yardstick what it took. Found because `minimize` made the search 30 times longer only with restarts on.

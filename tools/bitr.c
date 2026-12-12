@@ -827,8 +827,8 @@ uint64_t heap_made = 0; // whether the heap has been made for the formula at han
 uint64_t first_open = 0; // no variable below it is open
 
 uint64_t empty_since_restart = 0;  // regions found empty since the loop began again
-uint64_t restart_limit       = 32; // and how many of them make it begin again
-uint64_t first_restart_limit = 32; // the first time
+uint64_t restart_limit       = 512; // and how many of them make it begin again
+uint64_t first_restart_limit = 512; // the first time
 
 // -----------------------------------------------------------------
 // ------------------------------ CNF ------------------------------
