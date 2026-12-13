@@ -78,3 +78,9 @@ The factor of 2.4 to CaDiCaL on `anderson.3` was not a rule of the search but a 
 The budget per clause is in: a question that asks whether gets 25,000 clauses looked at per clause of its formula before it begins again in order, and one that counts keeps 10 million. `-no fork` answers 107 of the 264 HWMCC models (75 before), `fork` 49 (40), none lost; the yardstick 14.18 seconds against 14.23.
 
 Where `-no fork` is still behind rIC3's bounded model checker on models of a few thousand variables, it is two things: on some, the formula kept from frame to frame, which is `carry`; on `cal41`, the cost of a conflict, which is twice MiniSat's with the same rules and as many conflicts, most of it memory. `minimize` again, on the questions of `cal41` and `kalman`: 93% of the time, where at most 80% was predicted; not built.
+
+## 2026-12-13
+
+The HWMCC table with the committed build: `-no fork` 107 of 264, `fork` 49, the same as without a budget, after one row that a neighbouring run's memory had stalled was run again alone.
+
+Two repairs of the loop's cost per conflict, each a copy measured on the 26 questions of `cal41` and `kalman_bit_width_small` before it was built, where bitr takes twice MiniSat's time with as many conflicts: `minimize` again, 93% of the time where at most 80% was predicted, and a clause in one place in memory, 92.8% where at most 88% was predicted and 92% was the stop. Neither is built. What MiniSat does faster there is memory: the value of a variable, and literals of 64 bits where MiniSat's are 32.
