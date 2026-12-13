@@ -480,7 +480,7 @@ bmc: bitr selfie riscr rotor
 	    if [ $$x = m ]; then run="./selfie -l $$b.m -m 1"; model=$$b-rotorized-riscuonly.btor2; isa=-riscuonly; \
 	    else run="./riscr -l $$b.r -m 1"; model=$$b-rotorized-riscr.btor2; isa=; fi; \
 	    ./rotor -l $$b.$$x - 0 -Pnobadexitcode -Pgoodexitcode -heapallowance 2097152 -stackallowance 65536 $$isa > /dev/null || exit 1; \
-	    for w in "-no wait" "-O wait"; do \
+	    for w in "-no wait" "-O wait" "-O carry"; do \
 	    bad=$$(./bitr $$model -l $$b.$$x -bmc 5000 $$w -w $$b.witness | sed -n 's/.*: bad core-0-\([a-z-]*\) after \([0-9]*\) instructions/\1 \2/p' | head -1); \
 	    [ -n "$$bad" ] || { echo "$$model: no bad state found"; exit 1; }; \
 	    out=$$($$run < $$b.witness 2>&1); \
@@ -890,7 +890,7 @@ words: bitr selfie rotor
 # a part of the table: make yardstick yardstick-models="branch-8 factor-2" yardstick-formulas= yardstick-table=part.txt
 yardstick-formulas := $(wildcard examples/sat/*.cnf) $(sort $(wildcard examples/entropy/*.cnf)) $(sort $(wildcard examples/yardstick/*.cnf))
 yardstick-models   := $(wildcard examples/symbolic/*.c) branch-8 branch-12 sum-8 sum-16 password-8 loop-64 factor-2
-yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -no+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+join -O+wait
+yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -no+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+join -O+wait -O+carry
 yardstick-seconds  := 20
 yardstick-table    := yardstick.txt
 
@@ -1086,7 +1086,7 @@ measure: bitr selfie rotor
 # turned around; "-" is no answer in $(map-seconds) seconds. After the table, per switch, where turning it
 # around changes a number most, down and up, as a factor of what it is by default. It fails if a switch
 # changes an answer.
-map-switches := -no+fork -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -no+branch -no+phase -no+restart -no+jump
+map-switches := -no+fork -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -no+branch -no+phase -no+restart -no+jump -O+carry
 map-seconds  := 20
 map-table    := map.txt
 

@@ -260,6 +260,7 @@ The largest of them has no switch yet: an array is kept as the writes that made 
 | `phase` | estimate | the answer | first the half with the value the variable had last |
 | `restart` | estimate | whether | give up all goals and begin again with what was learned; off when counting |
 | `jump` | estimate | whether | after an empty region, go back to the region in which the learned clause implies a literal, and bracket and split that region again; off when counting |
+| `carry` | bracket | whether | the questions of a run share one formula, and a clause learned for one is kept for the next: it keeps the literals that are false only by its question, so it follows from the definitions of gates; on by default only with `-no fork`, off when counting |
 
 ### Known techniques, by rule
 
@@ -273,6 +274,7 @@ What is known elsewhere, by the rule it is a use of: what it splits on or takes 
 | sum | concrete simulation, explicit-state model checking | splits on every bit before the first step; running a world closes it | the reference |
 | sum | symbolic execution | splits on the conditions the program counter depends on, in the order of time | `fork` |
 | sum | bounded model checking by unrolling | never splits outside; all of it is one formula for the loop | `-no fork` |
+| sum | incremental bounded model checking | what was learned about the frames two bounds share is not learned again | `carry` |
 | sum | cube and conquer | a split that is handed in | by hand, as clauses |
 | sum | invariants, lemmas | a part that is claimed to be empty | `constraint`, with `-lemmas` or `-ledger`, to a bound |
 | sum, from the parts to the whole | state merging, visited states, decision diagrams, dynamic programming | two regions with the same future are one | `join`, `wait` |
