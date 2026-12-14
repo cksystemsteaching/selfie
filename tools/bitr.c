@@ -4605,13 +4605,18 @@ void count_add(uint64_t* count, uint64_t* addend) {
   while (f > e) {
     if (n >= two_to_the_power_of(SIZEOFUINT64INBITS - 1)) {
       // it does not: the smaller summand loses its lowest bits instead,
-      // and the sum is a lower bound
+      // and the sum is a lower bound; once they are all lost, it is zero
+      // at any exponent
       while (f > e) {
-        if (m % 2 == 1)
-          *(count + 2) = 0;
+        if (m == 0)
+          e = f;
+        else {
+          if (m % 2 == 1)
+            *(count + 2) = 0;
 
-        m = m / 2;
-        e = e + 1;
+          m = m / 2;
+          e = e + 1;
+        }
       }
     } else {
       n = n * 2;
