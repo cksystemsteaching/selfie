@@ -875,6 +875,23 @@ More restarts on a schedule (a period of 128 or 32 conflicts instead of 1,024) d
 
 **Refuted, on every count.** (`results/recent-full.txt`, both copies run side by side.) Of the nine models `recent` answers none. Of the 43 one is lost, `Problem04_label27` (47.0 s now, more than 60 with it), `kalman_bit_width_small` is answered in 36.7 s where the copy without it ran out of time in this run, and the time added up is 339.2 s against 362.7, 94%. No two answers differ. Faster by a fifth or more are 11, `pals_lcr` 6.1 (56.2 s to 31.5), `cal41` (17.4 to 5.2), `cancel_var_through_overflow` (3.9 to 1.0) among them; slower by as much 16, `anderson.3` (2.7 to 6.6), `elevator.3` (13.8 to 19.4), `newton_1_5` (43.7 to 53.8). It helps where there are very many conflicts and costs where there are few, which is what taking turns would be for; but the nine models it does not answer say that the order of decision is not what keeps bitr from them. Open: what rIC3 does on those nine, of which only `counter_bit_width_large` was looked at so far.
 
+**The nine models that only rIC3 answers, counted.** Without its simplifications rIC3 runs out of 60 seconds on `mod3.c.v+sep-reducer`, `a16-p012`, and `a16-p018`, takes 1.6 times as long on `a16-p128` and `p148`, and is within a third or half on the other four, `93.c`, `diffeq`, `gcd`, and `counter_bit_width_large` (`results/ric3-ablate-nine.txt`, run beside bitr, so the times are rough). `93.c` is one hard question: a loop of 40 passes, each with a free choice, and x + y = 3n asked after it; bitr is at bound 40 in 0.1 s and not at 42 in 30.
+
+bitr's own questions on eight of the nine (not `a16-p148`), at bounds it reaches, are 5 to 16 times faster in CaDiCaL, so it is not the formula. CaDiCaL taken down to about bitr's rules takes 2.5 to 6.7 times fewer conflicts than bitr on six of the eight, about as many on `mod3`, more on `93.c`. So a rule that both have is worse in bitr. It is not the budget of `branch`, which no question reaches, and not the restarts, without which bitr is mostly worse. It is what `forget` forgets: with `-no reduce` all of seven take fewer conflicts and less time, `mod3` 35,968 for 91,680.
+
+Two gentler rules, in a copy. *Used*: a learned clause that was resolved with since the clauses were last forgotten, or learned since, is not forgotten. *Step*: the limit grows by 2,000 clauses each time and not by 300. Eleven models, the seven and four from above, cut to bounds that bitr reaches, against the rule as it is, geometric means:
+
+| | one order, conflicts | time | three orders, medians, conflicts | time |
+|---|---|---|---|---|
+| used | 0.72 | 0.73 | 0.74 | 0.77 |
+| step | 0.72 | 0.76 | 0.72 | 0.78 |
+| both | 0.64 | 0.69 | 0.65 | 0.74 |
+| nothing forgotten | 0.65 | 0.75 | | |
+
+(`results/forget-11.txt`, `forget-seeds.txt`. Over three orders the means are of ten models, since on `elevator.3` the rule as it is runs out of 60 seconds in one order, and no other does. The orders differ in how ties between new variables are broken.) With any of the three no median of the ten is above that of the rule as it is; on `elevator.3` step alone is worse in two orders of three than the rule as it is in those it finishes.
+
+**Prediction, forgetting at the full bound.** The 52 models of `recent`, bound 50, 60 s, 6 GB, two at a time, the rule as it is, used, and both, side by side. Both: of the nine at least one is answered, and I expect `counter_bit_width_large` and not the others, since 0.65 times the conflicts does not carry the rest from bound 20 to 50; of the 43 none is lost, and the time added up is at most 85%. Stop: a model lost that is also lost when run again alone, or more than 90% of the time. If it holds, the same on all 161 models and on the yardstick before it goes into bitr.
+
 ## Tried and taken out
 
 - **`recent`, the variables of the last conflicts first, and restarts by the levels of learned clauses** (a copy, never on the branch; the patch is `/root/bench/patches/recent-lab.patch` on the VM, about 80 lines on commit `a774e9b7`). With a time stamp as the activity the heap is the queue of CaDiCaL's focused mode, and a restart is a jump to level 0. It took the conflicts of `cal41` to 18% and of `kalman_bit_width_small` to 41%, but the time over five models to 102% where 75% was the margin, and at the full bound it answered none of nine models it was asked for, lost one of 43, and took 94% of the time.
