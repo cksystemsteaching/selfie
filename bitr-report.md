@@ -91,8 +91,14 @@ In the evening, why a question within a run of `carry` costs more than the same 
 
 ## 2026-12-14
 
-Past midnight, two counts on the slowest row of the yardstick, `nested-recursion-fail-1-35` RISC-R. Making words again for every frame looked like 93% of the gates asked for, but a gate asked for again is found by the hash at little cost: a table of words made the row 3% faster, not the 15% predicted, and is not built. The gates of the row are 99% products of words, and 56% of them reach a question. Then the HWMCC tables read again against Pono and rIC3, models without arrays: bitr `-no fork` misses one model that either of them answers, and on the 82 both answer it takes 222 s against their 986 s. It is slower by more than twice on seven, which are the next profiles.
+Past midnight, two counts on the slowest row of the yardstick, `nested-recursion-fail-1-35` RISC-R. Making words again for every frame looked like 93% of the gates asked for, but a gate asked for again is found by the hash at little cost: a table of words made the row 3% faster, not the 15% predicted, and is not built. The gates of the row are 99% products of words, and 56% of them reach a question. Then the HWMCC tables read again, models without arrays: against Pono bitr `-no fork` misses one model, and on the 82 both answer it takes 222 s against 986 s. (Corrected on 2026-12-16: this said Pono and rIC3, but rIC3's results were not in it; see there.)
 
 Then `circular_pointer_top_w64_d8_e0`, 11.8 s against Pono's 2.3 s: the same number of conflicts as MiniSat at bitr's rules, twice its cost per conflict, and three times more that MiniSat gains by eliminating variables, which it does not gain on five other slow models. Writing its questions out for MiniSat showed that `bitr -sat` took minutes on formulas of 100,000 variables and more, all in `count_add`, which halved a mantissa long after it was zero. Repaired: the same output, 137 s to 1.2 s on one of them, the model checker unchanged; `make reversible` passes.
 
 The SAT competition slice run again with the repair: 20 of 188 answered, one more than before, kissat 32. The time `count_add` took was on formulas the loop does not answer within the minute anyway.
+
+`pals_lcr` 6.1, 38 s: its questions one at a time take bitr many more conflicts than MiniSat, but with the variables renamed at random bitr takes fewer, and both swing by a factor of ten and more. Comparisons of the search are made over renamings from now on. bitr's own order is worse than a random one by 1.53 on 11 questions, by two questions of one model; nothing to build.
+
+## 2026-12-16
+
+A correction. The comparison of 2026-12-14 left rIC3 out by mistake, a table with its results on arrays only. With it, 161 models without arrays, bound 50, 60 s: rIC3's `bmc` answers 111, bitr `-no fork` 99, and on the 98 both answer rIC3 takes 188 s and bitr 390 s. bitr is ahead of Pono (83 answers) and AVR (98) in time, and behind rIC3, by 13 models it does not answer, four of them for memory, and by a factor of two in time. The notebook has the table and the models.
