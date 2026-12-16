@@ -896,6 +896,18 @@ Two gentler rules, in a copy. *Used*: a learned clause that was resolved with si
 
 What `recent` and this say together: a rule of the search that saves a fifth to a half of the conflicts does not move the models that bitr does not answer, whose time grows much faster with the bound: at the last bounds reached 4.5 times over five more on `diffeq`, 6 on `gcd`, 12 and 17 on `a16-p018` and `p012`, and 4.5 times over ten more on `counter_bit_width_large` (`results/bitr-progress-nine.txt`).
 
+**Where the memory goes on the four models, counted.** `Problem10` 07 and 08, `elevator_spec1_product19`, and `dijkstra-u_valuebound1`, which rIC3 answers in 14 to 40 s with 0.8 to 2.7 GB and bitr `-no fork` ends at 6 GB after 8 to 12 s. Memory is all that is missing. Each table that grows is copied to one twice as large, and the old one stays, since C\* has no `free`. A copy that calls `free` (gcc only, not for the branch) does the same search to the count with 0.56 to 0.59 of the memory at bound 12, and at bound 50 with 12 GB it answers all four, in 36.5, 43.7, 36.1, and 27.2 s, `elevator` after 208 conflicts and `dijkstra` after 62 (`results/memory-four.txt`). With 6 GB it answers none: it holds 7.6 to 11.0 GB.
+
+What it holds at bound 50, from the sizes of its tables: 13 words a gate, 31 a variable of the formula of `carry`, 4 a clause, the literals, the lists of watched clauses, and the hash of gates. This accounts for what was measured. In GB of 2^30, with what the capacities leave empty, with tables of exactly the size used, and these without 13 of the 44 words a gate and a variable: the six ledgers, the literals counted for `pure`, the clauses a learned clause came from, all nine not needed with `carry` and no trace, and four words a gate that only `fork` and the truth table read.
+
+| model | capacities | exact | without the 13 |
+|---|---|---|---|
+| `Problem10_label07` | 8.0 | 6.1 | 5.1 |
+| `elevator_spec1_product19` | 10.2 | 7.6 | 6.2 |
+| `dijkstra-u_valuebound1` | 6.7 | 5.1 | 4.2 |
+
+**Prediction, tables sized once.** Two changes. The tables with `carry` grow to the size the run will need, what there is plus what the last step added times the steps to the bound, and are cleared as they are used and not when they are made; so there is no series of old copies, and no empty half. And the 13 words are made only where something reads them. Predicted at bound 50, 60 s, 6 GB (5.7 of 2^30): `Problem10` 07 and 08 and `dijkstra` answered, `elevator` not; regions and work the same to the count on every model, so it is a repair and not a switch; of the 99 models bitr answers none lost, and the time added up at most 102%, the two builds side by side. Stop: fewer than two of the four answered, a model lost that is also lost alone, or one day.
+
 ## Tried and taken out
 
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.
