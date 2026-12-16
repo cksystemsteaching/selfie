@@ -858,6 +858,21 @@ More restarts on a schedule (a period of 128 or 32 conflicts instead of 1,024) d
 
 **Prediction, `recent`.** A second estimate of the loop, a switch of its own: branch on the open variable that was in a conflict last, and restart when the mean number of levels of the clauses learned lately is 10% above the mean of all. Predicted, in a copy and with `carry`: at most half the conflicts on `cal41` to 30 (252,285 now) and on `kalman_bit_width_small` to 12 (168,953), and over the five models at most 75% of the time added up (57.3 s now). The cheapest refutation is that copy, and no trace, no check, and no manual before it. Stop: either of the two misses, or one day; then it is written here and not built.
 
+**`recent`: the conflicts held, the time missed, so not built.** In the copy (`/root/bench/patches/recent-lab.patch`) the queue is the heap of activities with a time stamp as the activity, and a restart is a jump to level 0, which examines only the clauses learned since the loop was there last. Conflicts and seconds, bounds as above, one order of the variables:
+
+| model | now | queue only | `recent` |
+|---|---|---|---|
+| `cal41` | 252,285, 9.6 s | 56,320, 2.1 s | 46,430, 1.9 s |
+| `kalman_bit_width_small` | 168,953, 4.7 s | 257,715, 10.0 s | 68,870, 2.0 s |
+| `circular_pointer_top_w64_d8_e0` | 71,986, 10.7 s | 87,531, 12.6 s | 67,277, 11.6 s |
+| `qspiflash` p114 | 77,999, 17.1 s | 96,546, 19.1 s | 84,686, 21.7 s |
+| `elevator.3` | 34,506, 13.3 s | over 60 s | 38,653, 19.0 s |
+| all | 55.2 s | | 56.2 s |
+
+18% and 41% of the conflicts on the two models where half was predicted, and 102% of the time over the five where 75% was. A first version of the copy was four to ten times worse than now, because it added the stamp to the activity instead of putting it in its place; a check that the branch takes the variable of most activity does not see that, the numbers of CaDiCaL on the same questions did.
+
+**Prediction, `recent` at the full bound.** The two models it helps were cut to bounds 30 and 12 here, so the time added up says little about them. This does not undo the stop; it asks whether there is something to come back to. With the copy as it is, at bound 50, 60 s, and 6 GB, two at a time: of the nine models without arrays that rIC3 answers and where bitr runs out of time, at least three answered; and of the 43 that bitr answers at less than half the speed of rIC3's `bmc`, none lost and the time added up at most 80%. If both hold, whether it lands, perhaps taking turns with the activities, is for ck to say, since it missed its first margin. If not, it goes to what was tried.
+
 ## Tried and taken out
 
 - **A clause in one place** (commit `7ece113a` of the local branch `layout-lab`, about 40 lines), a repair that changed no measure. Two words in front of the literals of a clause, its number with whether it is forgotten and its end, and watch lists that name where the literals begin, so that `propagate` reads one place of memory for a clause instead of three arrays. It took 92.8% of the time on the 26 questions of `cal41` and `kalman_bit_width_small`, where at most 88% was predicted and 92% was the stop: the misses of the first level of cache fell by 13%, and the value of a variable and the literals behind the first two are where the rest of them are.
