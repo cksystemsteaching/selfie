@@ -842,6 +842,22 @@ Where bitr's twice goes on that question, counted: MiniSat at bitr's rules makes
 
 **Held by the letter, not in substance.** Conflicts of bitr `-sat`, a run that did not end in 60 s counted as 100,000: in bitr's own order 375,187 in all, over four renamings 194,628, 243,569, 245,739, and 251,132, median 244,654; 1.53 times, where 1.5 was predicted. But it is two questions of one model: question 7 of `pals_lcr` takes 48,805 conflicts in its own order and 427 to 1,901 renamed, question 11 61,195 and 6,486 to 27,637. On `circular_pointer` the own order is the better one, 36,068 against 40,726 to 48,175, and on question 13 of `pals_lcr` it is as bad as the worst renaming. So the order of the variables decides a question by a factor of a hundred now and then, and which order is good is not the same on two models. That is not a rule to build; it is noise any measure of the loop on one formula has to carry, and the reason the next comparisons of the loop are made over renamings.
 
+**Where rIC3's lead comes from, counted.** On ten of the models where bitr loses the most to rIC3's `bmc`, rIC3 with its simplifications off, one at a time and all: without any it is slower, 1.1 to 4 times on eight, `newton_1_5` is faster (2.7 s against 8.4), and only `Problem04_label27` needs them (more than 60 s against 13.1). Without them it is still well ahead of bitr, `kalman_bit_width_small` 3.8 s against 45.7, `qspiflash` p114 2.2 against 16.3, `elevator.3` 6.2 against 15.4. So most of its lead is in its solver, CaDiCaL, asked one question after another.
+
+bitr's questions of five models given to CaDiCaL in the same way (`scripts/icad.cpp`), taken down to about bitr's rules, with one rule given back at a time: minimizing, shrinking, bumping reasons, and rephasing help here and not there; its focused mode helps most. That mode changes two things, the order of decision (a queue, the variables of the last conflicts first, instead of the heap of activities) and the restarts (when the clauses learned lately have more levels than those before, instead of a schedule). Both apart, conflicts, the median of three renamings of the variables (`results/icad-restarts.txt`, `icad-glue.txt`):
+
+| model, bound | heap, schedule | heap, by levels | queue, no restarts | queue, by levels |
+|---|---|---|---|---|
+| `cal41`, 30 | 121,775 | 114,157 | 56,376 | 42,191 |
+| `kalman_bit_width_small`, 12 | 85,632 | 86,376 | 132,878 | 51,932 |
+| `circular_pointer_top_w64_d8_e0`, 12 | 64,498 | 50,781 | 91,294 | 60,458 |
+| `qspiflash` p114, 50 | 32,321 | 40,367 | 74,077 | 29,476 |
+| `elevator.3`, 50 | 19,214 | 20,541 | 42,321 | 30,908 |
+
+More restarts on a schedule (a period of 128 or 32 conflicts instead of 1,024) do not help either. So neither rule alone is it, and both together are worth 2.9 and 1.6 times on `cal41` and `kalman`, nothing beyond the spread on two, and on `elevator.3` they cost 1.6 times.
+
+**Prediction, `recent`.** A second estimate of the loop, a switch of its own: branch on the open variable that was in a conflict last, and restart when the mean number of levels of the clauses learned lately is 10% above the mean of all. Predicted, in a copy and with `carry`: at most half the conflicts on `cal41` to 30 (252,285 now) and on `kalman_bit_width_small` to 12 (168,953), and over the five models at most 75% of the time added up (57.3 s now). The cheapest refutation is that copy, and no trace, no check, and no manual before it. Stop: either of the two misses, or one day; then it is written here and not built.
+
 ## Tried and taken out
 
 - **A clause in one place** (commit `7ece113a` of the local branch `layout-lab`, about 40 lines), a repair that changed no measure. Two words in front of the literals of a clause, its number with whether it is forgotten and its end, and watch lists that name where the literals begin, so that `propagate` reads one place of memory for a clause instead of three arrays. It took 92.8% of the time on the 26 questions of `cal41` and `kalman_bit_width_small`, where at most 88% was predicted and 92% was the stop: the misses of the first level of cache fell by 13%, and the value of a variable and the literals behind the first two are where the rest of them are.
