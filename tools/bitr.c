@@ -872,8 +872,15 @@ uint64_t first_restart_limit = 512; // the first time
 // ------------------------------ CNF ------------------------------
 // -----------------------------------------------------------------
 
+uint64_t is_choice(uint64_t n);
+uint64_t choice_clauses();
+uint64_t add_to_cone(uint64_t top, uint64_t n);
 uint64_t cnf_build(uint64_t root);
 uint64_t cnf_literal(uint64_t l);
+void     add_gate(uint64_t v, uint64_t a, uint64_t b);
+void     add_two(uint64_t a, uint64_t b);
+void     add_three(uint64_t a, uint64_t b, uint64_t c);
+void     add_choice(uint64_t v, uint64_t s, uint64_t t, uint64_t e);
 void     cnf_solver(uint64_t root);
 void     make_cone_values();
 
@@ -911,6 +918,8 @@ uint64_t  carry_unit_count = 0;
 
 uint64_t CARRY_UNITS = 1048576;
 void     cnf_print_literal(uint64_t fd, uint64_t l);
+void     cnf_print_clause(uint64_t fd, uint64_t a, uint64_t b, uint64_t c);
+void     cnf_print_choice(uint64_t fd, uint64_t v, uint64_t s, uint64_t t, uint64_t e);
 void     cnf_dimacs(uint64_t root);
 
 uint64_t aig_model(uint64_t l);
@@ -929,6 +938,15 @@ uint64_t cone_size     = 0;
 uint64_t cone_id       = 0;
 
 uint64_t* cnf_clause = (uint64_t*) 0;
+
+uint64_t cnf_chooses = 1; // switch choice: a choice, s ? t : e, is one variable of the loop, and not three
+
+uint64_t choice_s = 0; // the choice that is_choice found last, literals
+uint64_t choice_t = 0;
+uint64_t choice_e = 0;
+
+uint64_t gate_clauses  = 0; // the clauses that say what gates are, of all questions
+uint64_t gate_literals = 0; // and their literals
 
 uint64_t model_is_trivial = 0;
 
@@ -2660,11 +2678,17 @@ void run_step(uint64_t steps_left) {
   if (carry_started) {
     run_count(RUN_VARIABLE, number_of_variables);
 
-    // a gate is a variable with three clauses of seven literals; what is
-    // learned in a step says nothing about the next
+    // what is learned in a step says nothing about the next
 
-    *(run_added + RUN_CLAUSE)  = 3 * *(run_added + RUN_VARIABLE);
-    *(run_added + RUN_LITERAL) = 7 * *(run_added + RUN_VARIABLE);
+    if (cnf_chooses) {
+      run_count(RUN_CLAUSE, gate_clauses);
+      run_count(RUN_LITERAL, gate_literals);
+    } else {
+      // a gate is a variable with three clauses of seven literals
+
+      *(run_added + RUN_CLAUSE)  = 3 * *(run_added + RUN_VARIABLE);
+      *(run_added + RUN_LITERAL) = 7 * *(run_added + RUN_VARIABLE);
+    }
   }
 
   run_steps_left = steps_left;
@@ -7763,15 +7787,112 @@ uint64_t estimate() {
 // -----------------------------------------------------------------
 // *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~
 
+uint64_t is_choice(uint64_t n) {
+  uint64_t p;
+  uint64_t q;
+  uint64_t a;
+  uint64_t b;
+  uint64_t c;
+  uint64_t d;
+
+  // not (s and a) and not (not s and b) is s ? not a : not b, and so is an
+  // exclusive or, where b is not a: the loop needs no variable for the two
+  // conjunctions inside. A truth table evaluates every gate.
+
+  if (cnf_chooses == 0)
+    return 0;
+
+  if (solving_by_loop == 0)
+    return 0;
+
+  if (aig_is_input(n))
+    return 0;
+
+  p = *(aig_left + n);
+  q = *(aig_right + n);
+
+  if (p % 2 == 0)
+    return 0;
+
+  if (q % 2 == 0)
+    return 0;
+
+  p = p / 2;
+  q = q / 2;
+
+  if (aig_is_input(p))
+    return 0;
+
+  if (aig_is_input(q))
+    return 0;
+
+  a = *(aig_left + p);
+  b = *(aig_right + p);
+  c = *(aig_left + q);
+  d = *(aig_right + q);
+
+  if (a == aig_not(c)) {
+    choice_s = a;
+    choice_t = aig_not(b);
+    choice_e = aig_not(d);
+  } else if (a == aig_not(d)) {
+    choice_s = a;
+    choice_t = aig_not(b);
+    choice_e = aig_not(c);
+  } else if (b == aig_not(c)) {
+    choice_s = b;
+    choice_t = aig_not(a);
+    choice_e = aig_not(d);
+  } else if (b == aig_not(d)) {
+    choice_s = b;
+    choice_t = aig_not(a);
+    choice_e = aig_not(c);
+  } else
+    return 0;
+
+  // no clause may have a variable twice, which without fold one could
+
+  if (choice_s / 2 == choice_t / 2)
+    return 0;
+
+  if (choice_s / 2 == choice_e / 2)
+    return 0;
+
+  return 1;
+}
+
+uint64_t choice_clauses() {
+  // how many clauses say what the choice found last is, see add_choice
+
+  if (choice_t == choice_e)
+    return 2;
+  else if (choice_t == aig_not(choice_e))
+    return 4;
+  else
+    return 6;
+}
+
+uint64_t add_to_cone(uint64_t top, uint64_t n) {
+  // a node not met yet goes on the stack
+
+  if (*(aig_mark + n) != cone_id) {
+    *(cone_stack + top) = 2 * n;
+
+    return top + 1;
+  }
+
+  return top;
+}
+
 uint64_t cnf_build(uint64_t root) {
   uint64_t top;
   uint64_t e;
   uint64_t n;
-  uint64_t child;
 
   // numbers the nodes in the cone of influence of root in post-order, so that
   // every and-node has a higher variable than its children; babysat, which
-  // assigns variables in order, then only ever chooses inputs
+  // assigns variables in order, then only ever chooses inputs; the children
+  // of a choice are the three literals it is made of
 
   if (aig_mark == (uint64_t*) 0) {
     aig_mark = smalloc(aig_capacity * sizeof(uint64_t));
@@ -7786,7 +7907,7 @@ uint64_t cnf_build(uint64_t root) {
     cone_nodes = smalloc(cone_capacity * sizeof(uint64_t));
 
     // a node met the first time adds its children to the stack, at most
-    cone_stack = smalloc((2 * cone_capacity + 1) * sizeof(uint64_t));
+    cone_stack = smalloc((3 * cone_capacity + 1) * sizeof(uint64_t));
   }
 
   cone_id = cone_id + 1;
@@ -7817,22 +7938,13 @@ uint64_t cnf_build(uint64_t root) {
 
       top = top + 1;
 
-      if (not(aig_is_input(n))) {
-        child = *(aig_left + n) / 2;
-
-        if (*(aig_mark + child) != cone_id) {
-          *(cone_stack + top) = 2 * child;
-
-          top = top + 1;
-        }
-
-        child = *(aig_right + n) / 2;
-
-        if (*(aig_mark + child) != cone_id) {
-          *(cone_stack + top) = 2 * child;
-
-          top = top + 1;
-        }
+      if (is_choice(n)) {
+        top = add_to_cone(top, choice_s / 2);
+        top = add_to_cone(top, choice_t / 2);
+        top = add_to_cone(top, choice_e / 2);
+      } else if (not(aig_is_input(n))) {
+        top = add_to_cone(top, *(aig_left + n) / 2);
+        top = add_to_cone(top, *(aig_right + n) / 2);
       }
     }
   }
@@ -7854,15 +7966,68 @@ uint64_t cnf_literal(uint64_t l) {
   return 2 * *(aig_var + l / 2) + l % 2;
 }
 
+void add_gate(uint64_t v, uint64_t a, uint64_t b) {
+  // v <-> a and b, in literals of the loop
+
+  add_two(v + 1, a);
+  add_two(v + 1, b);
+
+  add_three(v, negation(a), negation(b));
+}
+
+void add_two(uint64_t a, uint64_t b) {
+  *cnf_clause       = a;
+  *(cnf_clause + 1) = b;
+
+  add_clause(cnf_clause, 2);
+
+  gate_clauses  = gate_clauses + 1;
+  gate_literals = gate_literals + 2;
+}
+
+void add_three(uint64_t a, uint64_t b, uint64_t c) {
+  *cnf_clause       = a;
+  *(cnf_clause + 1) = b;
+  *(cnf_clause + 2) = c;
+
+  add_clause(cnf_clause, 3);
+
+  gate_clauses  = gate_clauses + 1;
+  gate_literals = gate_literals + 3;
+}
+
+void add_choice(uint64_t v, uint64_t s, uint64_t t, uint64_t e) {
+  // v <-> (s ? t : e), in literals of the loop
+
+  if (t == e) {
+    // whatever s is
+    add_two(v, negation(t));
+    add_two(v + 1, t);
+
+    return;
+  }
+
+  add_three(v, negation(s), negation(t));
+  add_three(v + 1, negation(s), t);
+  add_three(v, s, negation(e));
+  add_three(v + 1, s, e);
+
+  if (t != negation(e)) {
+    // no exclusive or: where t and e are the same, v is known without s;
+    // these two follow from the four, but propagating does not find them
+
+    add_three(v, negation(t), negation(e));
+    add_three(v + 1, t, e);
+  }
+}
+
 void cnf_solver(uint64_t root) {
   uint64_t i;
   uint64_t n;
   uint64_t v;
-  uint64_t a;
-  uint64_t b;
 
-  // Tseitin encoding of the cone as the formula of the loop: v <-> a and b;
-  // the loop's variables are from 0 on, the cone's from 1 on
+  // Tseitin encoding of the cone as the formula of the loop; the loop's
+  // variables are from 0 on, the cone's from 1 on
 
   reset_formula(cone_size);
 
@@ -7871,28 +8036,12 @@ void cnf_solver(uint64_t root) {
   while (i < cone_size) {
     n = *(cone_nodes + i);
 
-    if (not(aig_is_input(n))) {
-      v = 2 * *(aig_var + n) - 2;
+    v = 2 * *(aig_var + n) - 2;
 
-      a = cnf_literal(*(aig_left + n)) - 2;
-      b = cnf_literal(*(aig_right + n)) - 2;
-
-      *cnf_clause       = v + 1;
-      *(cnf_clause + 1) = a;
-
-      add_clause(cnf_clause, 2);
-
-      *cnf_clause       = v + 1;
-      *(cnf_clause + 1) = b;
-
-      add_clause(cnf_clause, 2);
-
-      *cnf_clause       = v;
-      *(cnf_clause + 1) = negation(a);
-      *(cnf_clause + 2) = negation(b);
-
-      add_clause(cnf_clause, 3);
-    }
+    if (is_choice(n))
+      add_choice(v, cnf_literal(choice_s) - 2, cnf_literal(choice_t) - 2, cnf_literal(choice_e) - 2);
+    else if (not(aig_is_input(n)))
+      add_gate(v, cnf_literal(*(aig_left + n)) - 2, cnf_literal(*(aig_right + n)) - 2);
 
     i = i + 1;
   }
@@ -7919,10 +8068,41 @@ void cnf_print_literal(uint64_t fd, uint64_t l) {
     dprintf(fd, "%lu ", l / 2);
 }
 
+void cnf_print_clause(uint64_t fd, uint64_t a, uint64_t b, uint64_t c) {
+  // a clause of two literals has the second twice
+
+  cnf_print_literal(fd, a);
+  cnf_print_literal(fd, b);
+
+  if (b != c)
+    cnf_print_literal(fd, c);
+
+  dprintf(fd, "0\n");
+}
+
+void cnf_print_choice(uint64_t fd, uint64_t v, uint64_t s, uint64_t t, uint64_t e) {
+  if (t == e) {
+    cnf_print_clause(fd, v, negation(t), negation(t));
+    cnf_print_clause(fd, v + 1, t, t);
+
+    return;
+  }
+
+  cnf_print_clause(fd, v, negation(s), negation(t));
+  cnf_print_clause(fd, v + 1, negation(s), t);
+  cnf_print_clause(fd, v, s, negation(e));
+  cnf_print_clause(fd, v + 1, s, e);
+
+  if (t != negation(e)) {
+    cnf_print_clause(fd, v, negation(t), negation(e));
+    cnf_print_clause(fd, v + 1, t, e);
+  }
+}
+
 void cnf_dimacs(uint64_t root) {
   uint64_t fd;
   char* name;
-  uint64_t ands;
+  uint64_t clauses;
   uint64_t i;
   uint64_t n;
   uint64_t v;
@@ -7943,13 +8123,17 @@ void cnf_dimacs(uint64_t root) {
     exit(EXITCODE_IOERROR);
   }
 
-  ands = 0;
+  clauses = 0;
 
   i = 0;
 
   while (i < cone_size) {
-    if (not(aig_is_input(*(cone_nodes + i))))
-      ands = ands + 1;
+    n = *(cone_nodes + i);
+
+    if (is_choice(n))
+      clauses = clauses + choice_clauses();
+    else if (not(aig_is_input(n)))
+      clauses = clauses + 3;
 
     i = i + 1;
   }
@@ -7963,31 +8147,24 @@ void cnf_dimacs(uint64_t root) {
     if (*(aig_mark + aig_zero / 2) == cone_id)
       i = 1;
 
-  dprintf(fd, "p cnf %lu %lu\n", cone_size, 3 * ands + 1 + i);
+  dprintf(fd, "p cnf %lu %lu\n", cone_size, clauses + 1 + i);
 
   i = 0;
 
   while (i < cone_size) {
     n = *(cone_nodes + i);
 
-    if (not(aig_is_input(n))) {
-      v = 2 * *(aig_var + n);
+    v = 2 * *(aig_var + n);
 
+    if (is_choice(n))
+      cnf_print_choice(fd, v, cnf_literal(choice_s), cnf_literal(choice_t), cnf_literal(choice_e));
+    else if (not(aig_is_input(n))) {
       a = cnf_literal(*(aig_left + n));
       b = cnf_literal(*(aig_right + n));
 
-      cnf_print_literal(fd, v + 1);
-      cnf_print_literal(fd, a);
-      dprintf(fd, "0\n");
-
-      cnf_print_literal(fd, v + 1);
-      cnf_print_literal(fd, b);
-      dprintf(fd, "0\n");
-
-      cnf_print_literal(fd, v);
-      cnf_print_literal(fd, negation(a));
-      cnf_print_literal(fd, negation(b));
-      dprintf(fd, "0\n");
+      cnf_print_clause(fd, v + 1, a, a);
+      cnf_print_clause(fd, v + 1, b, b);
+      cnf_print_clause(fd, v, negation(a), negation(b));
     }
 
     i = i + 1;
@@ -8008,19 +8185,23 @@ void cnf_dimacs(uint64_t root) {
 uint64_t aig_model(uint64_t l) {
   uint64_t n;
 
-  // value of a literal in the most recent model: nodes outside of the
-  // cone of the solved formula are inputs that do not matter, false
+  // value of a literal in the most recent model: inputs outside of the cone
+  // of the solved formula do not matter and are false, and what is no input
+  // and not in it, such as a conjunction inside a choice, is evaluated
 
   n = l / 2;
 
   if (n == 0)
     return l % 2;
-  else if (model_is_trivial)
+
+  if (model_is_trivial == 0)
+    if (*(aig_mark + n) == cone_id)
+      return (*(cone_values + *(aig_var + n)) + l % 2) % 2;
+
+  if (aig_is_input(n))
     return l % 2;
-  else if (*(aig_mark + n) == cone_id)
-    return (*(cone_values + *(aig_var + n)) + l % 2) % 2;
-  else
-    return l % 2;
+
+  return aig_evaluate(l);
 }
 
 uint64_t table(uint64_t root, uint64_t first) {
@@ -8250,8 +8431,6 @@ void carry_solver(uint64_t root) {
   uint64_t i;
   uint64_t n;
   uint64_t v;
-  uint64_t a;
-  uint64_t b;
   uint64_t first;
 
   // the question about root in the formula of the run: the gates of its
@@ -8366,29 +8545,14 @@ void carry_solver(uint64_t root) {
   while (i < cone_size) {
     n = *(cone_nodes + i);
 
-    if (*(carry_var + n) > first)
-      if (not(aig_is_input(n))) {
-        v = 2 * (*(carry_var + n) - 1);
+    if (*(carry_var + n) > first) {
+      v = 2 * (*(carry_var + n) - 1);
 
-        a = carry_literal(*(aig_left + n));
-        b = carry_literal(*(aig_right + n));
-
-        *cnf_clause       = v + 1;
-        *(cnf_clause + 1) = a;
-
-        add_clause(cnf_clause, 2);
-
-        *cnf_clause       = v + 1;
-        *(cnf_clause + 1) = b;
-
-        add_clause(cnf_clause, 2);
-
-        *cnf_clause       = v;
-        *(cnf_clause + 1) = negation(a);
-        *(cnf_clause + 2) = negation(b);
-
-        add_clause(cnf_clause, 3);
-      }
+      if (is_choice(n))
+        add_choice(v, carry_literal(choice_s), carry_literal(choice_t), carry_literal(choice_e));
+      else if (not(aig_is_input(n)))
+        add_gate(v, carry_literal(*(aig_left + n)), carry_literal(*(aig_right + n)));
+    }
 
     i = i + 1;
   }
@@ -8431,7 +8595,9 @@ uint64_t aig_solve(uint64_t root) {
   uint64_t n;
   uint64_t result;
 
-  // is root satisfiable? if so, aig_model gives a model
+  // is root satisfiable? if so, aig_model gives a model, a new one
+
+  eval_id = eval_id + 1;
 
   if (root == AIG_FALSE)
     return 0;
@@ -8496,14 +8662,17 @@ uint64_t aig_solve(uint64_t root) {
   while (i < cone_size) {
     n = *(cone_nodes + i);
 
-    if (carrying) {
-      if (aig_is_input(n))
+    if (aig_is_input(n)) {
+      if (carrying)
         *(cone_values + i + 1) = *(model_values + *(carry_var + n) - 1) == VALUE_TRUE;
       else
-        *(cone_values + i + 1) = aig_model(*(aig_left + n)) * aig_model(*(aig_right + n));
-    } else if (aig_is_input(n))
-      *(cone_values + i + 1) = *(model_values + i) == VALUE_TRUE;
-    else
+        *(cone_values + i + 1) = *(model_values + i) == VALUE_TRUE;
+    } else if (is_choice(n)) {
+      if (aig_model(choice_s))
+        *(cone_values + i + 1) = aig_model(choice_t);
+      else
+        *(cone_values + i + 1) = aig_model(choice_e);
+    } else
       *(cone_values + i + 1) = aig_model(*(aig_left + n)) * aig_model(*(aig_right + n));
 
     i = i + 1;
@@ -12181,6 +12350,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     blast_cancels = value;
   else if (string_compare(name, "ask"))
     blast_asks = value;
+  else if (string_compare(name, "choice"))
+    cnf_chooses = value;
   else if (string_compare(name, "join"))
     path_joins = value;
   else if (string_compare(name, "fork"))

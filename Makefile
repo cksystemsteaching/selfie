@@ -573,7 +573,7 @@ bitr-trace: tests/bitr-trace.c bitr.h tools/btor2.h selfie.h
 	$(CC) $(CFLAGS) --include selfie.h --include tools/btor2.h --include bitr.h $< -o $@
 
 # The loop as bitr's solver: every formula that bitr generates when it model checks three of the symbolic
-# examples, the slowest among them, of up to 160,000 variables, is solved again by the loop from its file,
+# examples, the slowest among them, of up to 91,000 variables, is solved again by the loop from its file,
 # and the checker of traces replays the run to the answer
 solver: bitr bitr-trace selfie rotor
 	mkdir -p bitr-formulas
@@ -817,7 +817,10 @@ example: bitr selfie rotor
 	check 851 7 "1027 rows" "$(example-eager)" && \
 	check 73 3 "513 rows" "-no fork -no loop" && \
 	check 42 8 "1157 rows" "-no loop" && \
-	check 42 8 "146 decisions" ""
+	check 42 8 "146 decisions" "-no choice" && \
+	check 42 8 "291 regions, 13331 work, 533 kept" "-no choice" && \
+	check 42 8 "146 decisions" "" && \
+	check 42 8 "291 regions, 9474 work, 435 kept" ""
 	cp tests/bitr-example.btor2 bitr-example-lemma.btor2; \
 	printf '90 not 1 51\n91 or 1 90 60\n92 constraint 91 at-1-x-is-at-least-128\n' >> bitr-example-lemma.btor2; \
 	./bitr bitr-example-lemma.btor2 -bmc 4 -ledger -over x 0 8 | grep "ledger of paths: 2 bad, 254 halted, 0 constrained, 0 open: all 256 worlds" || \
@@ -850,18 +853,18 @@ example: bitr selfie rotor
 # on a model of a binary it does without hash, and without fold if the loop is asked instead (ask);
 # and bitr without fold runs on mipster, with and without ask
 words: bitr selfie rotor
-	for m in product sum btor2; do \
+	for m in product sum btor2 choice; do \
 	  f=tests/bitr-words-$$m.btor2; \
 	  ./bitr $$f -bmc 4 -all | grep ": bad \|: witness " | sort > bitr-words.txt; \
 	  w=$$(grep -c ": bad " bitr-words.txt); \
 	  [ $$w -gt 0 ] || { echo "$$f: no bad input"; exit 1; }; \
-	  for o in "-no fold" "-no hash" "-no fold -no hash" "-no cancel" "-no fold -no hash -no cancel" "-O ask" "-O ask -no fold" "-O ask -no fold -no hash"; do \
+	  for o in "-no fold" "-no hash" "-no fold -no hash" "-no cancel" "-no fold -no hash -no cancel" "-O ask" "-O ask -no fold" "-O ask -no fold -no hash" "-no choice" "-no choice -O ask" "-no fork" "-no fork -no choice"; do \
 	    ./bitr $$f -bmc 4 -all $$o | grep ": bad \|: witness " | sort | cmp -s - bitr-words.txt || \
 	      { echo "$$f: with $$o bitr does not find the same bad inputs"; exit 1; }; \
 	  done; \
-	  if [ $$m = product ]; then over="-over x 0 8 -over y 0 8"; else over="-over x 0 8"; fi; \
+	  if [ $$m = product ]; then over="-over x 0 8 -over y 0 8"; elif [ $$m = choice ]; then over="-over x 0 4"; else over="-over x 0 8"; fi; \
 	  ./bitr $$f -k 4 $$over | grep -q ": count $$w \(to [0-9]* \)\?of " || { echo "$$f: the reference does not count $$w"; exit 1; }; \
-	  echo "$$f: $$w bad inputs with and without fold, hash, cancel, and ask, as the reference counts"; \
+	  echo "$$f: $$w bad inputs with and without fold, hash, cancel, ask, and choice, as the reference counts"; \
 	done
 	./bitr tests/bitr-words-sum.btor2 -bmc 4 -all | grep "and-nodes"
 	./bitr tests/bitr-words-sum.btor2 -bmc 4 -all -no fold -no hash | grep "and-nodes"
@@ -890,7 +893,7 @@ words: bitr selfie rotor
 # a part of the table: make yardstick yardstick-models="branch-8 factor-2" yardstick-formulas= yardstick-table=part.txt
 yardstick-formulas := $(wildcard examples/sat/*.cnf) $(sort $(wildcard examples/entropy/*.cnf)) $(sort $(wildcard examples/yardstick/*.cnf))
 yardstick-models   := $(wildcard examples/symbolic/*.c) branch-8 branch-12 sum-8 sum-16 password-8 loop-64 factor-2
-yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -no+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+join -O+wait -O+carry
+yardstick-switches := -no+propagate -no+learn -no+reduce -no+watch -no+jump -no+branch -no+phase -no+restart -O+pure -no+hash -no+cancel -O+ask -no+choice -no+join -O+wait -O+carry
 yardstick-seconds  := 20
 yardstick-table    := yardstick.txt
 
@@ -1086,7 +1089,7 @@ measure: bitr selfie rotor
 # turned around; "-" is no answer in $(map-seconds) seconds. After the table, per switch, where turning it
 # around changes a number most, down and up, as a factor of what it is by default. It fails if a switch
 # changes an answer.
-map-switches := -no+fork -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -no+branch -no+phase -no+restart -no+jump -O+carry
+map-switches := -no+fork -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+choice -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -no+branch -no+phase -no+restart -no+jump -O+carry
 map-seconds  := 20
 map-table    := map.txt
 

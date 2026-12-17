@@ -1,0 +1,20 @@
+; two bad states that are the two conjunctions inside a choice, x1 if x0 and x3 if not: the
+; loop has no variable for them, and a witness still says which of them it is. That x3 is
+; a choice as well, of x3 and x3; make words
+1 sort bitvec 1 ; Boolean
+2 sort bitvec 4 ; open bits
+20 state 2 x ; open
+21 next 2 20 20 ; x stays
+30 slice 1 20 0 0 ; x0
+31 slice 1 20 1 1 ; x1
+32 slice 1 20 2 2 ; x2
+33 slice 1 20 3 3 ; x3
+40 not 1 30 ; not x0
+41 not 1 32 ; not x2
+42 and 1 32 33 ; x3 if x2
+43 and 1 41 33 ; x3 if not x2
+44 or 1 42 43 ; x3
+50 and 1 30 31 ; x0 and x1
+51 and 1 40 44 ; not x0 and x3
+60 bad 50 x0-and-x1 ; 4 of 16
+61 bad 51 not-x0-and-x3 ; 4 of 16

@@ -226,6 +226,7 @@ Every technique of bitr is a use of one of the three rules and avoids one of the
 | not making bits of what is known (`fold`, `hash`, `cancel`) | 73 | 3 | 513 rows | 515 | 516 | 42,677 | 261 |
 | and not unrolling what is not reached (`fork`) | 42 | 8 | 1,157 rows | 1,159 | 1,162 | 33,383 | 181 |
 | and not looking at every world (`loop`) | 42 | 8 | 146 splits | 905 | 291 | 13,331 | 533 |
+| and no bits for the inside of a choice (`choice`) | 42 | 8 | 146 splits | 590 | 291 | 9,474 | 435 |
 
 A leaf is a path taking a step in which nothing is asked, a row of a truth table, or a region that a rule of the loop disposes of; regions, work, and kept are the measure, below. The example is honest about itself. A technique does not always make the proof shorter: the baseline has four times the leaves of running every world, since every question is a table of its own; forking makes the circuit smaller and the questions more; and a proof by the loop has more leaves than there are worlds, since its regions are over all gates and every literal that a clause implies is a region disposed of. What is short about it is the splits. Forking pays where there is memory.
 
@@ -241,7 +242,7 @@ A leaf is a path taking a step in which nothing is asked, a row of a truth table
 | `hash` | a conjunction that was built before is not built again | every conjunction is a node of its own |
 | `cancel` | what an operation and its inverse do is nothing: `(x + v) - v`, `(x ^ v) ^ v`, constants added in a row | sums, differences, and exclusive ors are built as they are |
 | `ask` | the loop is asked whether a word is the same constant in all worlds: for a world, in which the word has a value, and for a world in which it has another; if there is none, the word is that constant from then on, on all paths. Off by default | a word is a constant only if `fold` sees it |
-
+| `choice` | a choice, `s ? t : e`, which is three conjunctions, is one variable for the loop, and so is an exclusive or, `a ? !b : b`: the two conjunctions inside are determined by `s`, `t`, and `e`, and have a variable only if something else reads them. The circuit stays as it is | every conjunction is a variable of the loop, with three clauses |
 
 The largest of them has no switch yet: an array is kept as the writes that made it, and a read at a known address finds its write without a gate. A read at an address that is not known is a choice over the whole array, which is what the baseline pays everywhere.
 
@@ -281,6 +282,7 @@ What is known elsewhere, by the rule it is a use of: what it splits on or takes 
 | product | cone of influence | the bits a question does not reach | always |
 | product | components in model counting, independent branches | parts that share no bit are counted apart | no; unit propagation does it for parts of one bit |
 | bijection, by the identity | constant folding, structural hashing, rewriting, partial evaluation | a circuit that is equal on the region | `fold`, `hash`, `cancel`, `ask` |
+| bijection, by the identity | gates of more than one kind in the formula, exclusive ors and multiplexers | the same worlds with fewer bits that are determined by others | `choice` |
 | bijection | symmetry breaking, caching of components | a region that corresponds to one that is decided | no |
 | bijection | reversible computing | the step, forward and backward | proven for RISC-R (`make identity`), not used to count |
 | bijection, as a bound | induction over a loop, with an invariant | the states that a lemma allows at the head of the loop, which are more than a run reaches | `-cut`, for loops that write the same words in every pass |
