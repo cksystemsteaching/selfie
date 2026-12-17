@@ -221,6 +221,7 @@ uint64_t number_of_property_lines = 0;
 
 uint64_t  run_size(uint64_t kind, uint64_t size);
 void      run_count(uint64_t kind, uint64_t words);
+uint64_t  run_at_bound(uint64_t kind, uint64_t steps_left);
 void      run_step(uint64_t steps_left);
 uint64_t* extend_words(uint64_t* words, uint64_t used, uint64_t new_size);
 void      clear_words(uint64_t* words, uint64_t from, uint64_t to);
@@ -337,7 +338,14 @@ uint64_t* run_added = (uint64_t*) 0;
 
 uint64_t run_steps_left = 0; // the steps from there to the bound, 0 if tables double
 
-uint64_t RUN_GATES = 12000000; // a run of more gates at the bound, about 5 GB, may not get there, and its tables double
+uint64_t RUN_WORDS = 640000000; // a run of more words at the bound, about 5 GB, may not get there, and its tables double
+
+// the words of all tables that have an entry per gate, with the hash table,
+// per variable, and per clause, with its two watches; a literal is a word
+
+uint64_t GATE_WORDS     = 11;
+uint64_t VARIABLE_WORDS = 22;
+uint64_t CLAUSE_WORDS   = 8;
 
 uint64_t* aig_table      = (uint64_t*) 0; // structural hash table of and-nodes
 uint64_t  aig_table_size = 0;
@@ -2665,6 +2673,10 @@ void run_count(uint64_t kind, uint64_t words) {
   *(run_words + kind) = words;
 }
 
+uint64_t run_at_bound(uint64_t kind, uint64_t steps_left) {
+  return *(run_words + kind) + *(run_added + kind) * steps_left;
+}
+
 void run_step(uint64_t steps_left) {
   // a step of the only path ended
 
@@ -2695,9 +2707,12 @@ void run_step(uint64_t steps_left) {
 
   // where the bound is out of reach, tables of the size it needs are too
 
-  if (steps_left > RUN_GATES)
+  if (steps_left > RUN_WORDS)
     run_steps_left = 0;
-  else if (aig_nodes + *(run_added + RUN_GATE) * steps_left > RUN_GATES)
+  else if (run_at_bound(RUN_GATE, steps_left) * GATE_WORDS
+      + run_at_bound(RUN_VARIABLE, steps_left) * VARIABLE_WORDS
+      + run_at_bound(RUN_CLAUSE, steps_left) * CLAUSE_WORDS
+      + run_at_bound(RUN_LITERAL, steps_left) > RUN_WORDS)
     run_steps_left = 0;
 }
 
