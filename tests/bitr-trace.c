@@ -56,7 +56,9 @@ void     check_learned();
 void     replay_learned();
 void     replay_jump();
 
-void replay();
+uint64_t replay_implied();
+uint64_t replay_split();
+void     replay();
 
 // ------------------------ GLOBAL VARIABLES -----------------------
 
@@ -519,118 +521,158 @@ void replay_jump() {
   }
 }
 
-void replay() {
+uint64_t replay_implied() {
   uint64_t event;
   uint64_t literal;
-  uint64_t mark;
+
+  // the literals that make the region smaller without splitting it, there
+  // may be as many as variables, and returns the event after them
+
+  while (1) {
+    replay_learned();
+
+    event = replay_character();
+
+    replay_pos = replay_pos + 1;
+
+    if (event == 'u') {
+      literal = scan_replay_literal();
+
+      check_unit(literal, scan_replay_clause());
+
+      assign_literal(literal);
+
+      if (replay_assumed == 0)
+        replay_base = trail_size;
+    } else if (event == 'p') {
+      literal = scan_replay_literal();
+
+      if (literal_value(literal) != VALUE_OPEN)
+        replay_error("literal is not open");
+
+      // the half in which the literal is false is not looked at
+      *(replayed_worlds + 2) = 0;
+
+      assign_literal(literal);
+
+      replay_assumed = replay_assumed + 1;
+    } else
+      return event;
+  }
+}
+
+uint64_t replay_split() {
+  uint64_t literal;
+  uint64_t split;
+  uint64_t assumed;
   uint64_t mantissa;
   uint64_t exponent;
   uint64_t exact;
 
-  // replays the events of one region and of all regions it is split into
+  // replays the two halves of the region; returns 1 if the trace jumps
+  // back to the region, which then follows again
 
-  replay_learned();
+  literal = scan_replay_literal();
 
-  event = replay_character();
+  if (literal_value(literal) != VALUE_OPEN)
+    replay_error("literal is not open");
 
-  replay_pos = replay_pos + 1;
+  split   = trail_size;
+  assumed = replay_assumed;
 
-  mark = trail_size;
+  // the count so far, in case the trace jumps back to this region
+  mantissa = *replayed_worlds;
+  exponent = *(replayed_worlds + 1);
+  exact    = *(replayed_worlds + 2);
 
-  if (event == 'r')
-    // a restart: the regions that are open are given up
-    replay_restarting = 1;
-  else if (event == 'e')
-    check_empty(scan_replay_clause());
-  else if (event == 'f') {
-    check_full();
+  replay_depth = replay_depth + 1;
 
-    count_add(replayed_worlds, count_of_power(open_variables()));
-  } else if (event == 'o')
-    // a region not looked at: the count is a lower bound
-    *(replayed_worlds + 2) = 0;
-  else if (event == 'u') {
-    literal = scan_replay_literal();
+  replay_assumed = assumed + 1;
 
-    check_unit(literal, scan_replay_clause());
+  assign_literal(literal);
 
-    assign_literal(literal);
+  replay();
 
-    if (replay_assumed == 0)
-      replay_base = trail_size;
+  unassign_to(split);
 
-    replay();
-  } else if (event == 'p') {
-    literal = scan_replay_literal();
+  replay_jump();
 
-    if (literal_value(literal) != VALUE_OPEN)
-      replay_error("literal is not open");
+  if (replay_restarting == 0)
+    if (replay_jumping == 0) {
+      assign_literal(negation(literal));
 
-    // the half in which the literal is false is not looked at
-    *(replayed_worlds + 2) = 0;
+      replay();
 
-    assign_literal(literal);
+      unassign_to(split);
 
-    replay_assumed = replay_assumed + 1;
+      replay_jump();
+    }
 
-    replay();
+  replay_depth = replay_depth - 1;
 
-    replay_assumed = replay_assumed - 1;
-  } else if (event == 's') {
-    literal = scan_replay_literal();
+  replay_assumed = assumed;
 
-    if (literal_value(literal) != VALUE_OPEN)
-      replay_error("literal is not open");
+  if (replay_base > split)
+    replay_base = split;
 
-    // the count so far, in case the trace jumps back to this region
-    mantissa = *replayed_worlds;
-    exponent = *(replayed_worlds + 1);
-    exact    = *(replayed_worlds + 2);
+  if (replay_restarting == 0)
+    if (replay_jumping) {
+      if (replay_target > replay_depth + 1)
+        replay_error("jump to a region that is not there");
+      else if (replay_target == replay_depth + 1) {
+        // this region again: what was counted in it is void
+        replay_jumping = 0;
 
-    replay_depth = replay_depth + 1;
+        *replayed_worlds       = mantissa;
+        *(replayed_worlds + 1) = exponent;
+        *(replayed_worlds + 2) = exact;
 
-    replay_assumed = replay_assumed + 1;
-
-    assign_literal(literal);
-
-    replay();
-
-    unassign_to(mark);
-
-    replay_jump();
-
-    if (replay_restarting == 0)
-      if (replay_jumping == 0) {
-        assign_literal(negation(literal));
-
-        replay();
-
-        unassign_to(mark);
-
-        replay_jump();
+        return 1;
       }
+    }
 
-    replay_depth = replay_depth - 1;
+  return 0;
+}
 
-    replay_assumed = replay_assumed - 1;
+void replay() {
+  uint64_t event;
+  uint64_t mark;
+  uint64_t assumed;
+  uint64_t again;
 
-    if (replay_restarting == 0)
-      if (replay_jumping) {
-        if (replay_target > replay_depth + 1)
-          replay_error("jump to a region that is not there");
-        else if (replay_target == replay_depth + 1) {
-          // this region again: what was counted in it is void
-          replay_jumping = 0;
+  // replays the events of one region and of all regions it is split into.
+  // Only a split is a call: a trace may have more implied literals, and
+  // more jumps back to a region, than there is stack for
 
-          *replayed_worlds       = mantissa;
-          *(replayed_worlds + 1) = exponent;
-          *(replayed_worlds + 2) = exact;
+  mark    = trail_size;
+  assumed = replay_assumed;
 
-          replay();
-        }
-      }
-  } else
-    replay_error("event expected");
+  again = 1;
+
+  while (again) {
+    again = 0;
+
+    event = replay_implied();
+
+    if (event == 'r')
+      // a restart: the regions that are open are given up
+      replay_restarting = 1;
+    else if (event == 'e')
+      check_empty(scan_replay_clause());
+    else if (event == 'f') {
+      check_full();
+
+      count_add(replayed_worlds, count_of_power(open_variables()));
+    } else if (event == 'o')
+      // a region not looked at: the count is a lower bound
+      *(replayed_worlds + 2) = 0;
+    else if (event == 's')
+      again = replay_split();
+    else
+      replay_error("event expected");
+  }
+
+  replay_assumed = assumed;
 
   unassign_to(mark);
 
