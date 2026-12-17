@@ -430,8 +430,8 @@ sim: bitr selfie riscr rotor
 	    if [ $$x = m ]; then run="./selfie -l $$b.m -m 1"; model=$$b-rotorized.btor2; \
 	    else run="./riscr -l $$b.r -m 1"; model=$$b-rotorized-riscr.btor2; fi; \
 	    out=$$($$run < tests/bitr-input.txt 2>&1); \
-	    e=$$(echo "$$out" | sed -n 's/.*with exit code \([0-9]*\).*/\1/p'); \
-	    n=$$(echo "$$out" | sed -n 's/.*summary: \([0-9]*\) executed instructions.*/\1/p'); \
+	    e=$$(echo "$$out" | LC_ALL=C sed -n 's/.*with exit code \([0-9]*\).*/\1/p'); \
+	    n=$$(echo "$$out" | LC_ALL=C sed -n 's/.*summary: \([0-9]*\) executed instructions.*/\1/p'); \
 	    ./rotor -l $$b.$$x - $$e -heapallowance 2097152 -stackallowance 65536 > /dev/null || exit 1; \
 	    if [ $$e -lt 11 ]; then expected="bad core-0-bad-exit-code after $$n instructions"; \
 	    else expected="after $$((n + 1)) instructions"; fi; \
@@ -470,7 +470,7 @@ bit-length: selfie riscr selfie-riscr.h
 # compiled to RISC-U and translated to RISC-R, bitr finds an input that leads to a non-zero exit code, a division
 # by zero, or an invalid memory access, and the emulator, run on that input, does the same after the same number
 # of instructions, also where paths wait and are joined; on one example bitr then enumerates all such inputs and
-# proves that all others halt
+# proves that all others halt; what a program prints may be any bytes, which the sed of macOS only reads with LC_ALL=C
 bmc: bitr selfie riscr rotor
 	for f in $(wildcard examples/symbolic/*.c); do \
 	  b=$${f%.c}; \
@@ -484,8 +484,8 @@ bmc: bitr selfie riscr rotor
 	    bad=$$(./bitr $$model -l $$b.$$x -bmc 5000 $$w -w $$b.witness | sed -n 's/.*: bad core-0-\([a-z-]*\) after \([0-9]*\) instructions/\1 \2/p' | head -1); \
 	    [ -n "$$bad" ] || { echo "$$model: no bad state found"; exit 1; }; \
 	    out=$$($$run < $$b.witness 2>&1); \
-	    e=$$(echo "$$out" | sed -n 's/.*with exit code \([0-9]*\).*/\1/p'); \
-	    n=$$(echo "$$out" | sed -n 's/.*summary: \([0-9]*\) executed instructions.*/\1/p'); \
+	    e=$$(echo "$$out" | LC_ALL=C sed -n 's/.*with exit code \([0-9]*\).*/\1/p'); \
+	    n=$$(echo "$$out" | LC_ALL=C sed -n 's/.*summary: \([0-9]*\) executed instructions.*/\1/p'); \
 	    case "$$bad" in \
 	      good-exit-code*) [ $$e -gt 0 ] && [ $$e -lt 11 ] && [ "$${bad#* }" = $$n ] ;; \
 	      division-by-zero*) [ $$e = 22 ] && [ "$${bad#* }" = $$n ] ;; \
