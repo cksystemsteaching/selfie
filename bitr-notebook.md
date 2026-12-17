@@ -941,6 +941,8 @@ Two things the copy had wrong. A conjunction inside a choice has no variable, an
 
 **Prediction, a value per literal.** `literal_value` reads the value of the variable and then goes by the sign of the literal, two branches that nothing predicts. With a table of a value per literal, written twice where a literal is assigned or taken back, it is one read. Predicted: regions, work, and kept as they are, since it is the same search; on one model at a time, alternating, at most 92% of the time added up over `diffeq` and `gcd` to 20, `a16-p012` to 15, `mod3` to 5, `cal41`, `kalman`, `newton_1_5`, and `qspiflash p114` to 50. Stop: more than 95%.
 
+**A value per literal: held.** (`results/litval.txt`.) The sum of the medians of three runs is 55.8 s against 64.5, 86.5%, and each of the eight is faster, by 5% (`newton_1_5`) to 19% (`gcd`); regions, work, kept, and the answer are the same in all 48 runs. So it is in, as a repair and not a switch: the table of values per variable is gone, a variable has the value of its positive literal, and a variable has 23 words.
+
 ## Tried and taken out
 
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.

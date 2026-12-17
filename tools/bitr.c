@@ -344,7 +344,7 @@ uint64_t RUN_WORDS = 640000000; // a run of more words at the bound, about 5 GB,
 // per variable, and per clause, with its two watches; a literal is a word
 
 uint64_t GATE_WORDS     = 11;
-uint64_t VARIABLE_WORDS = 22;
+uint64_t VARIABLE_WORDS = 23;
 uint64_t CLAUSE_WORDS   = 8;
 
 uint64_t* aig_table      = (uint64_t*) 0; // structural hash table of and-nodes
@@ -629,7 +629,7 @@ uint64_t clause_capacity   = 0; // clauses there is memory for
 uint64_t literal_capacity  = 0; // literals there is memory for
 uint64_t variable_capacity = 0; // variables there is memory for
 
-uint64_t* variable_values  = (uint64_t*) 0; // per variable: open, true, or false
+uint64_t* literal_values   = (uint64_t*) 0; // per literal: open, true, or false; a variable has the value of its positive literal
 uint64_t* variable_levels  = (uint64_t*) 0; // number of literals assumed when it got its value
 uint64_t* variable_reasons = (uint64_t*) 0; // clause that implied its value, plus one, or 0
 uint64_t* variable_phases  = (uint64_t*) 0; // the value it had last, or open if it never had one
@@ -5660,7 +5660,7 @@ void reset_formula(uint64_t variables) {
     watch_sizes      = zmalloc(2 * variable_capacity * sizeof(uint64_t));
     watch_capacities = zmalloc(2 * variable_capacity * sizeof(uint64_t));
 
-    variable_values  = zmalloc(variable_capacity * sizeof(uint64_t));
+    literal_values   = zmalloc(2 * variable_capacity * sizeof(uint64_t));
     variable_levels  = zmalloc(variable_capacity * sizeof(uint64_t));
     variable_reasons = zmalloc(variable_capacity * sizeof(uint64_t));
     variable_seen    = zmalloc(variable_capacity * sizeof(uint64_t));
@@ -5695,7 +5695,8 @@ void reset_formula(uint64_t variables) {
     i = 0;
 
     while (i < variables) {
-      *(variable_values + i)  = VALUE_OPEN;
+      *(literal_values + 2 * i)     = VALUE_OPEN;
+      *(literal_values + 2 * i + 1) = VALUE_OPEN;
       *(variable_levels + i)  = 0;
       *(variable_reasons + i) = 0;
       *(variable_seen + i)    = 0;
@@ -5802,21 +5803,9 @@ uint64_t literal_variable(uint64_t literal)    { return literal / 2; }
 uint64_t literal_is_negative(uint64_t literal) { return literal % 2; }
 
 uint64_t literal_value(uint64_t literal) {
-  uint64_t value;
-
   // open, true, or false
 
-  value = *(variable_values + literal_variable(literal));
-
-  if (value == VALUE_OPEN)
-    return VALUE_OPEN;
-  else if (literal_is_negative(literal)) {
-    if (value == VALUE_TRUE)
-      return VALUE_FALSE;
-    else
-      return VALUE_TRUE;
-  } else
-    return value;
+  return *(literal_values + literal);
 }
 
 void print_literal(uint64_t fd, uint64_t literal) {
@@ -5831,10 +5820,8 @@ void print_literal(uint64_t fd, uint64_t literal) {
 void assign_literal(uint64_t literal) {
   // the region becomes its half in which the literal is true
 
-  if (literal_is_negative(literal))
-    *(variable_values + literal_variable(literal)) = VALUE_FALSE;
-  else
-    *(variable_values + literal_variable(literal)) = VALUE_TRUE;
+  *(literal_values + literal)           = VALUE_TRUE;
+  *(literal_values + negation(literal)) = VALUE_FALSE;
 
   *(variable_levels + literal_variable(literal))  = trail_level;
   *(variable_reasons + literal_variable(literal)) = 0;
@@ -5871,9 +5858,10 @@ void unassign_to(uint64_t mark) {
     trail_size = trail_size - 1;
 
     // the value is remembered as the phase of the variable
-    *(variable_phases + literal_variable(*(trail + trail_size))) = *(variable_values + literal_variable(*(trail + trail_size)));
+    *(variable_phases + literal_variable(*(trail + trail_size))) = *(literal_values + 2 * literal_variable(*(trail + trail_size)));
 
-    *(variable_values + literal_variable(*(trail + trail_size))) = VALUE_OPEN;
+    *(literal_values + *(trail + trail_size))           = VALUE_OPEN;
+    *(literal_values + negation(*(trail + trail_size))) = VALUE_OPEN;
 
     if (heap_made)
       if (*(heap_positions + literal_variable(*(trail + trail_size))) == 0)
@@ -5931,10 +5919,13 @@ void formula_reference() {
     variable = 0;
 
     while (variable < number_of_variables) {
-      if (bits % 2)
-        *(variable_values + variable) = VALUE_TRUE;
-      else
-        *(variable_values + variable) = VALUE_FALSE;
+      if (bits % 2) {
+        *(literal_values + 2 * variable)     = VALUE_TRUE;
+        *(literal_values + 2 * variable + 1) = VALUE_FALSE;
+      } else {
+        *(literal_values + 2 * variable)     = VALUE_FALSE;
+        *(literal_values + 2 * variable + 1) = VALUE_TRUE;
+      }
 
       bits = bits / 2;
 
@@ -6238,7 +6229,7 @@ void count_region() {
         variable = 0;
 
         while (variable < number_of_variables) {
-          if (*(variable_values + variable) == VALUE_FALSE)
+          if (*(literal_values + 2 * variable) == VALUE_FALSE)
             *(model_values + variable) = VALUE_FALSE;
           else
             *(model_values + variable) = VALUE_TRUE;
@@ -7725,7 +7716,7 @@ void heap_open() {
   v = 0;
 
   while (v < number_of_variables) {
-    if (*(variable_values + v) == VALUE_OPEN)
+    if (*(literal_values + 2 * v) == VALUE_OPEN)
       heap_insert(v);
 
     v = v + 1;
@@ -7770,7 +7761,7 @@ uint64_t estimate() {
     if (heap_made == 0)
       heap_open();
 
-    while (*(variable_values + *heap_variables) != VALUE_OPEN)
+    while (*(literal_values + 2 * *heap_variables) != VALUE_OPEN)
       heap_pop();
 
     best = *heap_variables;
@@ -7784,7 +7775,7 @@ uint64_t estimate() {
 
   // the first open variable, from the lowest one that may be open
 
-  while (or(*(variable_values + variable_at(first_open)) != VALUE_OPEN, not(in_cone(variable_at(first_open)))))
+  while (or(*(literal_values + 2 * variable_at(first_open)) != VALUE_OPEN, not(in_cone(variable_at(first_open)))))
     first_open = first_open + 1;
 
   best = variable_at(first_open);
@@ -8331,7 +8322,7 @@ void carry_extend(uint64_t variables) {
     watch_sizes      = extend_words(watch_sizes, 2 * o, 2 * c);
     watch_capacities = extend_words(watch_capacities, 2 * o, 2 * c);
 
-    variable_values  = extend_words(variable_values, o, c);
+    literal_values   = extend_words(literal_values, 2 * o, 2 * c);
     variable_levels  = extend_words(variable_levels, o, c);
     variable_reasons = extend_words(variable_reasons, o, c);
     variable_seen    = extend_words(variable_seen, o, c);
@@ -8372,7 +8363,7 @@ void carry_extend(uint64_t variables) {
   clear_words(watch_sizes, 2 * o, 2 * variables);
   clear_words(watch_capacities, 2 * o, 2 * variables);
 
-  clear_words(variable_values, o, variables);
+  clear_words(literal_values, 2 * o, 2 * variables);
   clear_words(variable_levels, o, variables);
   clear_words(variable_reasons, o, variables);
   clear_words(variable_seen, o, variables);
