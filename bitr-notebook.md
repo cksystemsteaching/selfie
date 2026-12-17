@@ -941,7 +941,7 @@ Two things the copy had wrong. A conjunction inside a choice has no variable, an
 
 **Prediction, a value per literal.** `literal_value` reads the value of the variable and then goes by the sign of the literal, two branches that nothing predicts. With a table of a value per literal, written twice where a literal is assigned or taken back, it is one read. Predicted: regions, work, and kept as they are, since it is the same search; on one model at a time, alternating, at most 92% of the time added up over `diffeq` and `gcd` to 20, `a16-p012` to 15, `mod3` to 5, `cal41`, `kalman`, `newton_1_5`, and `qspiflash p114` to 50. Stop: more than 95%.
 
-**A value per literal: held.** (`results/litval.txt`.) The sum of the medians of three runs is 55.8 s against 64.5, 86.5%, and each of the eight is faster, by 5% (`newton_1_5`) to 19% (`gcd`); regions, work, kept, and the answer are the same in all 48 runs. So it is in, as a repair and not a switch: the table of values per variable is gone, a variable has the value of its positive literal, and a variable has 23 words.
+**A value per literal: held.** (`results/litval.txt`.) The sum of the medians of three runs is 55.8 s against 64.5, 86.5%, and each of the eight is faster, by 5% (`newton_1_5`) to 19% (`gcd`); regions, work, kept, and the answer are the same in all 48 runs. So it is in, as a repair and not a switch: the table of values per variable is gone, a variable has the value of its positive literal, and a variable has 23 words. On all 161 models at bound 50 (`results/litval-wide.txt`) the same 105 are answered, each with the measure it had; the eight that only rIC3 answers are not, which 14% less per conflict could not change.
 
 ## Tried and taken out
 
