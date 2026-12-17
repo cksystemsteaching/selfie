@@ -219,6 +219,11 @@ uint64_t number_of_property_lines = 0;
 // -------------------------- BIT BLASTER --------------------------
 // -----------------------------------------------------------------
 
+uint64_t  run_size(uint64_t kind, uint64_t size);
+void      run_count(uint64_t kind, uint64_t words);
+void      run_step(uint64_t steps_left);
+uint64_t* extend_words(uint64_t* words, uint64_t used, uint64_t new_size);
+void      clear_words(uint64_t* words, uint64_t from, uint64_t to);
 uint64_t* grow_words(uint64_t* words, uint64_t old_size, uint64_t new_size);
 
 void     init_aig();
@@ -317,6 +322,22 @@ uint64_t* aig_right = (uint64_t*) 0; // right child of each node
 
 uint64_t aig_nodes    = 0;
 uint64_t aig_capacity = 0;
+
+// the run so far, which says how large the tables of the run will be: the
+// words of each kind when the last step ended, and those that step added
+
+uint64_t RUN_GATE     = 0;
+uint64_t RUN_VARIABLE = 1;
+uint64_t RUN_CLAUSE   = 2;
+uint64_t RUN_LITERAL  = 3;
+uint64_t RUN_KINDS    = 4;
+
+uint64_t* run_words = (uint64_t*) 0;
+uint64_t* run_added = (uint64_t*) 0;
+
+uint64_t run_steps_left = 0; // the steps from there to the bound, 0 if tables double
+
+uint64_t RUN_GATES = 12000000; // a run of more gates at the bound, about 5 GB, may not get there, and its tables double
 
 uint64_t* aig_table      = (uint64_t*) 0; // structural hash table of and-nodes
 uint64_t  aig_table_size = 0;
@@ -715,6 +736,8 @@ uint64_t scan_clauses();
 uint64_t find_pure_literal();
 
 void     imply_by(uint64_t literal, uint64_t clause);
+uint64_t  watch_class(uint64_t capacity);
+uint64_t* new_watches(uint64_t capacity);
 void     attach(uint64_t literal, uint64_t clause);
 uint64_t literal_rank(uint64_t literal);
 uint64_t examine(uint64_t clause);
@@ -745,6 +768,14 @@ uint64_t bracket_reduces    = 1; // switch reduce: learned clauses are forgotten
 uint64_t bracket_watches    = 1; // switch watch: look only at clauses of which a watched literal became false
 
 uint64_t bracket_from = 0; // the first clause the region has not been bracketed with
+
+uint64_t* watch_free = (uint64_t*) 0; // per size of a list: the lists of that size that were outgrown
+
+uint64_t* watch_chunk = (uint64_t*) 0; // the memory that new lists are taken from
+
+uint64_t watch_chunk_left = 0;
+uint64_t watch_chunk_size = 1024;    // in words, twice as many each time
+uint64_t WATCH_CHUNK      = 1048576; // until it has so many
 
 uint64_t* watch_lists      = (uint64_t*) 0; // per literal: the clauses that watch it
 uint64_t* watch_sizes      = (uint64_t*) 0;
@@ -844,8 +875,8 @@ uint64_t first_restart_limit = 512; // the first time
 uint64_t cnf_build(uint64_t root);
 uint64_t cnf_literal(uint64_t l);
 void     cnf_solver(uint64_t root);
+void     make_cone_values();
 
-uint64_t* carry_grow(uint64_t* old, uint64_t old_size, uint64_t new_size);
 void      carry_extend(uint64_t variables);
 uint64_t  carry_literal(uint64_t l);
 uint64_t  in_cone(uint64_t variable);
@@ -860,6 +891,7 @@ uint64_t carrying = 2; // switch carry: the formula of the loop is one for the r
 uint64_t* carry_var = (uint64_t*) 0; // per gate: its variable plus 1 in the formula of the run, 0 if it has none yet
 
 uint64_t carry_var_capacity = 0;
+uint64_t carry_var_gates    = 0; // the gates that have an entry
 uint64_t carry_vars         = 0; // variables of the formula of the run
 uint64_t carry_started      = 0; // whether there is a formula of the run
 uint64_t carry_new          = 0; // the first clause the question at hand added
@@ -892,6 +924,7 @@ uint64_t* cone_stack  = (uint64_t*) 0;
 uint64_t* cone_values = (uint64_t*) 0; // value of each variable in the model
 
 uint64_t cone_capacity = 0;
+uint64_t cone_values_capacity = 0;
 uint64_t cone_size     = 0;
 uint64_t cone_id       = 0;
 
@@ -922,6 +955,7 @@ uint64_t sat_total_decisions = 0;
 // --------------------- BOUNDED MODEL CHECKER ---------------------
 // -----------------------------------------------------------------
 
+void     make_assumptions();
 uint64_t assumed_value(uint64_t l);
 uint64_t assume_literal(uint64_t l);
 void     undo_assumptions(uint64_t mark);
@@ -2578,6 +2612,93 @@ void skip_nexts() {
 // -----------------------------------------------------------------
 // *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~ *~*~
 
+uint64_t run_size(uint64_t kind, uint64_t size) {
+  uint64_t needed;
+
+  // the size to make a table of that has size words and is full. What is
+  // made is never given back, so a table that doubles leaves as much
+  // behind as it holds, and may be half empty. On one path a step adds to
+  // a table about what the step before added: it is made as large as it
+  // will be at the bound, if that is known, and a bit larger
+
+  if (run_steps_left == 0)
+    return 2 * size;
+
+  if (*(run_added + kind) == 0)
+    return 2 * size;
+
+  needed = size + *(run_added + kind) * run_steps_left;
+
+  needed = needed + needed / 32;
+
+  if (needed < 2 * size)
+    // the step before was not like this one, or a table grows by what is learned
+    return 2 * size;
+  else
+    return needed;
+}
+
+void run_count(uint64_t kind, uint64_t words) {
+  // the first words of a kind are not what a step adds
+
+  if (*(run_words + kind) > 0)
+    *(run_added + kind) = words - *(run_words + kind);
+
+  *(run_words + kind) = words;
+}
+
+void run_step(uint64_t steps_left) {
+  // a step of the only path ended
+
+  if (run_words == (uint64_t*) 0) {
+    run_words = zmalloc(RUN_KINDS * sizeof(uint64_t));
+    run_added = zmalloc(RUN_KINDS * sizeof(uint64_t));
+  }
+
+  run_count(RUN_GATE, aig_nodes);
+
+  if (carry_started) {
+    run_count(RUN_VARIABLE, number_of_variables);
+
+    // a gate is a variable with three clauses of seven literals; what is
+    // learned in a step says nothing about the next
+
+    *(run_added + RUN_CLAUSE)  = 3 * *(run_added + RUN_VARIABLE);
+    *(run_added + RUN_LITERAL) = 7 * *(run_added + RUN_VARIABLE);
+  }
+
+  run_steps_left = steps_left;
+
+  // where the bound is out of reach, tables of the size it needs are too
+
+  if (steps_left > RUN_GATES)
+    run_steps_left = 0;
+  else if (aig_nodes + *(run_added + RUN_GATE) * steps_left > RUN_GATES)
+    run_steps_left = 0;
+}
+
+uint64_t* extend_words(uint64_t* words, uint64_t used, uint64_t new_size) {
+  uint64_t* bigger;
+
+  // as grow_words, but what is beyond the words used is not cleared: who
+  // uses it first writes it first, and memory not used is not touched
+
+  bigger = smalloc(new_size * sizeof(uint64_t));
+
+  if (used > 0)
+    memcopy(bigger, words, used * sizeof(uint64_t));
+
+  return bigger;
+}
+
+void clear_words(uint64_t* words, uint64_t from, uint64_t to) {
+  while (from < to) {
+    *(words + from) = 0;
+
+    from = from + 1;
+  }
+}
+
 uint64_t* grow_words(uint64_t* words, uint64_t old_size, uint64_t new_size) {
   uint64_t* bigger;
 
@@ -2603,11 +2724,6 @@ void init_aig() {
 
   aig_left  = zmalloc(aig_capacity * sizeof(uint64_t));
   aig_right = zmalloc(aig_capacity * sizeof(uint64_t));
-
-  aig_assumed = zmalloc(aig_capacity * sizeof(uint64_t));
-
-  cofactor_stamps = zmalloc(aig_capacity * sizeof(uint64_t));
-  cofactor_values = zmalloc(aig_capacity * sizeof(uint64_t));
 
   aig_table_size = 131072;
 
@@ -2637,21 +2753,35 @@ uint64_t aig_not(uint64_t l) {
 }
 
 uint64_t aig_new_node(uint64_t left, uint64_t right) {
+  uint64_t size;
+
   if (aig_nodes == aig_capacity) {
-    aig_left  = grow_words(aig_left, aig_capacity, 2 * aig_capacity);
-    aig_right = grow_words(aig_right, aig_capacity, 2 * aig_capacity);
+    size = run_size(RUN_GATE, aig_capacity);
+
+    aig_left  = extend_words(aig_left, aig_nodes, size);
+    aig_right = extend_words(aig_right, aig_nodes, size);
 
     if (aig_mark != (uint64_t*) 0) {
-      aig_mark = grow_words(aig_mark, aig_capacity, 2 * aig_capacity);
-      aig_var  = grow_words(aig_var, aig_capacity, 2 * aig_capacity);
+      aig_mark = extend_words(aig_mark, aig_nodes, size);
+      aig_var  = extend_words(aig_var, aig_nodes, size);
     }
 
-    aig_assumed = grow_words(aig_assumed, aig_capacity, 2 * aig_capacity);
+    if (aig_assumed != (uint64_t*) 0) {
+      aig_assumed = extend_words(aig_assumed, aig_nodes, size);
 
-    cofactor_stamps = grow_words(cofactor_stamps, aig_capacity, 2 * aig_capacity);
-    cofactor_values = grow_words(cofactor_values, aig_capacity, 2 * aig_capacity);
+      cofactor_stamps = extend_words(cofactor_stamps, aig_nodes, size);
+      cofactor_values = extend_words(cofactor_values, aig_nodes, size);
+    }
 
-    aig_capacity = 2 * aig_capacity;
+    aig_capacity = size;
+  }
+
+  if (aig_mark != (uint64_t*) 0)
+    *(aig_mark + aig_nodes) = 0;
+
+  if (aig_assumed != (uint64_t*) 0) {
+    *(aig_assumed + aig_nodes)     = 0;
+    *(cofactor_stamps + aig_nodes) = 0;
   }
 
   *(aig_left + aig_nodes)  = left;
@@ -2680,7 +2810,7 @@ void aig_rehash() {
   uint64_t n;
   uint64_t h;
 
-  aig_table_size = 2 * aig_table_size;
+  aig_table_size = 2 * run_size(RUN_GATE, aig_table_size / 2);
 
   aig_table = zmalloc(aig_table_size * sizeof(uint64_t));
 
@@ -2825,6 +2955,18 @@ uint64_t aig_mux(uint64_t s, uint64_t a, uint64_t b) {
 // constants, and the first literal that a choice depends on but that
 // the path does not assume yet is remembered as the place to split
 
+void make_assumptions() {
+  // the tables of what a path of the identity proof assumes, which a
+  // model checker does not need
+
+  if (aig_assumed == (uint64_t*) 0) {
+    aig_assumed = zmalloc(aig_capacity * sizeof(uint64_t));
+
+    cofactor_stamps = zmalloc(aig_capacity * sizeof(uint64_t));
+    cofactor_values = zmalloc(aig_capacity * sizeof(uint64_t));
+  }
+}
+
 uint64_t assumed_value(uint64_t l) {
   uint64_t v;
 
@@ -2844,6 +2986,8 @@ uint64_t assume_literal(uint64_t l) {
 
   // assumes l true; a true and-node makes its children true;
   // returns 0 if that contradicts the path
+
+  make_assumptions();
 
   if (l == AIG_TRUE)
     return 1;
@@ -2916,6 +3060,8 @@ uint64_t aig_cofactor(uint64_t l) {
 
   if (n == 0)
     return l;
+
+  make_assumptions();
 
   if (*(aig_assumed + n) != 0)
     return assumed_value(l);
@@ -5566,7 +5712,6 @@ void end_formula() {
 }
 
 void add_clause(uint64_t* literals, uint64_t size) {
-  uint64_t* bigger;
   uint64_t first;
   uint64_t i;
 
@@ -5575,71 +5720,18 @@ void add_clause(uint64_t* literals, uint64_t size) {
   first = *(clause_starts + number_of_all_clauses);
 
   if (number_of_all_clauses + 1 > clause_capacity) {
-    clause_capacity = 2 * clause_capacity;
+    clause_capacity = run_size(RUN_CLAUSE, clause_capacity);
 
-    bigger = smalloc((clause_capacity + 1) * sizeof(uint64_t));
-
-    i = 0;
-
-    while (i <= number_of_all_clauses) {
-      *(bigger + i) = *(clause_starts + i);
-
-      i = i + 1;
-    }
-
-    clause_starts = bigger;
-
-    bigger = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
-
-    i = 0;
-
-    while (i <= number_of_all_clauses) {
-      *(bigger + i) = *(clause_glues + i);
-
-      i = i + 1;
-    }
-
-    clause_glues = bigger;
-
-    bigger = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
-
-    i = 0;
-
-    while (i <= number_of_all_clauses) {
-      *(bigger + i) = *(clause_deleted + i);
-
-      i = i + 1;
-    }
-
-    clause_deleted = bigger;
-
-    bigger = zmalloc((clause_capacity + 1) * sizeof(uint64_t));
-
-    i = 0;
-
-    while (i <= number_of_all_clauses) {
-      *(bigger + i) = *(clause_attached + i);
-
-      i = i + 1;
-    }
-
-    clause_attached = bigger;
+    clause_starts   = extend_words(clause_starts, number_of_all_clauses + 1, clause_capacity + 1);
+    clause_glues    = extend_words(clause_glues, number_of_all_clauses, clause_capacity + 1);
+    clause_deleted  = extend_words(clause_deleted, number_of_all_clauses, clause_capacity + 1);
+    clause_attached = extend_words(clause_attached, number_of_all_clauses, clause_capacity + 1);
   }
 
   if (first + size > literal_capacity) {
-    literal_capacity = 2 * (first + size);
+    literal_capacity = run_size(RUN_LITERAL, first + size);
 
-    bigger = smalloc(literal_capacity * sizeof(uint64_t));
-
-    i = 0;
-
-    while (i < first) {
-      *(bigger + i) = *(clause_literals + i);
-
-      i = i + 1;
-    }
-
-    clause_literals = bigger;
+    clause_literals = extend_words(clause_literals, first, literal_capacity);
   }
 
   i = 0;
@@ -5872,9 +5964,11 @@ uint64_t* count_of_power(uint64_t exponent) {
 }
 
 void enter(uint64_t* ledger, uint64_t exponent) {
-  // one more region of 2^exponent worlds
+  // one more region of 2^exponent worlds; with carry a question is only
+  // asked whether, and has no ledgers
 
-  *(ledger + exponent) = *(ledger + exponent) + 1;
+  if (carry_started == 0)
+    *(ledger + exponent) = *(ledger + exponent) + 1;
 }
 
 uint64_t* count_of_ledger(uint64_t* ledger) {
@@ -6192,6 +6286,9 @@ void count_region() {
 
 void clear_ledger(uint64_t* ledger) {
   uint64_t exponent;
+
+  if (carry_started)
+    return;
 
   exponent = 0;
 
@@ -6669,11 +6766,66 @@ void imply_by(uint64_t literal, uint64_t clause) {
   imply_literal(literal, clause);
 }
 
+uint64_t watch_class(uint64_t capacity) {
+  uint64_t class;
+
+  // lists of watches have 2, 6, 14, 30, ... words
+
+  class = 0;
+
+  while (capacity > 2) {
+    capacity = (capacity - 2) / 2;
+
+    class = class + 1;
+  }
+
+  return class;
+}
+
+uint64_t* new_watches(uint64_t capacity) {
+  uint64_t* list;
+  uint64_t class;
+
+  // a list of that capacity: one that was outgrown, if there is one, whose
+  // first word is the next such list, or else the next words of a chunk
+
+  if (watch_free == (uint64_t*) 0)
+    watch_free = zmalloc(64 * sizeof(uint64_t));
+
+  class = watch_class(capacity);
+
+  list = (uint64_t*) *(watch_free + class);
+
+  if (list != (uint64_t*) 0) {
+    *(watch_free + class) = *list;
+
+    return list;
+  }
+
+  if (watch_chunk_left < capacity) {
+    if (watch_chunk_size < WATCH_CHUNK)
+      watch_chunk_size = 2 * watch_chunk_size;
+
+    if (capacity > watch_chunk_size)
+      return smalloc(capacity * sizeof(uint64_t));
+
+    watch_chunk      = smalloc(watch_chunk_size * sizeof(uint64_t));
+    watch_chunk_left = watch_chunk_size;
+  }
+
+  list = watch_chunk;
+
+  watch_chunk      = watch_chunk + capacity;
+  watch_chunk_left = watch_chunk_left - capacity;
+
+  return list;
+}
+
 void attach(uint64_t literal, uint64_t clause) {
   uint64_t* list;
   uint64_t* bigger;
   uint64_t size;
-  uint64_t i;
+  uint64_t class;
 
   // the clause watches the literal: it is looked at when the literal
   // becomes false
@@ -6682,19 +6834,21 @@ void attach(uint64_t literal, uint64_t clause) {
   size = *(watch_sizes + literal);
 
   if (size == *(watch_capacities + literal)) {
-    *(watch_capacities + literal) = 2 * size + 4;
+    bigger = new_watches(2 * size + 2);
 
-    bigger = smalloc(*(watch_capacities + literal) * sizeof(uint64_t));
+    if (size > 0) {
+      memcopy(bigger, list, size * sizeof(uint64_t));
 
-    i = 0;
+      class = watch_class(size);
 
-    while (i < size) {
-      *(bigger + i) = *(list + i);
+      *list = *(watch_free + class);
 
-      i = i + 1;
+      *(watch_free + class) = (uint64_t) list;
     }
 
     list = bigger;
+
+    *(watch_capacities + literal) = 2 * size + 2;
 
     *(watch_lists + literal) = (uint64_t) list;
   }
@@ -7126,7 +7280,8 @@ void learn(uint64_t conflict) {
   clause = conflict;
   pivot  = number_of_variables; // no variable
 
-  *learned_from = conflict;
+  if (trace_name != (char*) 0)
+    *learned_from = conflict;
 
   t = trail_size;
 
@@ -7326,7 +7481,8 @@ void learn(uint64_t conflict) {
 
     resolved = resolved + 1;
 
-    *(learned_from + resolved) = clause;
+    if (trace_name != (char*) 0)
+      *(learned_from + resolved) = clause;
   }
 }
 
@@ -7618,16 +7774,19 @@ uint64_t cnf_build(uint64_t root) {
   // assigns variables in order, then only ever chooses inputs
 
   if (aig_mark == (uint64_t*) 0) {
-    aig_mark = zmalloc(aig_capacity * sizeof(uint64_t));
-    aig_var  = zmalloc(aig_capacity * sizeof(uint64_t));
+    aig_mark = smalloc(aig_capacity * sizeof(uint64_t));
+    aig_var  = smalloc(aig_capacity * sizeof(uint64_t));
+
+    clear_words(aig_mark, 0, aig_nodes);
   }
 
   if (cone_capacity < aig_nodes) {
     cone_capacity = aig_capacity;
 
-    cone_nodes  = zmalloc(cone_capacity * sizeof(uint64_t));
-    cone_stack  = zmalloc(3 * cone_capacity * sizeof(uint64_t));
-    cone_values = zmalloc((cone_capacity + 1) * sizeof(uint64_t));
+    cone_nodes = smalloc(cone_capacity * sizeof(uint64_t));
+
+    // a node met the first time adds its children to the stack, at most
+    cone_stack = smalloc((2 * cone_capacity + 1) * sizeof(uint64_t));
   }
 
   cone_id = cone_id + 1;
@@ -7679,6 +7838,16 @@ uint64_t cnf_build(uint64_t root) {
   }
 
   return cone_size;
+}
+
+void make_cone_values() {
+  // the values of the cone in a world, made when there is one to look at
+
+  if (cone_values_capacity < cone_size) {
+    cone_values_capacity = cone_capacity;
+
+    cone_values = smalloc((cone_values_capacity + 1) * sizeof(uint64_t));
+  }
 }
 
 uint64_t cnf_literal(uint64_t l) {
@@ -7890,6 +8059,8 @@ uint64_t table(uint64_t root, uint64_t first) {
     exit(EXITCODE_SYSTEMERROR);
   }
 
+  make_cone_values();
+
   worlds = two_to_the_power_of(table_inputs);
 
   found = 0;
@@ -7949,72 +8120,77 @@ uint64_t table(uint64_t root, uint64_t first) {
 // false only by the question, so it follows from the definitions of gates
 // alone and is true in every later question. Off when counting
 
-uint64_t* carry_grow(uint64_t* old, uint64_t old_size, uint64_t new_size) {
-  uint64_t* bigger;
-
-  bigger = zmalloc(new_size * sizeof(uint64_t));
-
-  if (old != (uint64_t*) 0)
-    if (old_size > 0)
-      memcopy(bigger, old, old_size * sizeof(uint64_t));
-
-  return bigger;
-}
-
 void carry_extend(uint64_t variables) {
   uint64_t o;
   uint64_t c;
 
   // the formula of the loop has so many variables and keeps what it had
 
+  o = number_of_variables;
+
   if (variables > variable_capacity) {
-    o = variable_capacity;
-    c = 2 * variable_capacity;
+    c = run_size(RUN_VARIABLE, variables);
 
-    if (variables > c)
-      c = variables;
+    watch_lists      = extend_words(watch_lists, 2 * o, 2 * c);
+    watch_sizes      = extend_words(watch_sizes, 2 * o, 2 * c);
+    watch_capacities = extend_words(watch_capacities, 2 * o, 2 * c);
 
-    watch_lists      = carry_grow(watch_lists, 2 * o, 2 * c);
-    watch_sizes      = carry_grow(watch_sizes, 2 * o, 2 * c);
-    watch_capacities = carry_grow(watch_capacities, 2 * o, 2 * c);
+    variable_values  = extend_words(variable_values, o, c);
+    variable_levels  = extend_words(variable_levels, o, c);
+    variable_reasons = extend_words(variable_reasons, o, c);
+    variable_seen    = extend_words(variable_seen, o, c);
+    variable_phases  = extend_words(variable_phases, o, c);
 
-    variable_values  = carry_grow(variable_values, o, c);
-    variable_levels  = carry_grow(variable_levels, o, c);
-    variable_reasons = carry_grow(variable_reasons, o, c);
-    variable_seen    = carry_grow(variable_seen, o, c);
-    variable_phases  = carry_grow(variable_phases, o, c);
+    variable_activities = extend_words(variable_activities, o, c);
 
-    variable_activities = carry_grow(variable_activities, o, c);
+    heap_variables = extend_words(heap_variables, heap_size, c);
+    heap_positions = extend_words(heap_positions, o, c);
 
-    heap_variables = carry_grow(heap_variables, o, c);
-    heap_positions = carry_grow(heap_positions, o, c);
+    level_stamps = extend_words(level_stamps, o + 1, c + 1);
 
-    level_stamps = carry_grow(level_stamps, o + 1, c + 1);
+    // these say nothing from one clause learned to the next
 
-    seen_stack   = carry_grow(seen_stack, o, c);
-    learned_from = carry_grow(learned_from, o + 1, c + 1);
-    learned      = carry_grow(learned, o + 1, c + 1);
-    level_zeros  = carry_grow(level_zeros, o + 1, c + 1);
+    seen_stack  = smalloc(c * sizeof(uint64_t));
+    learned     = smalloc((c + 1) * sizeof(uint64_t));
+    level_zeros = smalloc((c + 1) * sizeof(uint64_t));
 
-    carry_order  = carry_grow(carry_order, o, c);
-    carry_stamp  = carry_grow(carry_stamp, o, c);
+    if (trace_name != (char*) 0)
+      learned_from = smalloc((c + 1) * sizeof(uint64_t));
 
-    model_values   = carry_grow(model_values, o, c);
-    literal_occurs = carry_grow(literal_occurs, 2 * o, 2 * c);
+    carry_order = extend_words(carry_order, o, c);
+    carry_stamp = extend_words(carry_stamp, o, c);
 
-    trail = carry_grow(trail, o, c);
+    model_values = extend_words(model_values, o, c);
 
-    ledger_empty     = carry_grow(ledger_empty, o + 1, c + 1);
-    ledger_full      = carry_grow(ledger_full, o + 1, c + 1);
-    ledger_propagate = carry_grow(ledger_propagate, o + 1, c + 1);
-    ledger_pure      = carry_grow(ledger_pure, o + 1, c + 1);
-    ledger_learn     = carry_grow(ledger_learn, o + 1, c + 1);
-    ledger_open      = carry_grow(ledger_open, o + 1, c + 1);
+    if (bracket_pure)
+      literal_occurs = smalloc(2 * c * sizeof(uint64_t));
+
+    trail = extend_words(trail, trail_size, c);
 
     variable_capacity = c;
   }
 
-  // the new variables are open, with no activity
+  // the new variables are open, with no activity, and watched by no clause
+
+  clear_words(watch_lists, 2 * o, 2 * variables);
+  clear_words(watch_sizes, 2 * o, 2 * variables);
+  clear_words(watch_capacities, 2 * o, 2 * variables);
+
+  clear_words(variable_values, o, variables);
+  clear_words(variable_levels, o, variables);
+  clear_words(variable_reasons, o, variables);
+  clear_words(variable_seen, o, variables);
+  clear_words(variable_phases, o, variables);
+
+  clear_words(variable_activities, o, variables);
+
+  clear_words(heap_positions, o, variables);
+
+  clear_words(level_stamps, o + 1, variables + 1);
+
+  clear_words(carry_stamp, o, variables);
+
+  clear_words(model_values, o, variables);
 
   number_of_variables = variables;
 }
@@ -8082,10 +8258,14 @@ void carry_solver(uint64_t root) {
   // cone that have no variable yet get one, and their clauses
 
   if (carry_var_capacity < aig_capacity) {
-    carry_var = carry_grow(carry_var, carry_var_capacity, aig_capacity);
+    carry_var = extend_words(carry_var, carry_var_gates, aig_capacity);
 
     carry_var_capacity = aig_capacity;
   }
+
+  clear_words(carry_var, carry_var_gates, aig_nodes);
+
+  carry_var_gates = aig_nodes;
 
   if (carry_started == 0) {
     // the memory of the loop, for a formula of no variables yet
@@ -8308,6 +8488,8 @@ uint64_t aig_solve(uint64_t root) {
     return 0;
 
   // simulate the cone on the inputs of the world found: checks encoding and loop
+
+  make_cone_values();
 
   i = 0;
 
@@ -10879,6 +11061,10 @@ uint64_t bmc() {
       join_paths();
 
     round = round + 1;
+
+    if (path_forks == 0)
+      if (round < max_steps)
+        run_step(max_steps - round + 1);
 
     if (verbose)
       printf("%s: %lu rounds: %lu paths, %lu and-nodes, %lu bit vectors, %lu array nodes, %lu reads, %lu SAT calls, %lu conflicts\n", selfie_name,
