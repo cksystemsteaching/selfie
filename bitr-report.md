@@ -118,3 +118,5 @@ A new switch, `choice`, on by default: a choice, `s ? t : e`, and an exclusive o
 On GitHub Linux and Windows pass with `choice`; macOS was not run, since there was no machine for it, twice; with the limit in words it was, and failed, for a second reason: `make ledger` makes a wrong trace with an address of `sed` that only GNU's has, since December 1, commit `a12d93e5`. Reproduced with `sed --posix`, and the trace is made by `awk` now. It failed once more, and earlier than that, in `make bmc`: a witness is the byte 255, the program prints it, and the `sed` of macOS refuses bytes that are no UTF-8, so the exit code was empty. Reproduced with tools that refuse them as well, with which `make reversible` passes now; what a program prints is read with `LC_ALL=C`.
 
 A literal has its value in a table of its own now, where it was the value of its variable and then its sign, two branches: the same search, with the same measure, in 86.5% of the time on eight models, 92% predicted.
+
+`make all` passes on macOS again, on commit `468a3b01`, for the first time since November 29, and on Linux and Windows on the same commit.
