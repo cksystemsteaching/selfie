@@ -261,7 +261,7 @@ The largest of them has no switch yet: an array is kept as the writes that made 
 | `phase` | estimate | the answer | first the half with the value the variable had last |
 | `restart` | estimate | whether | give up all goals and begin again with what was learned; off when counting |
 | `jump` | estimate | whether | after an empty region, go back to the region in which the learned clause implies a literal, and bracket and split that region again; off when counting |
-| `carry` | bracket | whether | the questions of a run share one formula, and a clause learned for one is kept for the next: it keeps the literals that are false only by its question, so it follows from the definitions of gates; on by default only with `-no fork`, off when counting |
+| `carry` | bracket | whether | the questions of a run share one formula, and a clause learned for one is kept for the next: it keeps the literals that are false only by its question, so it follows from the definitions of gates, and the loop decides on all of the formula, not only on the question's cone; on by default only with `-no fork`, off when counting |
 
 ### Known techniques, by rule
 

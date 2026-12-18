@@ -7124,9 +7124,9 @@ uint64_t propagate() {
             } else if (in_cone(literal_variable(other)))
               imply_by(other, clause);
 
-            // with carry a variable outside the question's cone stays open:
-            // its gate is a function of its children, so every assignment
-            // of the cone extends to it, whatever the clause says
+            // with carry every variable of the formula of the run is
+            // decided on; one that is not stays open: its gate is a function
+            // of its children, so every assignment extends to it
           }
         }
       }
@@ -8383,7 +8383,8 @@ void carry_extend(uint64_t variables) {
 }
 
 uint64_t in_cone(uint64_t variable) {
-  // whether the variable is of the cone of the question at hand, always without carry
+  // whether the loop decides on the variable in the question at hand: with
+  // carry every variable that a question has reached so far, always without
 
   if (carry_started)
     return *(carry_stamp + variable) == carry_questions;
@@ -8394,7 +8395,7 @@ uint64_t in_cone(uint64_t variable) {
 uint64_t variable_order(uint64_t variable) {
   // the order in which the loop decides, if activities do not: the order of
   // the variables, which is the order of the cone without carry, and with
-  // carry the order of the question's cone, for the variables of the cone
+  // carry the order of the question's cone, and after it the other variables
 
   if (carry_started) {
     if (in_cone(variable))
@@ -8408,9 +8409,12 @@ uint64_t variable_order(uint64_t variable) {
 uint64_t variable_at(uint64_t order) {
   // the variable at that place in the order
 
-  if (carry_started)
+  if (carry_started) {
     if (order < cone_size)
       return *(carry_var + *(cone_nodes + order)) - 1;
+    else
+      return order - cone_size;
+  }
 
   return order;
 }
@@ -8516,9 +8520,25 @@ void carry_solver(uint64_t root) {
     i = i + 1;
   }
 
+  // the loop decides on every variable of the formula of the run, those
+  // outside the cone after it: a clause learned before has literals outside
+  // the cone, and implies nothing unless they are decided as well
+
+  i = 0;
+
+  while (i < carry_vars) {
+    if (*(carry_stamp + i) != carry_questions + 1) {
+      *(carry_order + i) = cone_size + i;
+
+      *(carry_stamp + i) = carry_questions + 1;
+    }
+
+    i = i + 1;
+  }
+
   carry_questions = carry_questions + 1;
 
-  // the heap is the variables of the cone, all of them open
+  // the heap is the variables of the formula, all of them open
 
   i = 0;
 
@@ -8532,15 +8552,15 @@ void carry_solver(uint64_t root) {
 
   i = 0;
 
-  while (i < cone_size) {
-    heap_insert(*(carry_var + *(cone_nodes + i)) - 1);
+  while (i < carry_vars) {
+    heap_insert(i);
 
     i = i + 1;
   }
 
   heap_made = 1;
 
-  carry_open = cone_size;
+  carry_open = carry_vars;
 
   first_open = 0;
 
