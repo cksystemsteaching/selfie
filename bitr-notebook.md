@@ -983,6 +983,8 @@ In as a repair of `carry` and not as a switch, as ck decided: `carry_solver` put
 
 Not the phase: bitr `-no phase` 194 literals, CaDiCaL with false first unchanged. The order of the variables a little: numbered backwards, bitr 31,402 clauses of 92 literals, CaDiCaL 13,518 conflicts and about 23 literals; the factor stays four.
 
+**Corrected by MiniSat: the factor of five was minimizing after all.** The 27 literals of CaDiCaL are of clauses learned in a run that minimizes, whose search is another one. MiniSat 2.2 on the same formula: 28,592 conflicts, 30 literals a clause after minimizing and 46 before; without minimizing (`-ccmin-mode=0`) 25,817 conflicts and 80 literals a clause, without restarts as well 21,442 and 83. So a loop without minimizing learns clauses of 80 literals here, bitr of 134, and the rest is minimizing, which feeds itself. The larger factor is the cost of a conflict: bitr 43,034 conflicts in 4.1 s, 10,400 a second, MiniSat without minimizing 25,817 in 0.75 s, 34,000 a second; in time a factor of 5.5, 1.7 of it conflicts and 3.3 the cost of one.
+
 ## Tried and taken out
 
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.
