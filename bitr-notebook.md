@@ -965,6 +965,8 @@ Two things the copy had wrong. A conjunction inside a choice has no variable, an
 
 **Prediction, the restarts of a run.** With `carry` the limit of restarts goes on from the question before, as the activities do: to bound 9 at most 170,000 conflicts on `a16-p128` and 260,000 on `mod3`, between the first limit of 4,096 and none. Cheapest refutation: a copy. Stop: neither below 200,000 on `a16-p128` nor below 300,000 on `mod3`; then the yardstick does not need to see it.
 
+**Refuted on `a16-p128`, near on `mod3`.** A copy in which the limit goes on from the question before: 235,766 conflicts (predicted at most 170,000) and 266,278 (at most 260,000). One search each, and a first limit of 4,096 does better on both. That restarts matter by a third on these two models is no reason for a switch: the yardstick decides it, and the gap to CaDiCaL is larger than all of the restarts.
+
 ## Tried and taken out
 
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.
