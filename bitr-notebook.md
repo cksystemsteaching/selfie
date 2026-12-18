@@ -975,6 +975,8 @@ Two things the copy had wrong. A conjunction inside a choice has no variable, an
 
 In as a repair of `carry` and not as a switch, as ck decided: `carry_solver` puts every variable of the formula of the run in the heap and in the cone, and `variable_at` is the inverse of `variable_order` for the variables after the cone.
 
+**Six left, and `93.c` is another kind.** Of the 161 models, rIC3 answers six that bitr does not: `93.c`, `a16-p012`, `a16-p018`, `a16-p128`, `a16-p148`, `mod3`. On `93.c` bitr is at bound 38 in 0.05 s and 1,632 conflicts, at 41 in 4.7 s and 43,472, at 44 in 29 s and 309,632: from the 39th question on each takes 50,000 to 100,000 conflicts (`-icnf`, the reader in the lab), CaDiCaL by default 15,000 to 35,000, and CaDiCaL with bitr's rules does not get past it in 120 s. No single rule of CaDiCaL makes the difference (`results/icad20.txt`): one at a time off, it stays within a factor of two; `plain` (no inprocessing) 20,000 to 33,000, only `stabilizeonly`, restarts as rare as bitr's after a while, doubles it. So here the gap is the sum of the rules bitr does not have, and no one of them is a prediction with a number yet.
+
 ## Tried and taken out
 
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.
