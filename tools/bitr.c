@@ -894,10 +894,8 @@ void     make_cone_values();
 
 void      carry_extend(uint64_t variables);
 uint64_t  carry_literal(uint64_t l);
-uint64_t  in_cone(uint64_t variable);
 uint64_t  variable_order(uint64_t variable);
 uint64_t  variable_at(uint64_t order);
-uint64_t  open_in_question();
 void      carry_unit(uint64_t literal);
 void      carry_solver(uint64_t root);
 
@@ -913,12 +911,9 @@ uint64_t carry_new          = 0; // the first clause the question at hand added
 uint64_t carry_question     = 0; // the first of its units
 uint64_t carry_learned      = 0; // the first clause it learned
 
-uint64_t carry_open = 0; // the variables of the question's cone that are open
 
-uint64_t* carry_order = (uint64_t*) 0; // per variable: its place in the question's cone
-uint64_t* carry_stamp = (uint64_t*) 0; // per variable: the last question whose cone it is in
+uint64_t* carry_order = (uint64_t*) 0; // per variable: its place in the order, the question's cone first
 
-uint64_t carry_questions = 0; // the questions asked
 
 
 uint64_t* carry_units      = (uint64_t*) 0; // the units learned, for every question
@@ -5829,10 +5824,6 @@ void assign_literal(uint64_t literal) {
   *(trail + trail_size) = literal;
 
   trail_size = trail_size + 1;
-
-  if (carry_started)
-    if (in_cone(literal_variable(literal)))
-      carry_open = carry_open - 1;
 }
 
 void suppose_literal(uint64_t literal) {
@@ -5865,12 +5856,7 @@ void unassign_to(uint64_t mark) {
 
     if (heap_made)
       if (*(heap_positions + literal_variable(*(trail + trail_size))) == 0)
-        if (in_cone(literal_variable(*(trail + trail_size))))
         heap_insert(literal_variable(*(trail + trail_size)));
-
-    if (carry_started)
-      if (in_cone(literal_variable(*(trail + trail_size))))
-        carry_open = carry_open + 1;
 
     if (variable_order(literal_variable(*(trail + trail_size))) < first_open)
       first_open = variable_order(literal_variable(*(trail + trail_size)));
@@ -6085,17 +6071,6 @@ uint64_t ledger_size() {
     return number_of_variables;
 }
 
-uint64_t open_in_question() {
-  // with carry, the variables outside the question's cone do not matter to
-  // it: whatever their gates' inputs, the gates can be computed from them
-  // and every clause learned is true, since it follows from the gates
-
-  if (carry_started)
-    return carry_open;
-  else
-    return open_variables();
-}
-
 void trace(char* event, uint64_t literal, uint64_t clause) {
   // the trace is the run of the loop in the order it happened: s for a
   // split on a literal, followed by the half in which it is true and the
@@ -6168,10 +6143,10 @@ void count_region() {
 
     if (outcome == BRACKET_EMPTY) {
       if (bracket_clause < number_of_clauses)
-        enter(ledger_empty, open_in_question());
+        enter(ledger_empty, open_variables());
       else
         // empty by a clause that was learned
-        enter(ledger_learn, open_in_question());
+        enter(ledger_learn, open_variables());
 
       trace("e", 0, bracket_clause);
 
@@ -6216,7 +6191,7 @@ void count_region() {
           restarting = 1;
         }
     } else if (outcome == BRACKET_FULL) {
-      enter(ledger_full, open_in_question());
+      enter(ledger_full, open_variables());
 
       found_regions = found_regions + 1;
 
@@ -6266,7 +6241,7 @@ void count_region() {
           }
         } else if (is_answered()) {
           // the other half is not looked at
-          enter(ledger_open, open_in_question() - 1);
+          enter(ledger_open, open_variables() - 1);
 
           trace("o", 0, 0);
         } else {
@@ -6786,10 +6761,10 @@ void imply_by(uint64_t literal, uint64_t clause) {
   // the region in which the literal is false is empty
 
   if (clause < number_of_clauses)
-    enter(ledger_propagate, open_in_question() - 1);
+    enter(ledger_propagate, open_variables() - 1);
   else
     // by a clause that was learned
-    enter(ledger_learn, open_in_question() - 1);
+    enter(ledger_learn, open_variables() - 1);
 
   trace("u", literal, clause);
 
@@ -7121,12 +7096,8 @@ uint64_t propagate() {
               bracket_clause = clause;
 
               empty = 1;
-            } else if (in_cone(literal_variable(other)))
+            } else
               imply_by(other, clause);
-
-            // with carry every variable of the formula of the run is
-            // decided on; one that is not stays open: its gate is a function
-            // of its children, so every assignment extends to it
           }
         }
       }
@@ -7211,7 +7182,7 @@ uint64_t bracket() {
       if (propagate() == BRACKET_EMPTY)
         return BRACKET_EMPTY;
 
-      if (open_in_question() == 0)
+      if (open_variables() == 0)
         return BRACKET_FULL;
 
       if (asking_whether == 0) {
@@ -7224,7 +7195,7 @@ uint64_t bracket() {
         return BRACKET_UNDECIDED;
       else if (find_pure_literal()) {
         // the half in which the literal is false is not looked at
-        enter(ledger_pure, open_in_question() - 1);
+        enter(ledger_pure, open_variables() - 1);
 
         trace("p", bracket_literal, 0);
 
@@ -7247,7 +7218,7 @@ uint64_t bracket() {
         return outcome;
       else if (find_pure_literal()) {
         // the half in which the literal is false is not looked at
-        enter(ledger_pure, open_in_question() - 1);
+        enter(ledger_pure, open_variables() - 1);
 
         trace("p", bracket_literal, 0);
 
@@ -7775,7 +7746,7 @@ uint64_t estimate() {
 
   // the first open variable, from the lowest one that may be open
 
-  while (or(*(literal_values + 2 * variable_at(first_open)) != VALUE_OPEN, not(in_cone(variable_at(first_open)))))
+  while (*(literal_values + 2 * variable_at(first_open)) != VALUE_OPEN)
     first_open = first_open + 1;
 
   best = variable_at(first_open);
@@ -8345,7 +8316,6 @@ void carry_extend(uint64_t variables) {
       learned_from = smalloc((c + 1) * sizeof(uint64_t));
 
     carry_order = extend_words(carry_order, o, c);
-    carry_stamp = extend_words(carry_stamp, o, c);
 
     model_values = extend_words(model_values, o, c);
 
@@ -8375,21 +8345,9 @@ void carry_extend(uint64_t variables) {
 
   clear_words(level_stamps, o + 1, variables + 1);
 
-  clear_words(carry_stamp, o, variables);
-
   clear_words(model_values, o, variables);
 
   number_of_variables = variables;
-}
-
-uint64_t in_cone(uint64_t variable) {
-  // whether the loop decides on the variable in the question at hand: with
-  // carry every variable that a question has reached so far, always without
-
-  if (carry_started)
-    return *(carry_stamp + variable) == carry_questions;
-  else
-    return 1;
 }
 
 uint64_t variable_order(uint64_t variable) {
@@ -8397,12 +8355,9 @@ uint64_t variable_order(uint64_t variable) {
   // the variables, which is the order of the cone without carry, and with
   // carry the order of the question's cone, and after it the other variables
 
-  if (carry_started) {
-    if (in_cone(variable))
-      return *(carry_order + variable);
-    else
-      return cone_size + variable;
-  } else
+  if (carry_started)
+    return *(carry_order + variable);
+  else
     return variable;
 }
 
@@ -8462,7 +8417,6 @@ void carry_solver(uint64_t root) {
     reset_formula(16);
 
     carry_order  = zmalloc(variable_capacity * sizeof(uint64_t));
-    carry_stamp  = zmalloc(variable_capacity * sizeof(uint64_t));
 
     number_of_variables = 0;
 
@@ -8510,16 +8464,6 @@ void carry_solver(uint64_t root) {
 
   carry_extend(carry_vars);
 
-  i = 0;
-
-  while (i < cone_size) {
-    *(carry_order + *(carry_var + *(cone_nodes + i)) - 1) = i;
-
-    *(carry_stamp + *(carry_var + *(cone_nodes + i)) - 1) = carry_questions + 1;
-
-    i = i + 1;
-  }
-
   // the loop decides on every variable of the formula of the run, those
   // outside the cone after it: a clause learned before has literals outside
   // the cone, and implies nothing unless they are decided as well
@@ -8527,16 +8471,18 @@ void carry_solver(uint64_t root) {
   i = 0;
 
   while (i < carry_vars) {
-    if (*(carry_stamp + i) != carry_questions + 1) {
-      *(carry_order + i) = cone_size + i;
-
-      *(carry_stamp + i) = carry_questions + 1;
-    }
+    *(carry_order + i) = cone_size + i;
 
     i = i + 1;
   }
 
-  carry_questions = carry_questions + 1;
+  i = 0;
+
+  while (i < cone_size) {
+    *(carry_order + *(carry_var + *(cone_nodes + i)) - 1) = i;
+
+    i = i + 1;
+  }
 
   // the heap is the variables of the formula, all of them open
 
@@ -8559,8 +8505,6 @@ void carry_solver(uint64_t root) {
   }
 
   heap_made = 1;
-
-  carry_open = carry_vars;
 
   first_open = 0;
 
