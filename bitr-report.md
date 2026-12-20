@@ -130,3 +130,7 @@ What is left: six models that only rIC3 answers. On `93.c` bitr needs 50,000 to 
 ## 2026-12-19
 
 The factor of four a conflict against MiniSat was against a MiniSat that eliminates variables before it searches. Without that it is 2.3: bitr goes back 5 levels a conflict where MiniSat goes back 2, which costs 1.3 times the literals implied, and looks at 5.3 clauses a literal implied where MiniSat looks at 1.9. On `mod3` the gap is then 1.6 times the conflicts, 1.3 the literals implied a conflict, 1.75 the cost of one, and 1.4 the elimination of variables. That elimination helps MiniSat on questions of `mod3` and `93.c` and hurts on `a16-p128`, one search each. What is next changes the shape of bitr, a rule that makes each question smaller, the rules of the search together, or the cost of a conflict over many searches, and is ck's to decide.
+
+## 2026-12-20
+
+`recent` again, as ck chose: split on the variables of the last conflicts and restart by the levels of the clauses learned, now that `carry` keeps what it learned useful. Refuted on the 161 at bound 50: 104 answered against 107, three lost, 1.39 times the time, though it halves the conflicts on `mod3` at bound 9. Taken out again, with the numbers in the notebook.
