@@ -134,3 +134,5 @@ The factor of four a conflict against MiniSat was against a MiniSat that elimina
 ## 2026-12-20
 
 `recent` again, as ck chose: split on the variables of the last conflicts and restart by the levels of the clauses learned, now that `carry` keeps what it learned useful. Refuted on the 161 at bound 50: 104 answered against 107, three lost, 1.39 times the time, though it halves the conflicts on `mod3` at bound 9. Taken out again, with the numbers in the notebook.
+
+How much one search says: the build of the repo in three orders of its ties answers 104 to 107 of the 161 and varies by 12% in time, and four models are answered in some orders only. So one search tells a third apart and not a tenth. Blocking literals over three orders take 0.959 of the time, where 0.9 was the mark, and stay out. Switches that change the search are measured over three orders from now on.
