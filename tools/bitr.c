@@ -755,6 +755,7 @@ uint64_t is_full();
 uint64_t bracket();
 
 void learn(uint64_t conflict);
+void give_back_literals(uint64_t clause);
 void forget();
 
 // the bracket of a region: empty, full, or undecided; a bracket that
@@ -7037,12 +7038,14 @@ uint64_t propagate() {
       first = *(clause_starts + clause);
       last  = *(clause_starts + clause + 1);
 
-      // the literal is the second of the clause, if the clause watches it
+      // the literal is the second of the clause, if the clause watches it;
+      // a forgotten clause may have no literals left
 
-      if (*(clause_literals + first) == false_literal) {
-        *(clause_literals + first)     = *(clause_literals + first + 1);
-        *(clause_literals + first + 1) = false_literal;
-      }
+      if (*(clause_deleted + clause) == 0)
+        if (*(clause_literals + first) == false_literal) {
+          *(clause_literals + first)     = *(clause_literals + first + 1);
+          *(clause_literals + first + 1) = false_literal;
+        }
 
       if (*(clause_deleted + clause))
         // forgotten: out of the list
@@ -7487,6 +7490,39 @@ void learn(uint64_t conflict) {
   }
 }
 
+void give_back_literals(uint64_t clause) {
+  uint64_t to;
+  uint64_t from;
+  uint64_t end;
+
+  // the literals of the clauses from this one on that are not forgotten
+  // move down over those of the clauses that are, which have none left:
+  // a forgotten clause keeps its number, but not its literals
+
+  to = *(clause_starts + clause);
+
+  while (clause < number_of_all_clauses) {
+    from = *(clause_starts + clause);
+    end  = *(clause_starts + clause + 1);
+
+    *(clause_starts + clause) = to;
+
+    if (*(clause_deleted + clause) == 0)
+      while (from < end) {
+        *(clause_literals + to) = *(clause_literals + from);
+
+        to   = to + 1;
+        from = from + 1;
+
+        clauses_visited = clauses_visited + 1;
+      }
+
+    clause = clause + 1;
+  }
+
+  *(clause_starts + number_of_all_clauses) = to;
+}
+
 void forget() {
   uint64_t clause;
   uint64_t i;
@@ -7545,6 +7581,10 @@ void forget() {
 
     clause = clause + 1;
   }
+
+  if (carry_started)
+    // the formula of the run lasts as long as the run
+    give_back_literals(number_of_clauses);
 
   // the limit grows by a step and not by a share of itself: the clauses
   // remembered, each watched by two literals, are what an implied literal
