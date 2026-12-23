@@ -98,6 +98,8 @@ bitr-example-lemma.btor2
 bitr-goals.txt
 !tests/bitr-loop.btor2
 !tests/bitr-steps.btor2
+!tests/bitr-open.btor2
+bitr-words.btor2
 bitr-prove.txt
 bitr-prove.btor2
 bitr-cut.txt

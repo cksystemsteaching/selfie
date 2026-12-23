@@ -1,0 +1,24 @@
+; states without next: by BTOR2 they are inputs, open again in every step
+;
+; once is 0 in the first step and anything after it, so it is 5 after a step;
+; often is anything in every step, and last is what often was a step before, so
+; it is 3 where often is 4. A checker that keeps the values of once and often
+; finds neither, and may even prove that there is none.
+1 sort bitvec 1
+2 sort bitvec 8
+10 constd 2 0
+11 constd 2 3
+12 constd 2 4
+13 constd 2 5
+20 state 2 once
+21 init 2 20 10
+22 state 2 often
+23 state 2 last
+24 init 2 23 10
+25 next 2 23 22
+30 eq 1 20 13
+31 eq 1 23 11
+32 eq 1 22 12
+33 and 1 31 32
+40 bad 30 once-is-5
+41 bad 33 last-is-3-and-often-is-4

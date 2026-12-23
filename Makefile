@@ -851,8 +851,23 @@ example: bitr selfie rotor
 # The switches of the words: on two models of one operator each, a product and a sum of open bytes, bitr
 # enumerates the same bad inputs with and without fold, hash, and cancel, as many as the reference counts;
 # on a model of a binary it does without hash, and without fold if the loop is asked instead (ask);
-# and bitr without fold runs on mipster, with and without ask
+# and bitr without fold runs on mipster, with and without ask. A state without next is an input, open again in
+# every step: on tests/bitr-open.btor2 each of two bad states is reached after a step only because one is, with
+# and without fork and prove, which must not prove that there is none; and it is not counted over
 words: bitr selfie rotor
+	for b in "40 once-is-5" "41 last-is-3-and-often-is-4"; do \
+	  grep -v "^$$(( 81 - $${b%% *} )) bad" tests/bitr-open.btor2 > bitr-words.btor2; \
+	  for o in "" "-no fork" "-O prove" "-no fork -O prove" "-no loop"; do \
+	    ./bitr bitr-words.btor2 -bmc 10 $$o | grep -q "bad $${b#* } after 2 instructions" || \
+	      { echo "$@: with $$o bitr does not find $${b#* }, which a state without next reaches in the second step"; exit 1; }; \
+	  done; \
+	  echo "$@: $${b#* } is found, with a state that is open in every step"; \
+	done
+	./bitr tests/bitr-open.btor2 -bmc 10 -count -over often 0 8 | grep "has no next and is open in every step" || \
+	  { echo "$@: bitr counts over a state that is open in every step"; exit 1; }
+	(cat tests/bitr-steps.btor2; echo "50 state 2 u"; echo "51 init 2 50 13"; echo "52 eq 1 50 10"; echo "53 bad 52 u-is-0") > bitr-words.btor2; \
+	./bitr bitr-words.btor2 -k 5 | grep "5 instructions executed, bound reached" || \
+	  { echo "$@: the simulator does not run a model with a state without next"; exit 1; }
 	for m in product sum btor2 choice; do \
 	  f=tests/bitr-words-$$m.btor2; \
 	  ./bitr $$f -bmc 4 -all | grep ": bad \|: witness " | sort > bitr-words.txt; \

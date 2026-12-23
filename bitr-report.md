@@ -161,3 +161,11 @@ What an engine that proves could gain, measured on the others before anything is
 **Found on the way.** bitr keeps the value of a state without `next`, which by BTOR2 is an input: 54 of the 161 models have such states, and on two of them the proof, and the bounded answer, depend on it. And the loop calls itself for every split: with `prove` 13 models overflow a stack of 8 MB, 11 of which bitr answers without it. With `prove` 93 of the 161 are answered, about 102 with a larger stack, and without it 107, so it stays off by default.
 
 **Next.** For ck: whether a state without `next` becomes an input, and whether `count_region` becomes a loop. GitHub: Linux and Windows pass on `02f9f23a` and `30a4a49e`; the macOS jobs did not start, since no machine was free.
+
+**Evening: a state without `next` is an input.** ck said go to both.
+
+| step | predicted | outcome |
+| --- | --- | --- |
+| a state without `next` is open in every step, as BTOR2 has it | the same answers on the 161 but for two models, 105 answered, and 31 proved with `prove` | holds, exactly; the same measures on every model without such a state |
+
+On a small model made for it, bitr as it was proved that no bad state is ever reached, and one is after two instructions; that model is in `make words` now. Next, `count_region` as a loop.

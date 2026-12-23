@@ -489,6 +489,7 @@ uint64_t* state_of_declaration(char* symbol);
 uint64_t  bits_of_state(uint64_t* state_nid);
 uint64_t  elements_of_state(uint64_t* state_nid);
 
+uint64_t has_next(uint64_t* state_nid);
 void check_declarations();
 
 uint64_t read_element(uint64_t* state_nid, uint64_t index);
@@ -1000,6 +1001,7 @@ void      ask_remember(uint64_t* a, uint64_t* answer);
 uint64_t* ask(uint64_t* a);
 
 uint64_t sym_bit(uint64_t* line);
+uint64_t state_value(uint64_t* line);
 uint64_t sym_eval(uint64_t* line);
 void     sym_init(uint64_t all_symbolic);
 
@@ -1057,6 +1059,7 @@ uint64_t prove_step(uint64_t steps);
 uint64_t bmc();
 void     print_bmc_statistics();
 
+void     frame_states(uint64_t* states, uint64_t steps);
 void     keep_states(uint64_t* successor, uint64_t* states);
 
 void     save_model(uint64_t* model);
@@ -1275,6 +1278,8 @@ uint64_t path_forks = 1; // switch fork: a path is split where the next value of
                          // without it there is one path, and the model is unrolled
 
 uint64_t path_joins = 1; // switch join, a rule of the bracket: paths that differ only in data are one path
+
+uint64_t* open_slots = (uint64_t*) 0; // per slot: the state has no next, so it is open again in every step
 
 uint64_t forked_paths = 0;
 uint64_t joined_paths = 0;
@@ -2497,6 +2502,19 @@ uint64_t simulate() {
       if (line != UNUSED)
         if (get_op(line) == OP_NEXT)
           apply_next(line);
+
+      nid = nid + 1;
+    }
+
+    nid = 1;
+
+    while (nid <= max_nid) {
+      line = line_of_nid(nid);
+
+      if (line != UNUSED)
+        if (get_op(line) == OP_STATE)
+          // a state without next may have any value in the next step: it stays
+          set_step(line, next_step);
 
       nid = nid + 1;
     }
@@ -5029,6 +5047,21 @@ uint64_t elements_of_state(uint64_t* state_nid) {
     return array_elements(state_nid);
 }
 
+uint64_t has_next(uint64_t* state_nid) {
+  uint64_t i;
+
+  i = 0;
+
+  while (i < number_of_next_lines) {
+    if (get_arg1((uint64_t*) *(next_lines + i)) == state_nid)
+      return 1;
+
+    i = i + 1;
+  }
+
+  return 0;
+}
+
 void check_declarations() {
   uint64_t i;
   uint64_t j;
@@ -5107,6 +5140,13 @@ void check_declarations() {
 
   while (i < number_of_state_lines) {
     state_nid = (uint64_t*) *(state_lines + i);
+
+    if (has_next(state_nid) == 0) {
+      printf("%s: state %s in %s has no next and is open in every step, a count is over the initial state only\n", selfie_name,
+        (char*) get_arg1(state_nid), model_name);
+
+      exit(EXITCODE_BADARGUMENTS);
+    }
 
     if (*(uninitialized_states + get_nid(state_nid))) {
       declared = 0;
@@ -8863,6 +8903,24 @@ uint64_t sym_bit(uint64_t* line) {
   return aig_known(bv_lit((uint64_t*) sym_eval(line), 0));
 }
 
+uint64_t state_value(uint64_t* line) {
+  uint64_t nid;
+
+  // the value of a state in the frame; one that is open again in the frame
+  // is made where it is read first, as an input is
+
+  nid = get_nid(line);
+
+  if (*(sym_states + nid) == 0) {
+    if (is_bitvector(get_sid(line)))
+      *(sym_states + nid) = (uint64_t) bv_fresh(width_of(line));
+    else
+      *(sym_states + nid) = arr_base(line, 1);
+  }
+
+  return *(sym_states + nid);
+}
+
 uint64_t sym_eval(uint64_t* line) {
   uint64_t nid;
   char* op;
@@ -8901,7 +8959,7 @@ uint64_t sym_eval(uint64_t* line) {
     measure_work = measure_work + 1;
 
   if (op == OP_STATE)
-    value = *(sym_states + nid);
+    value = state_value(line);
   else if (op == OP_INPUT)
     value = (uint64_t) bv_fresh(width_of(line));
   else if (is_constant_op(op))
@@ -9389,6 +9447,26 @@ void init_paths() {
       }
 
     nid = nid + 1;
+  }
+
+  // a state without next is an input that may have an initial value
+
+  open_slots = zmalloc(number_of_slots * sizeof(uint64_t));
+
+  i = 0;
+
+  while (i < number_of_slots) {
+    *(open_slots + i) = 1;
+
+    i = i + 1;
+  }
+
+  i = 0;
+
+  while (i < number_of_next_lines) {
+    *(open_slots + *(state_slots + get_nid(get_arg1((uint64_t*) *(next_lines + i))))) = 0;
+
+    i = i + 1;
   }
 
   path_capacity = 64;
@@ -10868,6 +10946,22 @@ void path_successors(uint64_t guard, uint64_t* states) {
 
   keep_states(successor, states);
 
+  if (changed == 0)
+    if (frame_steps == 0) {
+      // a state without next that had one value in the first frame has any in
+      // the second, where a bad state may be reached that was not in the first
+
+      n = 0;
+
+      while (n < number_of_slots) {
+        if (*(open_slots + n))
+          if (*(sym_free + *(slot_nids + n)) == 0)
+            changed = 1;
+
+        n = n + 1;
+      }
+    }
+
   if (forks > 0)
     if (control_known == 0) {
       control_known = 1;
@@ -10964,7 +11058,6 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
   uint64_t gates;
   uint64_t violated;
   uint64_t n;
-  uint64_t i;
 
   frame_steps = steps;
   frame_cases = cases;
@@ -10981,13 +11074,7 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
 
   // the frame of this path
 
-  i = 0;
-
-  while (i < number_of_slots) {
-    *(sym_states + *(slot_nids + i)) = *(states + i);
-
-    i = i + 1;
-  }
+  frame_states(states, steps);
 
   sym_frame = sym_frame + 1;
 
@@ -11131,13 +11218,7 @@ uint64_t any_step(uint64_t steps) {
 
   gates = aig_ands;
 
-  n = 0;
-
-  while (n < number_of_slots) {
-    *(sym_states + *(slot_nids + n)) = *(good_states + n);
-
-    n = n + 1;
-  }
+  frame_states(good_states, steps);
 
   sym_frame = sym_frame + 1;
 
@@ -11752,10 +11833,30 @@ void print_bmc_statistics() {
     printf("%s: %lu CNF files written with prefix %s\n", selfie_name, dimacs_files, dimacs_prefix);
 }
 
+void frame_states(uint64_t* states, uint64_t steps) {
+  uint64_t i;
+
+  // the states of a frame after so many steps: a state without next has the
+  // value given in the first frame only, and is open in the others
+
+  i = 0;
+
+  while (i < number_of_slots) {
+    if (and(steps > 0, *(open_slots + i)))
+      // see state_value
+      *(sym_states + *(slot_nids + i)) = 0;
+    else
+      *(sym_states + *(slot_nids + i)) = *(states + i);
+
+    i = i + 1;
+  }
+}
+
 void keep_states(uint64_t* successor, uint64_t* states) {
   uint64_t i;
 
-  // states without next keep their value
+  // the slot of a state without next keeps what it has, which is read in the
+  // first frame only, see frame_states
 
   i = 0;
 
