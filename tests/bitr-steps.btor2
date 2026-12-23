@@ -1,0 +1,19 @@
+; induction over steps: a counter that goes from 0 to 10 and starts again is never 13
+;
+; From any state it may be: from 11 and from 12 the counter runs into 13, after
+; 2 good steps and after 1. No run is good for 3 steps and then bad, and none
+; reaches 13 in fewer than 3 steps from 0, so none ever does.
+1 sort bitvec 1
+2 sort bitvec 8
+10 constd 2 0
+11 constd 2 1
+12 constd 2 10
+13 constd 2 13
+20 state 2 x
+21 init 2 20 10
+30 eq 1 20 12
+31 add 2 20 11
+32 ite 2 30 10 31
+33 next 2 20 32
+40 eq 1 20 13
+41 bad 40 x-is-13

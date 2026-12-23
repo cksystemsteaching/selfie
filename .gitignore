@@ -97,6 +97,9 @@ bitr.m
 bitr-example-lemma.btor2
 bitr-goals.txt
 !tests/bitr-loop.btor2
+!tests/bitr-steps.btor2
+bitr-prove.txt
+bitr-prove.btor2
 bitr-cut.txt
 bitr-cut.btor2
 tests/bitr-loop.m

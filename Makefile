@@ -972,6 +972,34 @@ goals: bitr selfie rotor
 	  { echo "$@: the world 55, which is in no goal, is at the bound for the reference"; exit 1; }; \
 	echo "$@: $$(grep -c ': goal [0-9]*: ' bitr-goals.txt) goals of $$worlds worlds, as many as are open, and each world printed is at the bound for the reference"
 
+# Induction over steps: tests/bitr-steps.btor2 is a counter that goes from 0 to 10 and starts again, and is bad
+# at 13. With prove bitr says that no bad state is ever reached, after 3 good steps from any state, with a bound
+# of 3 and not with one of 2; with the constraint that the counter is at most 12 after 1. A counter that starts
+# at 11 reaches 13 after 2 steps: with a bound that is too small to see it bitr does not say that it is safe,
+# and with one that is not it finds the bad state. Without prove no bound says so; and prove runs on mipster.
+prove: bitr selfie
+	for o in "-bmc 20" "-bmc 3" "-bmc 20 -no fork" "-bmc 20 -no fork -no carry" "-bmc 20 -no loop" "-bmc 20 -no fold"; do \
+	  ./bitr tests/bitr-steps.btor2 $$o -O prove | grep "from any state none after 3 good ones" || \
+	    { echo "$@: with $$o bitr does not prove by induction over 3 steps that the counter is never 13"; exit 1; }; \
+	done
+	./bitr tests/bitr-steps.btor2 -bmc 2 -O prove > bitr-prove.txt; \
+	grep -q "from any state" bitr-prove.txt && { echo "$@: bitr claims a proof with a bound that is too small for it"; exit 1; }; \
+	grep "bound of 2 instructions reached" bitr-prove.txt
+	./bitr tests/bitr-steps.btor2 -bmc 20 > bitr-prove.txt; \
+	grep -q "from any state" bitr-prove.txt && { echo "$@: bitr proves without being asked to"; exit 1; }; \
+	grep "bound of 20 instructions reached" bitr-prove.txt
+	sed 's/^10 constd 2 0/10 constd 2 11/' tests/bitr-steps.btor2 > bitr-prove.btor2; \
+	./bitr bitr-prove.btor2 -bmc 2 -O prove > bitr-prove.txt; \
+	grep -q "from any state" bitr-prove.txt && { echo "$@: bitr proves a counter safe that reaches 13 from 11"; exit 1; }; \
+	grep "bound of 2 instructions reached" bitr-prove.txt && \
+	./bitr bitr-prove.btor2 -bmc 20 -O prove | grep "bad x-is-13 after 3 instructions" || \
+	  { echo "$@: with prove bitr does not find the bad state of a counter from 11"; exit 1; }
+	(cat tests/bitr-steps.btor2; echo "50 ulte 1 20 12"; echo "51 constraint 50") > bitr-prove.btor2; \
+	./bitr bitr-prove.btor2 -bmc 20 -O prove | grep "from any state none after 1 good ones" || \
+	  { echo "$@: the constraint is not used from any state"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-steps.btor2 -bmc 20 -O prove | grep "from any state none after 3 good ones" || \
+	  { echo "$@: bitr on mipster does not prove that the counter is never 13"; exit 1; }
+
 # A cut: tests/bitr-loop.btor2 is a loop that is passed up to 2^32 times, so that no bound decides it. With
 # its lemma and a cut at the head of the loop, bitr goes on from any state that the lemma allows, finds the
 # lemma kept by a pass and no bad state, and says that none is reached however often the loop is passed. A
@@ -1082,6 +1110,7 @@ measure: bitr selfie rotor
 	check tests/bitr-example.btor2 -bmc 4 -count -over x 0 8 && \
 	check tests/bitr-example.btor2 -bmc 4 -count -over x 0 8 -no loop && \
 	check -sat examples/entropy/pigeonhole-7-6.cnf && \
+	check tests/bitr-steps.btor2 -bmc 20 -O prove -no fork && \
 	check $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000
 
 # The map, not a check: what every switch does to the three numbers of a run, regions, work, and kept, on the
@@ -1204,7 +1233,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals cut cut-binary measure map yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals prove cut cut-binary measure map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1221,6 +1250,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) words
 	$(MAKE) example
 	$(MAKE) goals
+	$(MAKE) prove
 	$(MAKE) cut
 	$(MAKE) cut-binary
 	$(MAKE) measure

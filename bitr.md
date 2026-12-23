@@ -290,6 +290,7 @@ What is known elsewhere, by the rule it is a use of: what it splits on or takes 
 | bijection | symmetry breaking, caching of components | a region that corresponds to one that is decided | no |
 | bijection | reversible computing | the step, forward and backward | proven for RISC-R (`make identity`), not used to count |
 | bijection, as a bound | induction over a loop, with an invariant | the states that a lemma allows at the head of the loop, which are more than a run reaches | `-cut`, for loops that write the same words in every pass |
+| bijection, as a bound | k-induction | the states after k good steps from any state, which are more than a run reaches | `prove` |
 | bijection, as a bound | abstract interpretation | a map that is not one to one gives hi and not lo | no |
 
 ## The measure

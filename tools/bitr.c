@@ -1050,6 +1050,10 @@ void      print_path_count();
 void     path_successors(uint64_t guard, uint64_t* states);
 uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* cases);
 
+void     any_start();
+uint64_t any_step(uint64_t steps);
+uint64_t prove_step(uint64_t steps);
+
 uint64_t bmc();
 void     print_bmc_statistics();
 
@@ -1104,6 +1108,12 @@ uint64_t* path_controls = (uint64_t*) 0; // per path: where it is, the value of 
 
 uint64_t path_waits = 0; // switch wait, a rule of the estimate: a path waits for the paths behind it
 uint64_t waiting    = 0; // the path that is added to the next frame waited
+
+uint64_t path_proves  = 0; // switch prove, off by default: induction over steps, asked next to the paths
+uint64_t proven_steps = 0; // the number of good steps after which no bad state is reached from any state, 0 if not known
+
+uint64_t  good_guard  = 0;             // the runs from any state: true in the worlds in which all steps were good
+uint64_t* good_states = (uint64_t*) 0; // and the state after them, per slot
 
 uint64_t control_known = 0; // a state has forked
 uint64_t control_slot  = 0; // the slot of the first state that forked: where a path is
@@ -6425,6 +6435,10 @@ void print_measures() {
   if (checking_bmc)
     kept = kept + 2 * aig_ands + bv_words + 6 * arr_count + max_paths * number_of_slots;
 
+  if (good_states != (uint64_t*) 0)
+    // the state of the runs from any state
+    kept = kept + number_of_slots;
+
   printf("%s: measure: %lu regions, %lu work, %lu kept\n", selfie_name, measure_regions, measure_work + characters_read, kept);
 }
 
@@ -11079,6 +11093,118 @@ uint64_t path_step(uint64_t guard, uint64_t* states, uint64_t steps, uint64_t* c
   return n;
 }
 
+void any_start() {
+  uint64_t slot;
+  uint64_t* line;
+
+  // a state of which nothing is known: every bit of it is open, whatever the
+  // initial state is, and it need not be one that a run reaches
+
+  good_guard  = AIG_TRUE;
+  good_states = zmalloc(number_of_slots * sizeof(uint64_t));
+
+  slot = 0;
+
+  while (slot < number_of_slots) {
+    line = line_of_nid(*(slot_nids + slot));
+
+    if (is_bitvector(get_sid(line)))
+      *(good_states + slot) = (uint64_t) bv_fresh(width_of(line));
+    else
+      *(good_states + slot) = arr_base(line, 1);
+
+    slot = slot + 1;
+  }
+}
+
+uint64_t any_step(uint64_t steps) {
+  uint64_t* line;
+  uint64_t* successor;
+  uint64_t gates;
+  uint64_t any;
+  uint64_t n;
+
+  // the state after so many good steps from any state: returns 1 if it is bad
+  // in no world, and else takes a step in the worlds in which it is good
+
+  measure_regions = measure_regions + 1;
+
+  gates = aig_ands;
+
+  n = 0;
+
+  while (n < number_of_slots) {
+    *(sym_states + *(slot_nids + n)) = *(good_states + n);
+
+    n = n + 1;
+  }
+
+  sym_frame = sym_frame + 1;
+
+  any = AIG_FALSE;
+
+  n = 0;
+
+  while (n < number_of_property_lines) {
+    line = (uint64_t*) *(property_lines + n);
+
+    if (get_op(line) == OP_CONSTRAINT)
+      good_guard = aig_and(good_guard, sym_bit(get_arg1(line)));
+    else if (get_op(line) == OP_BAD)
+      any = aig_or(any, sym_bit(get_arg1(line)));
+
+    n = n + 1;
+  }
+
+  if (steps > 0)
+    if (not(aig_solve(aig_and(good_guard, any)))) {
+      measure_work = measure_work + aig_ands - gates;
+
+      return 1;
+    }
+
+  good_guard = aig_and(good_guard, aig_not(any));
+
+  successor = zmalloc(number_of_slots * sizeof(uint64_t));
+
+  n = 0;
+
+  while (n < number_of_next_lines) {
+    line = (uint64_t*) *(next_lines + n);
+
+    *(successor + *(state_slots + get_nid(get_arg1(line)))) = sym_eval(get_arg2(line));
+
+    n = n + 1;
+  }
+
+  keep_states(successor, good_states);
+
+  good_states = successor;
+
+  measure_work = measure_work + aig_ands - gates;
+
+  return 0;
+}
+
+uint64_t prove_step(uint64_t steps) {
+  // the corollary of induction over steps, see bitr.md: the paths have reached
+  // no bad state after fewer than so many steps; if from any state, reachable
+  // or not, none is reached after so many good steps either, none ever is
+
+  if (steps == 1) {
+    any_start();
+
+    any_step(0);
+  }
+
+  if (any_step(steps)) {
+    proven_steps = steps;
+
+    return 1;
+  } else
+    return 0;
+}
+
 uint64_t bmc() {
   uint64_t p;
   uint64_t found;
@@ -11243,6 +11369,18 @@ uint64_t bmc() {
       join_paths();
 
     round = round + 1;
+
+    if (path_proves)
+      if (found == 0)
+        // a path at the bound was not looked at in this round
+        if (bound_paths == 0)
+          if (number_of_next_paths > 0)
+            if (prove_step(round)) {
+              printf("%s: no bad state is reached after any number of instructions: none in the first %lu,\n", selfie_name, round);
+              printf("%s: and from any state none after %lu good ones\n", selfie_name, round);
+
+              return found;
+            }
 
     if (path_forks == 0)
       if (round < max_steps)
@@ -12373,6 +12511,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     solving_by_loop = value;
   else if (string_compare(name, "wait"))
     path_waits = value;
+  else if (string_compare(name, "prove"))
+    path_proves = value;
   else if (string_compare(name, "jump"))
     estimate_jumps = value;
   else if (string_compare(name, "branch"))
@@ -12635,6 +12775,14 @@ uint64_t bitr() {
     else
       carrying = 1;
   }
+
+  if (path_proves)
+    if (or(or(path_waits, cut_name != (char*) 0), or(counting_paths, number_of_overs + number_of_fixed + number_of_zeros > 0))) {
+      // the paths must be in step, and any state must be any state
+      printf("%s: prove is not used with wait, a cut, a count, or declared states\n", selfie_name);
+
+      return EXITCODE_BADARGUMENTS;
+    }
 
   if (counting_paths) {
     // counting by the model checker needs the model checker and what to count over

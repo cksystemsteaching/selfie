@@ -150,3 +150,14 @@ ck chose the order: memory first, then an engine that proves, then the cost of a
 ## 2026-12-23
 
 What an engine that proves could gain, measured on the others before anything is built: of the 101 safe models rIC3's IC3 proves 71 in 60 s, k-induction, rIC3's or Pono's, 38. ck chose k-induction first. Without rIC3's simplifications, which bitr does not have, its k-induction proves 32, and 29 of these with at most three steps, `mod3` among them in 1.2 s, which bitr does not even answer to bound 50 in a minute. The statement for `bitr.md` and the prediction are with ck. On the way a repair of a count: `remembered_words` is carried from question to question with `carry`, and no longer goes below zero; the same regions and work on all 161 models.
+
+**Afternoon: bitr proves.** ck said go to the statement and the prediction (`a577ab45`).
+
+| step | predicted | outcome |
+| --- | --- | --- |
+| models rewritten to start in any state, today's bitr, k at most 3 | at least 24 of the 29 that rIC3 proves | holds: 28, at the same k; none of the 40 bad models proved |
+| `prove`, induction over steps, off by default | at least 28 of the 101 safe models proved in 60 s, `mod3` among them; no bad model called safe; without it nothing changes | holds: 33 proved, 31 of them as BTOR2 means the model; `mod3` in 15.9 s; no bad one; the same answers and measures on the 107 answered without it |
+
+**Found on the way.** bitr keeps the value of a state without `next`, which by BTOR2 is an input: 54 of the 161 models have such states, and on two of them the proof, and the bounded answer, depend on it. And the loop calls itself for every split: with `prove` 13 models overflow a stack of 8 MB, 11 of which bitr answers without it. With `prove` 93 of the 161 are answered, about 102 with a larger stack, and without it 107, so it stays off by default.
+
+**Next.** For ck: whether a state without `next` becomes an input, and whether `count_region` becomes a loop. GitHub: Linux and Windows pass on `02f9f23a` and `30a4a49e`; the macOS jobs did not start, since no machine was free.
