@@ -184,4 +184,6 @@ With `prove` bitr now answers 100 of the 161, 31 of them with a proof, and 105 w
 
 With `prove` bitr now answers as many models as without it, 28 of them with a proof, in 1.8 times the time.
 
-**Next.** For ck: what doubles the memory of the two models, or what ck chose as third, the cost of a conflict over three orders.
+**The memory of the two models.** Measured in a copy, nothing changed: while `prove` asks, a step adds the gates of both checks, so the tables of the run no longer fit when they are made for the bound at once, and double instead. A higher limit does not bring the two models back. GitHub: Linux and Windows pass on `6ee45eeb`; the macOS jobs got no machine.
+
+**Next.** What ck chose as third, the cost of a conflict over three orders.
