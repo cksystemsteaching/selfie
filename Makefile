@@ -992,6 +992,8 @@ goals: bitr selfie rotor
 # of 3 and not with one of 2; with the constraint that the counter is at most 12 after 1. A counter that starts
 # at 11 reaches 13 after 2 steps: with a bound that is too small to see it bitr does not say that it is safe,
 # and with one that is not it finds the bad state. Without prove no bound says so; and prove runs on mipster.
+# On tests/bitr-hard.btor2, which says that multiplication distributes, the question from any state is too hard:
+# it is given up, which is not a proof, and the bounded check goes on, to the bound or to a bad state.
 prove: bitr selfie
 	for o in "-bmc 20" "-bmc 3" "-bmc 20 -no fork" "-bmc 20 -no fork -no carry" "-bmc 20 -no loop" "-bmc 20 -no fold"; do \
 	  ./bitr tests/bitr-steps.btor2 $$o -O prove | grep "from any state none after 3 good ones" || \
@@ -1014,6 +1016,15 @@ prove: bitr selfie
 	  { echo "$@: the constraint is not used from any state"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-steps.btor2 -bmc 20 -O prove | grep "from any state none after 3 good ones" || \
 	  { echo "$@: bitr on mipster does not prove that the counter is never 13"; exit 1; }
+	for o in "-bmc 20" "-bmc 20 -no fork" "-bmc 20 -no fork -no carry"; do \
+	  ./bitr tests/bitr-hard.btor2 $$o -O prove > bitr-prove.txt; \
+	  grep -q "from any state none" bitr-prove.txt && { echo "$@: with $$o bitr claims a proof that it gave up"; exit 1; }; \
+	  grep "question from any state is given up at 1 steps" bitr-prove.txt && grep "bound of 20 instructions reached" bitr-prove.txt || \
+	    { echo "$@: with $$o bitr does not give up a question from any state that is too hard"; exit 1; }; \
+	done
+	(cat tests/bitr-hard.btor2; echo "50 constd 2 13"; echo "51 eq 1 24 50"; echo "52 bad 51 z-is-13") > bitr-prove.btor2; \
+	./bitr bitr-prove.btor2 -bmc 20 -no fork -O prove | grep "bad z-is-13 after 6 instructions" || \
+	  { echo "$@: the bounded check does not go on where a question from any state is given up"; exit 1; }
 
 # A cut: tests/bitr-loop.btor2 is a loop that is passed up to 2^32 times, so that no bound decides it. With
 # its lemma and a cut at the head of the loop, bitr goes on from any state that the lemma allows, finds the

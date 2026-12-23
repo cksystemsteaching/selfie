@@ -176,4 +176,12 @@ On a small model made for it, bitr as it was proved that no bad state is ever re
 
 With `prove` bitr now answers 100 of the 161, 31 of them with a proof, and 105 without it.
 
-**Next.** What ck chose as third, the cost of a conflict over three orders; and, open, how `prove` shares its time with the bounded check.
+**Late evening: a budget for `prove`.** ck said go. Counted on the 161 first: a share of the work of the bounded check gives nothing that a constant does not, so the questions from any state have 100 million units of work in all.
+
+| step | predicted | outcome |
+| --- | --- | --- |
+| a budget of 100 million for the questions from any state | at least 105 of the 161 answered, at least 27 proved, the nine models lost to `prove` answered again; without `prove` nothing changes | 105 answered and 28 proved, instead of 100 and 31; seven of the nine answered again, two run out of 6 GB instead; nothing changes without it |
+
+With `prove` bitr now answers as many models as without it, 28 of them with a proof, in 1.8 times the time.
+
+**Next.** For ck: what doubles the memory of the two models, or what ck chose as third, the cost of a conflict over three orders.

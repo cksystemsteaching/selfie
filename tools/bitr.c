@@ -895,6 +895,9 @@ uint64_t empty_since_restart = 0;  // regions found empty since the loop began a
 uint64_t restart_limit       = 512; // and how many of them make it begin again
 uint64_t first_restart_limit = 512; // the first time
 
+uint64_t question_limit    = 0; // of clauses looked at by a question that may be given up, 0 if it may not
+uint64_t question_gave_up  = 0; // the question was given up: that it found no world says nothing
+
 // -----------------------------------------------------------------
 // ------------------------------ CNF ------------------------------
 // -----------------------------------------------------------------
@@ -1130,6 +1133,10 @@ uint64_t path_waits = 0; // switch wait, a rule of the estimate: a path waits fo
 uint64_t waiting    = 0; // the path that is added to the next frame waited
 
 uint64_t path_proves  = 0; // switch prove, off by default: induction over steps, asked next to the paths
+uint64_t proving_work = 0; // of the questions from any state so far
+
+uint64_t PROVE_WORK = 100000000; // and how much of it a run spends on them in all, see bitr-notebook.md
+
 uint64_t proven_steps = 0; // the number of good steps after which no bad state is reached from any state, 0 if not known
 
 uint64_t  good_guard  = 0;             // the runs from any state: true in the worlds in which all steps were good
@@ -6210,6 +6217,25 @@ void leave_region() {
   unassign_to(*(region_marks + region_depth));
 }
 
+uint64_t give_up_question() {
+  // a question that may be given up and has looked at as many clauses as it
+  // may gives up its open regions, as if the loop were to begin again
+
+  if (question_limit == 0)
+    return 0;
+
+  if (clauses_visited <= question_limit)
+    return 0;
+
+  question_gave_up = 1;
+
+  restarting = 1;
+
+  jumping = 0;
+
+  return 1;
+}
+
 uint64_t bracket_region() {
   uint64_t outcome;
   uint64_t literal;
@@ -6237,6 +6263,11 @@ uint64_t bracket_region() {
 
     if (bracket_learns)
       learn(bracket_clause);
+
+    if (trail_level > 0)
+      // else the region of all worlds is empty, which is the answer
+      if (give_up_question())
+        return REGION_DONE;
 
     if (estimate_branches)
       if (asking_whether)
@@ -6302,6 +6333,9 @@ uint64_t bracket_region() {
   }
 
   undecided_regions = undecided_regions + 1;
+
+  if (give_up_question())
+    return REGION_DONE;
 
   literal = estimate();
 
@@ -6651,7 +6685,12 @@ uint64_t solve() {
     }
   }
 
+  question_gave_up = 0;
+
   count_region();
+
+  if (question_gave_up)
+    restarting = 0;
 
   while (restarting) {
     // the loop begins again in the region of all worlds, and so does the
@@ -6690,8 +6729,12 @@ uint64_t solve() {
       bracket_from = carry_new;
 
     count_region();
+
+    if (question_gave_up)
+      restarting = 0;
   }
 
+  // 0 as well if the question was given up
   return found_regions > 0;
 }
 
@@ -11279,10 +11322,12 @@ uint64_t any_step(uint64_t steps) {
   uint64_t* successor;
   uint64_t gates;
   uint64_t any;
+  uint64_t found;
   uint64_t n;
 
   // the state after so many good steps from any state: returns 1 if it is bad
-  // in no world, and else takes a step in the worlds in which it is good
+  // in no world, and else takes a step in the worlds in which it is good; a
+  // question that takes more than is left of the work for them is given up
 
   measure_regions = measure_regions + 1;
 
@@ -11307,12 +11352,26 @@ uint64_t any_step(uint64_t steps) {
     n = n + 1;
   }
 
-  if (steps > 0)
-    if (not(aig_solve(aig_and(good_guard, any)))) {
+  if (steps > 0) {
+    question_limit   = PROVE_WORK - proving_work;
+    question_gave_up = 0;
+
+    found = aig_solve(aig_and(good_guard, any));
+
+    question_limit = 0;
+
+    if (question_gave_up) {
+      measure_work = measure_work + aig_ands - gates;
+
+      return 0;
+    }
+
+    if (found == 0) {
       measure_work = measure_work + aig_ands - gates;
 
       return 1;
     }
+  }
 
   good_guard = aig_and(good_guard, aig_not(any));
 
@@ -11338,9 +11397,14 @@ uint64_t any_step(uint64_t steps) {
 }
 
 uint64_t prove_step(uint64_t steps) {
+  uint64_t work;
+  uint64_t proven;
+
   // the corollary of induction over steps, see bitr.md: the paths have reached
   // no bad state after fewer than so many steps; if from any state, reachable
   // or not, none is reached after so many good steps either, none ever is
+
+  work = measure_work;
 
   if (steps == 1) {
     any_start();
@@ -11348,12 +11412,20 @@ uint64_t prove_step(uint64_t steps) {
     any_step(0);
   }
 
-  if (any_step(steps)) {
-    proven_steps = steps;
+  proven = any_step(steps);
 
-    return 1;
-  } else
-    return 0;
+  proving_work = proving_work + measure_work - work;
+
+  if (question_gave_up)
+    // no further question: the bounded check goes on alone
+    proving_work = PROVE_WORK;
+
+  if (proven)
+    proven_steps = steps;
+  else if (proving_work >= PROVE_WORK)
+    printf("%s: no proof: the question from any state is given up at %lu steps, the bounded check goes on alone\n", selfie_name, steps);
+
+  return proven;
 }
 
 uint64_t bmc() {
@@ -11526,12 +11598,13 @@ uint64_t bmc() {
         // a path at the bound was not looked at in this round
         if (bound_paths == 0)
           if (number_of_next_paths > 0)
-            if (prove_step(round)) {
-              printf("%s: no bad state is reached after any number of instructions: none in the first %lu,\n", selfie_name, round);
-              printf("%s: and from any state none after %lu good ones\n", selfie_name, round);
+            if (proving_work < PROVE_WORK)
+              if (prove_step(round)) {
+                printf("%s: no bad state is reached after any number of instructions: none in the first %lu,\n", selfie_name, round);
+                printf("%s: and from any state none after %lu good ones\n", selfie_name, round);
 
-              return found;
-            }
+                return found;
+              }
 
     if (path_forks == 0)
       if (round < max_steps)

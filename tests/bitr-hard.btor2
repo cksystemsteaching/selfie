@@ -1,0 +1,30 @@
+; a budget for induction over steps: x * (y + z) is x * y + x * z
+;
+; That holds in any state, so the induction closes after 1 good step, but to
+; see it the loop would have to look at too many products. From 1, 2, and 3 the
+; words are constants, and the bounded check is evaluation. So the question
+; from any state is given up, which is no proof, and the bound is reached.
+1 sort bitvec 1
+2 sort bitvec 16
+10 constd 2 1
+11 constd 2 2
+12 constd 2 3
+20 state 2 x
+21 init 2 20 10
+22 state 2 y
+23 init 2 22 11
+24 state 2 z
+25 init 2 24 12
+30 add 2 20 24
+31 next 2 20 30
+32 add 2 22 20
+33 next 2 22 32
+34 add 2 24 11
+35 next 2 24 34
+40 add 2 22 24
+41 mul 2 20 40
+42 mul 2 20 22
+43 mul 2 20 24
+44 add 2 42 43
+45 neq 1 41 44
+46 bad 45 distributes-not
