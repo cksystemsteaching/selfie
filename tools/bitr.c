@@ -6498,6 +6498,7 @@ uint64_t solve() {
   uint64_t remembered;
   uint64_t limit;
   uint64_t learned_before;
+  uint64_t words;
 
   // the loop on the formula: returns 1 if a world was found, with the first
   // one in model_values, and 0 if there is none
@@ -6506,6 +6507,7 @@ uint64_t solve() {
   remembered     = remembered_clauses;
   limit          = reduce_limit;
   learned_before = learned_clauses;
+  words          = remembered_words;
 
   reset_loop();
 
@@ -6519,6 +6521,7 @@ uint64_t solve() {
 
     if (carry_question > 0) {
       remembered_clauses = remembered;
+      remembered_words   = words;
       reduce_limit       = limit;
       learned_clauses    = learned_before;
     }

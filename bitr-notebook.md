@@ -1031,6 +1031,8 @@ Rotor's models of selfie's 18 examples (`results/sw-scoreboard.txt`, bound 1,000
 
 **`remembered_words` below zero: a count not carried.** With `carry`, `solve` carries `remembered_clauses` from the question before, but `reset_loop` set `remembered_words` to 0 for every question, and `forget`, which looks at the clauses learned in all questions, took off words that were counted before the reset. Predicted: carried as well, it never goes below zero, the same regions and work everywhere, and kept, which counts the largest formula with what is remembered, grows or stays. Cheapest refutation: the change, `make reversible`, and the 161 side by side. Stop: other regions anywhere.
 
+**Held.** `make reversible` passes; the 161 side by side (`results/words-wide.txt`): the same answers, regions, and work on every model, and kept larger on 79 of the 107 answered and smaller on none, on `elevator.3` 4.9 million words instead of 1.2. So kept, as printed before, left out what earlier questions remembered.
+
 ## Tried and taken out
 
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.
