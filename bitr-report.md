@@ -168,4 +168,12 @@ What an engine that proves could gain, measured on the others before anything is
 | --- | --- | --- |
 | a state without `next` is open in every step, as BTOR2 has it | the same answers on the 161 but for two models, 105 answered, and 31 proved with `prove` | holds, exactly; the same measures on every model without such a state |
 
-On a small model made for it, bitr as it was proved that no bad state is ever reached, and one is after two instructions; that model is in `make words` now. Next, `count_region` as a loop.
+On a small model made for it, bitr as it was proved that no bad state is ever reached, and one is after two instructions; that model is in `make words` now.
+
+| step | predicted | outcome |
+| --- | --- | --- |
+| `count_region` as a loop and not a recursion | the same traces, regions, work, and kept; at most 1.02 of the time; with `prove` no crash and at least 9 of the 13 answered | holds: the same, 0.990 of the time, no crash, 9 answered |
+
+With `prove` bitr now answers 100 of the 161, 31 of them with a proof, and 105 without it.
+
+**Next.** What ck chose as third, the cost of a conflict over three orders; and, open, how `prove` shares its time with the bounded check.

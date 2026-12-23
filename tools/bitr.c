@@ -658,7 +658,11 @@ void trace(char* event, uint64_t literal, uint64_t clause);
 
 uint64_t is_answered();
 
-void count_region();
+void     enter_region();
+void     leave_region();
+uint64_t bracket_region();
+uint64_t resume_region();
+void     count_region();
 
 void clear_ledger(uint64_t* ledger);
 
@@ -729,6 +733,19 @@ uint64_t jumping      = 0; // the loop is on its way back to a region of a lower
 uint64_t jump_level   = 0; // the level of that region, at most
 uint64_t jumps        = 0; // times it jumped
 uint64_t region_depth = 0; // number of splits on the way to the region
+
+uint64_t REGION_DONE  = 0; // the region is disposed of
+uint64_t REGION_SPLIT = 1; // a half of it is on the trail and is next
+uint64_t REGION_AGAIN = 2; // the region is next, again
+
+// the open regions, a row per split on the way to the region at hand
+
+uint64_t  region_capacity = 0;
+uint64_t* region_marks    = (uint64_t*) 0; // size of the trail before the region was bracketed
+uint64_t* region_splits   = (uint64_t*) 0; // and after
+uint64_t* region_clauses  = (uint64_t*) 0; // the clauses it knows: what is learned from here on is new to it
+uint64_t* region_literals = (uint64_t*) 0; // the literal supposed in its first half, and not in its second
+uint64_t* region_halves   = (uint64_t*) 0; // which half is looked at, 1 or 2
 
 uint64_t* model_values = (uint64_t*) 0; // per variable: its value in the first world found
 
@@ -6163,181 +6180,234 @@ uint64_t is_answered() {
     return 0;
 }
 
-void count_region() {
-  uint64_t mark;
-  uint64_t split;
-  uint64_t first_new;
-  uint64_t outcome;
-  uint64_t literal;
-  uint64_t variable;
-  uint64_t again;
+void enter_region() {
+  uint64_t c;
 
-  // brackets the region the trail describes and, if the bracket is
-  // undecided, splits it; leaves the trail as it found it. If the loop
-  // jumps back to this region, the region is bracketed and split again,
-  // with what was learned since.
+  // the region the trail describes is open: a new row of the table of open regions
 
-  mark = trail_size;
+  if (region_depth == region_capacity) {
+    c = 2 * region_capacity + 64;
+
+    region_marks    = grow_words(region_marks, region_capacity, c);
+    region_splits   = grow_words(region_splits, region_capacity, c);
+    region_clauses  = grow_words(region_clauses, region_capacity, c);
+    region_literals = grow_words(region_literals, region_capacity, c);
+    region_halves   = grow_words(region_halves, region_capacity, c);
+
+    region_capacity = c;
+  }
+
+  *(region_marks + region_depth) = trail_size;
 
   region_depth = region_depth + 1;
+}
 
-  again = 1;
-
-  while (again) {
-    again = 0;
-
-    outcome = bracket();
-
-    // the trail of the region as the bracket left it, and the clauses it knows
-    split     = trail_size;
-    first_new = number_of_all_clauses;
-
-    if (outcome == BRACKET_EMPTY) {
-      if (bracket_clause < number_of_clauses)
-        enter(ledger_empty, open_variables());
-      else
-        // empty by a clause that was learned
-        enter(ledger_learn, open_variables());
-
-      trace("e", 0, bracket_clause);
-
-      empty_regions = empty_regions + 1;
-
-      if (bracket_learns)
-        learn(bracket_clause);
-
-      if (estimate_branches)
-        if (asking_whether)
-          if (branch_gave_up == 0)
-            if (clauses_visited > branch_budget) {
-              // a question that is not answered by now is one of those on which
-              // the order does better: it begins again, in order, with nothing learned
-              branch_gave_up = 1;
-              forgetting_all = 1;
-
-              restarting = 1;
-
-              jumping = 0;
-            }
-
-      if (estimate_restarts)
-        if (asking_whether)
-          if (trail_level > 0) {
-            empty_since_restart = empty_since_restart + 1;
-
-            if (empty_since_restart >= restart_limit) {
-              // the open regions are given up, what was learned is kept
-              restarting = 1;
-
-              jumping = 0;
-            }
-          }
-
-      if (jumping)
-        if (region_depth == 1) {
-          // the region of all worlds is empty by what its bracket supposed:
-          // there is no region to jump back to, the loop begins again
-          jumping = 0;
-
-          restarting = 1;
-        }
-    } else if (outcome == BRACKET_FULL) {
-      enter(ledger_full, open_variables());
-
-      found_regions = found_regions + 1;
-
-      trace("f", 0, 0);
-
-      if (model_found == 0) {
-        // the first world found, with the open variables true
-        model_found = 1;
-
-        variable = 0;
-
-        while (variable < number_of_variables) {
-          if (*(literal_values + 2 * variable) == VALUE_FALSE)
-            *(model_values + variable) = VALUE_FALSE;
-          else
-            *(model_values + variable) = VALUE_TRUE;
-
-          variable = variable + 1;
-        }
-      }
-    } else {
-      undecided_regions = undecided_regions + 1;
-
-      literal = estimate();
-
-      trace("s", literal, 0);
-
-      suppose_literal(literal);
-
-      bracket_from = number_of_all_clauses;
-
-      count_region();
-
-      unassign_to(split);
-
-      if (restarting == 0) {
-        if (jumping) {
-          if (trail_level <= jump_level)
-            // the jump ends here: this region again
-            again = 1;
-          else if (region_depth == 1) {
-            // no region to jump back to: the level is one of this bracket's
-            // own suppositions, so the loop begins again instead
-            jumping = 0;
-
-            restarting = 1;
-          }
-        } else if (is_answered()) {
-          // the other half is not looked at
-          enter(ledger_open, open_variables() - 1);
-
-          trace("o", 0, 0);
-        } else {
-          // the other half: the literal is false, and what was learned in
-          // the first half may say more about it
-          suppose_literal(negation(literal));
-
-          bracket_from = first_new;
-
-          count_region();
-
-          unassign_to(split);
-
-          if (restarting == 0)
-            if (jumping) {
-              if (trail_level <= jump_level)
-                again = 1;
-              else if (region_depth == 1) {
-                jumping = 0;
-
-                restarting = 1;
-              }
-            }
-        }
-      }
-
-      if (again) {
-        // what was learned since this region was bracketed is new to it
-        jumping = 0;
-
-        jumps = jumps + 1;
-
-        bracket_from = first_new;
-
-        if (trace_name != (char*) 0)
-          // j for a jump back to the region so many splits deep, which
-          // follows again: what the trace said of it since is void
-          dprintf(trace_fd, "j %lu\n", region_depth);
-      }
-    }
-  }
+void leave_region() {
+  // the region is disposed of: the trail is as it was before it
 
   region_depth = region_depth - 1;
 
-  unassign_to(mark);
+  unassign_to(*(region_marks + region_depth));
+}
+
+uint64_t bracket_region() {
+  uint64_t outcome;
+  uint64_t literal;
+  uint64_t variable;
+
+  // brackets the region and, if the bracket is undecided, splits it: returns
+  // REGION_SPLIT with the first half on the trail, or REGION_DONE
+
+  outcome = bracket();
+
+  // the trail of the region as the bracket left it, and the clauses it knows
+  *(region_splits + region_depth - 1)  = trail_size;
+  *(region_clauses + region_depth - 1) = number_of_all_clauses;
+
+  if (outcome == BRACKET_EMPTY) {
+    if (bracket_clause < number_of_clauses)
+      enter(ledger_empty, open_variables());
+    else
+      // empty by a clause that was learned
+      enter(ledger_learn, open_variables());
+
+    trace("e", 0, bracket_clause);
+
+    empty_regions = empty_regions + 1;
+
+    if (bracket_learns)
+      learn(bracket_clause);
+
+    if (estimate_branches)
+      if (asking_whether)
+        if (branch_gave_up == 0)
+          if (clauses_visited > branch_budget) {
+            // a question that is not answered by now is one of those on which
+            // the order does better: it begins again, in order, with nothing learned
+            branch_gave_up = 1;
+            forgetting_all = 1;
+
+            restarting = 1;
+
+            jumping = 0;
+          }
+
+    if (estimate_restarts)
+      if (asking_whether)
+        if (trail_level > 0) {
+          empty_since_restart = empty_since_restart + 1;
+
+          if (empty_since_restart >= restart_limit) {
+            // the open regions are given up, what was learned is kept
+            restarting = 1;
+
+            jumping = 0;
+          }
+        }
+
+    if (jumping)
+      if (region_depth == 1) {
+        // the region of all worlds is empty by what its bracket supposed:
+        // there is no region to jump back to, the loop begins again
+        jumping = 0;
+
+        restarting = 1;
+      }
+
+    return REGION_DONE;
+  } else if (outcome == BRACKET_FULL) {
+    enter(ledger_full, open_variables());
+
+    found_regions = found_regions + 1;
+
+    trace("f", 0, 0);
+
+    if (model_found == 0) {
+      // the first world found, with the open variables true
+      model_found = 1;
+
+      variable = 0;
+
+      while (variable < number_of_variables) {
+        if (*(literal_values + 2 * variable) == VALUE_FALSE)
+          *(model_values + variable) = VALUE_FALSE;
+        else
+          *(model_values + variable) = VALUE_TRUE;
+
+        variable = variable + 1;
+      }
+    }
+
+    return REGION_DONE;
+  }
+
+  undecided_regions = undecided_regions + 1;
+
+  literal = estimate();
+
+  trace("s", literal, 0);
+
+  suppose_literal(literal);
+
+  bracket_from = number_of_all_clauses;
+
+  *(region_literals + region_depth - 1) = literal;
+  *(region_halves + region_depth - 1)   = 1;
+
+  return REGION_SPLIT;
+}
+
+uint64_t resume_region() {
+  uint64_t region;
+
+  // a half of the region was disposed of: returns REGION_SPLIT with the other
+  // half on the trail, REGION_AGAIN if the loop jumped back to this region,
+  // which is then bracketed and split again, with what was learned since, or
+  // REGION_DONE
+
+  region = region_depth - 1;
+
+  unassign_to(*(region_splits + region));
+
+  if (restarting)
+    return REGION_DONE;
+
+  if (jumping) {
+    if (trail_level <= jump_level) {
+      // the jump ends here; what was learned since this region was bracketed
+      // is new to it
+      jumping = 0;
+
+      jumps = jumps + 1;
+
+      bracket_from = *(region_clauses + region);
+
+      if (trace_name != (char*) 0)
+        // j for a jump back to the region so many splits deep, which
+        // follows again: what the trace said of it since is void
+        dprintf(trace_fd, "j %lu\n", region_depth);
+
+      return REGION_AGAIN;
+    } else if (region_depth == 1) {
+      // no region to jump back to: the level is one of this bracket's
+      // own suppositions, so the loop begins again instead
+      jumping = 0;
+
+      restarting = 1;
+    }
+
+    return REGION_DONE;
+  }
+
+  if (*(region_halves + region) == 2)
+    return REGION_DONE;
+
+  if (is_answered()) {
+    // the other half is not looked at
+    enter(ledger_open, open_variables() - 1);
+
+    trace("o", 0, 0);
+
+    return REGION_DONE;
+  }
+
+  // the other half: the literal is false, and what was learned in the first
+  // half may say more about it
+
+  suppose_literal(negation(*(region_literals + region)));
+
+  bracket_from = *(region_clauses + region);
+
+  *(region_halves + region) = 2;
+
+  return REGION_SPLIT;
+}
+
+void count_region() {
+  uint64_t next;
+
+  // count of bitr.md, for the region the trail describes: brackets it and, if
+  // the bracket is undecided, splits it and does the same with the halves;
+  // leaves the trail as it found it. The regions that are split and not yet
+  // disposed of are a table and not calls of this procedure, since there are
+  // as many as variables were split on, and a stack is small
+
+  enter_region();
+
+  next = REGION_AGAIN;
+
+  while (region_depth > 0) {
+    if (next == REGION_DONE)
+      // a half of the region at hand was disposed of
+      next = resume_region();
+    else
+      next = bracket_region();
+
+    if (next == REGION_SPLIT)
+      enter_region();
+    else if (next == REGION_DONE)
+      leave_region();
+  }
 }
 
 void clear_ledger(uint64_t* ledger) {
