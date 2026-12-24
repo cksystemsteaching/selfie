@@ -186,4 +186,8 @@ With `prove` bitr now answers as many models as without it, 28 of them with a pr
 
 **The memory of the two models.** Measured in a copy, nothing changed: while `prove` asks, a step adds the gates of both checks, so the tables of the run no longer fit when they are made for the bound at once, and double instead. A higher limit does not bring the two models back. GitHub: Linux and Windows pass on `6ee45eeb`; the macOS jobs got no machine.
 
-**Next.** What ck chose as third, the cost of a conflict over three orders.
+**The cost of a conflict.** What ck chose as third, measured on 86 slow models over three orders: most of the time is propagation, and 89% of the clauses looked at, by the median, have 2 or 3 literals.
+
+## 2026-12-24
+
+**Short clauses in the watch lists: refuted, and not built.** Predicted, with ck's go: at most 0.8 of the time if clauses of 2 or 3 literals are kept in the watch lists themselves, and nothing is built if a copy needs more than 0.85 of the time per literal implied on 12 models in three orders. It needs 0.88. A look at a clause is cheaper, but a clause of 3 literals is then looked at for each of its three literals and not for two. The code of bitr is unchanged; the notebook has the numbers.
