@@ -191,3 +191,7 @@ With `prove` bitr now answers as many models as without it, 28 of them with a pr
 ## 2026-12-24
 
 **Short clauses in the watch lists: refuted, and not built.** Predicted, with ck's go: at most 0.8 of the time if clauses of 2 or 3 literals are kept in the watch lists themselves, and nothing is built if a copy needs more than 0.85 of the time per literal implied on 12 models in three orders. It needs 0.88. A look at a clause is cheaper, but a clause of 3 literals is then looked at for each of its three literals and not for two. The code of bitr is unchanged; the notebook has the numbers.
+
+## 2026-12-26
+
+**IC3, before it is built.** Without its simplifications and refinements rIC3's IC3 still proves 62 of the 101 safe models, most of them within a second; bitr's `prove` proves 28. The statement and the prediction, at least 45 proved by bitr alone, are in the notebook, with ck's go. First a copy, on 15 models.
