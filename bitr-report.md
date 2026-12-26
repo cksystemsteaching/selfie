@@ -194,4 +194,17 @@ With `prove` bitr now answers as many models as without it, 28 of them with a pr
 
 ## 2026-12-26
 
-**IC3, before it is built.** Without its simplifications and refinements rIC3's IC3 still proves 62 of the 101 safe models, most of them within a second; bitr's `prove` proves 28. The statement and the prediction, at least 45 proved by bitr alone, are in the notebook, with ck's go. First a copy, on 15 models.
+**IC3, before it is built.** Without its simplifications and refinements rIC3's IC3 still proves 62 of the 101 safe models, most of them within a second; bitr's `prove` proves 28. The statement and the prediction, at least 45 proved by bitr alone, are in the notebook, with ck's go.
+
+**`frames`: 54 of the 101 safe models proved.** First a copy, which proves all of the 15 models chosen for it, where 10 were asked for. Then the switch, off by default, with its statement in `bitr.md` and its check, `make frames`.
+
+| predicted | held |
+| --- | --- |
+| at least 45 of the 101 safe models proved in 60 s | 54, 39 of them within a second; `prove` has 28, both together 55 |
+| none of the 40 bad models proved | none |
+| without the switch the same answers, regions, and work on all 161 | the same, in 1.015 of the time |
+| another solver confirms the lemmas | btormc, for all 54 |
+
+rIC3 proves 71, or 62 without its simplifications and refinements. The bad states that `frames` finds are found again by the bounded check, which showed a mistake in tables that were kept from one formula to the next, now repaired.
+
+**Next,** for ck to decide: how the bounded check, `prove`, and `frames` share the time.

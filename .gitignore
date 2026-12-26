@@ -103,6 +103,10 @@ bitr-goals.txt
 bitr-words.btor2
 bitr-prove.txt
 bitr-prove.btor2
+bitr-frames.txt
+bitr-frames.btor2
+bitr-frames-proof.btor2
+bitr-frames-less.btor2
 bitr-cut.txt
 bitr-cut.btor2
 tests/bitr-loop.m

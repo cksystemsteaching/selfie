@@ -1026,6 +1026,69 @@ prove: bitr selfie
 	./bitr bitr-prove.btor2 -bmc 20 -no fork -O prove | grep "bad z-is-13 after 6 instructions" || \
 	  { echo "$@: the bounded check does not go on where a question from any state is given up"; exit 1; }
 
+# Lemmas by the number of steps: with frames bitr says of the counter of tests/bitr-steps.btor2 that no bad state
+# is ever reached, with every switch of the words and of the loop turned around, and with -proof writes the lemmas
+# as lines that may follow the model's. They are checked without frames, by the bounded check, on two models made
+# of them: in the first a lemma that no initial state violates, in the second a step from any state in which the
+# lemmas hold, which is not bad, into one in which they do not; neither may have a bad state, and with a lemma
+# less one has. A counter that starts at 11 reaches 13: frames says after how many steps, and the bounded check
+# finds it there; with a bound too small for it nothing is claimed. And frames runs on mipster.
+frames-initially := awk -v kind=0
+frames-step      := awk -v kind=1
+frames-claim     := '\
+	  $$1 == ";" { if ($$3 == "lemmas:") all = $$4; next } \
+	  $$2 == "bad" { bads[++n] = $$3; next } \
+	  $$2 == "init" && kind == 1 { next } \
+	  FNR != NR && FNR == 1 { bit = $$1 } \
+	  { print } \
+	  function line(text) { print ++nid, text; return nid } \
+	  END { \
+	    nid = all; \
+	    fails = line("not " bit " " all); \
+	    if (kind == 0) { line("bad " fails); exit } \
+	    one = line("one " bit); zero = line("zero " bit); \
+	    first = line("state " bit); line("init " bit " " first " " one); line("next " bit " " first " " zero); \
+	    later = line("not " bit " " first); \
+	    line("constraint " line("or " bit " " later " " all)); \
+	    bad = bads[1]; for (i = 2; i <= n; i++) bad = line("or " bit " " bad " " bads[i]); \
+	    line("bad " line("or " bit " " line("and " bit " " first " " bad) " " line("and " bit " " later " " fails))) \
+	  }'
+
+frames: bitr selfie
+	safe="no bad state is reached after any number of instructions"; \
+	for o in "" "-no fork" "-no carry" "-no fold" "-no hash" "-no choice" "-O ask" "-no jump" "-no learn" "-no reduce" "-no watch" "-no propagate" "-no branch" "-no phase" "-no restart" "-O pure"; do \
+	  ./bitr tests/bitr-steps.btor2 -bmc 50 -O frames -proof bitr-frames-proof.btor2 $$o | grep -q "$$safe" || \
+	    { echo "$@: with $$o bitr does not prove by lemmas that the counter is never 13"; exit 1; }; \
+	  $(frames-initially) $(frames-claim) tests/bitr-steps.btor2 bitr-frames-proof.btor2 > bitr-frames.btor2; \
+	  ./bitr bitr-frames.btor2 -bmc 1 | grep -q "bound of 1 instructions reached" || \
+	    { echo "$@: with $$o a lemma does not hold initially"; exit 1; }; \
+	  $(frames-step) $(frames-claim) tests/bitr-steps.btor2 bitr-frames-proof.btor2 > bitr-frames.btor2; \
+	  ./bitr bitr-frames.btor2 -bmc 2 | grep -q "bound of 2 instructions reached" || \
+	    { echo "$@: with $$o the lemmas are not kept by a step, or allow a bad state"; exit 1; }; \
+	  echo "$@: with $${o:-all switches as they are} $$(sed -n 's/^; \(.* lemmas\):.*/\1/p' bitr-frames-proof.btor2), checked"; \
+	done
+	./bitr tests/bitr-steps.btor2 -bmc 50 -O frames -proof bitr-frames-proof.btor2 > /dev/null; \
+	all=$$(sed -n 's/^; .* lemmas: //p' bitr-frames-proof.btor2); \
+	sed "s/^$$all and \([0-9]*\) [0-9]* \([0-9]*\)$$/$$all and \1 \2 \2/" bitr-frames-proof.btor2 > bitr-frames-less.btor2; \
+	$(frames-step) $(frames-claim) tests/bitr-steps.btor2 bitr-frames-less.btor2 > bitr-frames.btor2; \
+	./bitr bitr-frames.btor2 -bmc 2 | grep -q ": bad " || \
+	  { echo "$@: the check of a proof does not see that a lemma is missing"; exit 1; }
+	./bitr tests/bitr-steps.btor2 -bmc 2 -O frames > bitr-frames.txt; \
+	grep -q "any number" bitr-frames.txt && { echo "$@: bitr claims a proof with a bound that is too small for it"; exit 1; }; \
+	grep "bound of 2 instructions reached" bitr-frames.txt
+	sed 's/^10 constd 2 0/10 constd 2 11/' tests/bitr-steps.btor2 > bitr-frames.btor2; \
+	./bitr bitr-frames.btor2 -bmc 2 -O frames | grep "bound of 2 instructions reached" && \
+	for o in "" "-no fork" "-no fold" "-no learn"; do \
+	  ./bitr bitr-frames.btor2 -bmc 20 -O frames $$o > bitr-frames.txt; \
+	  grep "a bad state is reached after 3 instructions, says frames" bitr-frames.txt && grep "bad x-is-13 after 3 instructions" bitr-frames.txt || \
+	    { echo "$@: with $$o bitr does not find the bad state of a counter from 11"; exit 1; }; \
+	done
+	(cat tests/bitr-steps.btor2; echo "50 ulte 1 20 12"; echo "51 constraint 50") > bitr-frames.btor2; \
+	./bitr bitr-frames.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
+	  { echo "$@: the constraint is not used"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-steps.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
+	  { echo "$@: bitr on mipster does not prove that the counter is never 13"; exit 1; }
+
 # A cut: tests/bitr-loop.btor2 is a loop that is passed up to 2^32 times, so that no bound decides it. With
 # its lemma and a cut at the head of the loop, bitr goes on from any state that the lemma allows, finds the
 # lemma kept by a pass and no bad state, and says that none is reached however often the loop is passed. A
@@ -1116,7 +1179,7 @@ cut-binary: bitr selfie rotor
 # The measure of a run is of the run and not of the build: bitr compiled by gcc and by selfie prints the
 # same three numbers, on the running example with and without the loop, on a formula, and on a model of a
 # binary; and on mipster, where every instruction is counted, a unit of work is between 200 and 2000
-# instructions on all four, so that work is time, within a factor of ten, without a clock.
+# instructions on all of them, so that work is time, within a factor of ten, without a clock.
 measure: bitr selfie rotor
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -o bitr.m > /dev/null
 	b=examples/symbolic/division-by-zero-3-35; \
@@ -1137,6 +1200,7 @@ measure: bitr selfie rotor
 	check tests/bitr-example.btor2 -bmc 4 -count -over x 0 8 -no loop && \
 	check -sat examples/entropy/pigeonhole-7-6.cnf && \
 	check tests/bitr-steps.btor2 -bmc 20 -O prove -no fork && \
+	check tests/bitr-steps.btor2 -bmc 20 -O frames && \
 	check $$b-rotorized-riscuonly.btor2 -l $$b.m -bmc 5000
 
 # The map, not a check: what every switch does to the three numbers of a run, regions, work, and kept, on the
@@ -1259,7 +1323,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals prove cut cut-binary measure map yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals prove frames cut cut-binary measure map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1277,6 +1341,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) example
 	$(MAKE) goals
 	$(MAKE) prove
+	$(MAKE) frames
 	$(MAKE) cut
 	$(MAKE) cut-binary
 	$(MAKE) measure
