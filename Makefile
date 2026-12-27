@@ -818,9 +818,9 @@ example: bitr selfie rotor
 	check 73 3 "513 rows" "-no fork -no loop" && \
 	check 42 8 "1157 rows" "-no loop" && \
 	check 42 8 "146 decisions" "-no choice" && \
-	check 42 8 "291 regions, 13331 work, 533 kept" "-no choice" && \
+	check 42 8 "291 regions, 16493 work, 533 kept" "-no choice" && \
 	check 42 8 "146 decisions" "" && \
-	check 42 8 "291 regions, 9474 work, 435 kept" ""
+	check 42 8 "291 regions, 11235 work, 435 kept" ""
 	cp tests/bitr-example.btor2 bitr-example-lemma.btor2; \
 	printf '90 not 1 51\n91 or 1 90 60\n92 constraint 91 at-1-x-is-at-least-128\n' >> bitr-example-lemma.btor2; \
 	./bitr bitr-example-lemma.btor2 -bmc 4 -ledger -over x 0 8 | grep "ledger of paths: 2 bad, 254 halted, 0 constrained, 0 open: all 256 worlds" || \

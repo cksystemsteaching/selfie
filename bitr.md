@@ -235,8 +235,8 @@ Every technique of bitr is a use of one of the three rules and avoids one of the
 | the baseline: unroll, blast, count | 851 | 7 | 1,027 rows | 1,028 | 1,031 | 441,161 | 1,972 |
 | not making bits of what is known (`fold`, `hash`, `cancel`) | 73 | 3 | 513 rows | 515 | 516 | 42,677 | 261 |
 | and not unrolling what is not reached (`fork`) | 42 | 8 | 1,157 rows | 1,159 | 1,162 | 33,383 | 181 |
-| and not looking at every world (`loop`) | 42 | 8 | 146 splits | 905 | 291 | 13,331 | 533 |
-| and no bits for the inside of a choice (`choice`) | 42 | 8 | 146 splits | 590 | 291 | 9,474 | 435 |
+| and not looking at every world (`loop`) | 42 | 8 | 146 splits | 905 | 291 | 16,493 | 533 |
+| and no bits for the inside of a choice (`choice`) | 42 | 8 | 146 splits | 590 | 291 | 11,235 | 435 |
 
 A leaf is a path taking a step in which nothing is asked, a row of a truth table, or a region that a rule of the loop disposes of; regions, work, and kept are the measure, below. The example is honest about itself. A technique does not always make the proof shorter: the baseline has four times the leaves of running every world, since every question is a table of its own; forking makes the circuit smaller and the questions more; and a proof by the loop has more leaves than there are worlds, since its regions are over all gates and every literal that a clause implies is a region disposed of. What is short about it is the splits. Forking pays where there is memory.
 
@@ -306,7 +306,7 @@ What is known elsewhere, by the rule it is a use of: what it splits on or takes 
 Every run of bitr ends in three numbers, and every switch is a trade between them. They are about a run and not about the proof it finds, which is the same whatever it took.
 
 - **Regions:** the sets of worlds that were looked at as one: a path taking a step, a region of the loop being bracketed, a row of a truth table. This is how much was searched.
-- **Work:** what looking at them took: characters read, bits of the lines of a model evaluated, gates built, clauses written, clauses looked at, and gates computed for a row, each counted as one. Work over regions is what a region costs, which is the price of not splitting it.
+- **Work:** what looking at them took: characters read, bits of the lines of a model evaluated, gates built, clauses written, clauses looked at, steps in the heap of variables to split on, and gates computed for a row, each counted as one. Work over regions is what a region costs, which is the price of not splitting it.
 - **Kept:** what was there to be looked up at the most, in words: the gates and the bit vectors of the model, the largest formula with what was learned and not forgotten, and the states of the paths alive.
 
 On the running example they are in the table above. Forking makes more regions of less work each, and the loop makes few regions and keeps a formula for it. Work is time without a clock: on mipster, which counts every instruction that bitr executes, a unit of work is 800 instructions, more or less by a factor of three, whatever the switches (`make measure`). `make map` writes the three numbers for every switch turned around, on the example, on formulas, and on models of binaries; what it shows so far, and what the three numbers do not show, is in `bitr-notebook.md`.

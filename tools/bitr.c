@@ -725,6 +725,7 @@ uint64_t undecided_regions = 0; // regions split
 uint64_t empty_regions     = 0; // regions found empty
 uint64_t brackets_taken    = 0; // regions bracketed
 uint64_t clauses_visited   = 0; // clauses looked at by all brackets
+uint64_t heap_steps        = 0; // steps up and down the heap that are not in measure_work yet
 
 uint64_t restarting = 0; // the loop is on its way back to the region of all worlds
 uint64_t restarts   = 0; // times it went back
@@ -906,7 +907,7 @@ uint64_t  reach_mark      = 0;             // and the number of the one at hand
 uint64_t* reach_variables = (uint64_t*) 0; // the variables that it reaches
 uint64_t  reach_size      = 0;
 
-uint64_t question_limit    = 0; // of clauses looked at by a question that may be given up, 0 if it may not
+uint64_t question_limit    = 0; // of the work of a question that may be given up, 0 if it may not
 uint64_t question_gave_up  = 0; // the question was given up: that it found no world says nothing
 
 // -----------------------------------------------------------------
@@ -1199,7 +1200,7 @@ uint64_t waiting    = 0; // the path that is added to the next frame waited
 uint64_t path_proves  = 0; // switch prove, off by default: induction over steps, asked next to the paths
 uint64_t proving_work = 0; // of the questions from any state so far
 
-uint64_t PROVE_WORK = 100000000; // and how much of it a run spends on them in all, see bitr-notebook.md
+uint64_t PROVE_WORK = 300000000; // and how much of it a run spends on them in all, see bitr-notebook.md
 
 uint64_t proven_steps = 0; // the number of good steps after which no bad state is reached from any state, 0 if not known
 
@@ -1208,7 +1209,7 @@ uint64_t* good_states = (uint64_t*) 0; // and the state after them, per slot
 
 uint64_t path_frames = 0; // switch frames, off by default: lemmas by the number of steps, before the paths take one
 
-uint64_t FRAMES_WORK = 200000000; // and how much work a run spends on them in all, see bitr-notebook.md
+uint64_t FRAMES_WORK = 600000000; // and how much work a run spends on them in all, see bitr-notebook.md
 
 uint64_t frames_work    = 0; // the work of the run before the first of their questions
 uint64_t frames_gave_up = 0; // the budget is used up
@@ -6358,13 +6359,13 @@ void leave_region() {
 }
 
 uint64_t give_up_question() {
-  // a question that may be given up and has looked at as many clauses as it
-  // may gives up its open regions, as if the loop were to begin again
+  // a question that may be given up and has done as much work as it may
+  // gives up its open regions, as if the loop were to begin again
 
   if (question_limit == 0)
     return 0;
 
-  if (clauses_visited <= question_limit)
+  if (clauses_visited + heap_steps <= question_limit)
     return 0;
 
   question_gave_up = 1;
@@ -6723,7 +6724,9 @@ void measure_question() {
   // and the words of its formula with what was learned
 
   measure_regions = measure_regions + brackets_taken;
-  measure_work    = measure_work + number_of_clauses + clauses_visited;
+  measure_work    = measure_work + number_of_clauses + clauses_visited + heap_steps;
+
+  heap_steps = 0;
 
   words = *(clause_starts + number_of_clauses) + number_of_clauses + peak_words;
 
@@ -8006,6 +8009,8 @@ void heap_up(uint64_t i) {
   variable = *(heap_variables + i);
 
   while (i > 0) {
+    heap_steps = heap_steps + 1;
+
     parent = (i - 1) / 2;
 
     if (heap_before(variable, *(heap_variables + parent))) {
@@ -8031,6 +8036,8 @@ void heap_down(uint64_t i) {
   child = 2 * i + 1;
 
   while (child < heap_size) {
+    heap_steps = heap_steps + 1;
+
     if (child + 1 < heap_size)
       if (heap_before(*(heap_variables + child + 1), *(heap_variables + child)))
         child = child + 1;
@@ -12258,7 +12265,9 @@ uint64_t ask_facts() {
     sat_total_decisions = sat_total_decisions + undecided_regions;
 
     measure_regions = measure_regions + brackets_taken;
-    measure_work    = measure_work + clauses_visited;
+    measure_work    = measure_work + clauses_visited + heap_steps;
+
+    heap_steps = 0;
 
     if (number_of_variables > sat_max_variables)
       sat_max_variables = number_of_variables;

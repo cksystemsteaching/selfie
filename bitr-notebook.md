@@ -1091,6 +1091,19 @@ Where the time goes now: on the 52 models that take more than 5 s in the copy 81
 
 **Prediction, the steps of the heap are work.** Work counts the clauses looked at and not the steps of the heap, so a unit is 32 a microsecond with `reach` and 22 without, by the geometric mean, with a spread between models of a factor of 1.7; with the steps counted it is 77 and 82, and 1.4 and 1.5. In the questions of `prove` the 10th and the 90th percentile are 3.7 apart without and 2.4 with them (`heap-prove.txt`). So they are counted, in every run: the measure of work goes up and regions, kept, and answers stay. The budgets are said in the new unit and by time: `PROVE_WORK` 300 million, 5.3 s by the median as now, `FRAMES_WORK` 600 million, about 8 s instead of about 6, which `reach` had made of the 9 it was set for. Predicted: without `frames` and `prove` the same answers, regions, and kept, in at most 1.02 of the time; `make measure` holds as it is; with both, bound 50, 60 s, in three orders, the one bitr has and two others, at least 1.5 more proved by the mean than by `92c54ca9` in the same orders, at least 21 bad states found and 104 answered by the mean. Stop: not more proved, or fewer than 103 answered; then the budgets are what they are now in the new unit.
 
+**Outcome: missed, and kept by what was written down.** The 161 models in three orders, with both switches, `92c54ca9` against the steps counted (`heap-*.txt`):
+
+| | predicted | outcome |
+| --- | --- | --- |
+| proved, by the mean | at least 1.5 more | 1.0 more, 49.3 against 48.3: missed |
+| bad states found, by the mean | at least 21 | 21.3, and 21.7 before |
+| answered, by the mean | at least 104 | 104.3, and 104.7 before |
+| without the switches | same answers, regions, and kept, at most 1.02 of the time | the same, in 1.006 of the time, 58 models one at a time in both orders |
+
+The one more is the same model in all three orders, `Problem07_label01`, and it is proved by `prove` after `frames` has given up; the 600 million of `frames` prove nothing that its 200 million did not. They cost `gcd`, which reached the bound after 51 to 54 s and now does not in 60. So as a gain it is a model for a model. Neither stop was reached, more is proved and not fewer than 103 are answered, so the budgets stay; the reason to keep the steps in the measure is that a unit of work is now closer to a unit of time, not the proof. A first comparison without the switches said 1.08 of the time; it was of two passes hours apart, and four at a time. Two runs were killed by the system for memory, both on `Problem17_label03`, which has no answer alone either.
+
+What it says about `frames`: three times the budget, in the new unit about 1.4 times the time, gives no proof. What it has not proved in 6 s it needs other questions for, not more of them.
+
 ## Tried and taken out
 
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.

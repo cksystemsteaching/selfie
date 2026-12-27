@@ -235,4 +235,16 @@ The first two criteria were bad ones: a different order of the variables alone m
 
 **From today** ck leaves the decisions to the notebook: a prediction before the code, as before, and no question for each step.
 
-**Next:** count the work of the heap, so that a budget in work is one in time; then the budget of `frames` again, over several orders; then what makes a question cheap on the software models, where nearly everything is reached.
+**The steps of the heap are work: missed by half a model, and kept.** A decision costs steps in the heap of the variables, which the measure of work did not count, so a budget in work was not one in time. Now they count, in every run.
+
+| predicted, over three orders | outcome |
+| --- | --- |
+| at least 1.5 more proved, by the mean | 1.0 more, 49.3 against 48.3, missed |
+| at least 21 bad states found and 104 answered | 21.3 and 104.3; before it was 21.7 and 104.7 |
+| without the switches nothing changes, in at most 1.02 of the time | nothing, in 1.006 of the time |
+
+The one more proof comes from the budget of `prove`, on the same model each time; the larger budget of `frames` proves nothing more, and another model no longer reaches its bound in 60 s. The criterion to go back, no more proved or fewer than 103 answered, was not reached, so it stays, for the measure and not for the gain. A smaller heap was tried in three copies and not built.
+
+GitHub: Linux and Windows pass on `92c54ca9`; the macOS job got no machine.
+
+**Next:** what makes a question of `frames` cheap, or another question, on the software models, where nearly everything is reached. More time alone does not help there.
