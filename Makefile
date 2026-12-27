@@ -1086,6 +1086,16 @@ frames: bitr selfie
 	(cat tests/bitr-steps.btor2; echo "50 ulte 1 20 12"; echo "51 constraint 50") > bitr-frames.btor2; \
 	./bitr bitr-frames.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
 	  { echo "$@: the constraint is not used"; exit 1; }
+	for o in "" "-no fork" "-no fork -no carry"; do \
+	  ./bitr tests/bitr-hard.btor2 -bmc 20 $$o -O frames > bitr-frames.txt; \
+	  grep -q "any number" bitr-frames.txt && { echo "$@: with $$o bitr claims a proof that it gave up"; exit 1; }; \
+	  grep "frames is given up" bitr-frames.txt && grep "bound of 20 instructions reached" bitr-frames.txt || \
+	    { echo "$@: with $$o bitr does not give up a question that is too hard"; exit 1; }; \
+	done
+	(cat tests/bitr-hard.btor2; echo "50 constd 2 13"; echo "51 eq 1 24 50"; echo "52 bad 51 z-is-13") > bitr-frames.btor2; \
+	./bitr bitr-frames.btor2 -bmc 20 -no fork -O frames > bitr-frames.txt; \
+	grep "frames is given up" bitr-frames.txt && grep "bad z-is-13 after 6 instructions" bitr-frames.txt || \
+	  { echo "$@: the bounded check does not go on where frames is given up"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-steps.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
 	  { echo "$@: bitr on mipster does not prove that the counter is never 13"; exit 1; }
 

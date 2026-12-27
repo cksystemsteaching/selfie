@@ -1197,6 +1197,11 @@ uint64_t* good_states = (uint64_t*) 0; // and the state after them, per slot
 
 uint64_t path_frames = 0; // switch frames, off by default: lemmas by the number of steps, before the paths take one
 
+uint64_t FRAMES_WORK = 200000000; // and how much work a run spends on them in all, see bitr-notebook.md
+
+uint64_t frames_work    = 0; // the work of the run before the first of their questions
+uint64_t frames_gave_up = 0; // the budget is used up
+
 char* proof_name = (char*) 0; // -proof: the file that the lemmas of a proof are written to
 
 uint64_t frames_bad = 0; // of any state: is it bad, and its constraints, as literals
@@ -12005,7 +12010,18 @@ void skip_examined_clauses() {
 uint64_t ask_facts() {
   uint64_t answer;
 
-  // is there a world in which all facts are true? if so it is in model_values
+  // is there a world in which all facts are true? if so it is in model_values.
+  // When the budget is used up the answer is that there may be one, which
+  // proves nothing, and there is no world to look at: see frames_gave_up
+
+  if (measure_work - frames_work >= FRAMES_WORK)
+    frames_gave_up = 1;
+
+  if (frames_gave_up) {
+    number_of_facts = 0;
+
+    return 1;
+  }
 
   sat_calls = sat_calls + 1;
 
@@ -12020,9 +12036,19 @@ uint64_t ask_facts() {
 
     asking_facts = 1;
 
+    question_limit = FRAMES_WORK - (measure_work - frames_work);
+
     answer = solve();
 
+    question_limit = 0;
+
     asking_facts = 0;
+
+    if (question_gave_up) {
+      frames_gave_up = 1;
+
+      answer = 1;
+    }
 
     carry_question = 1;
 
@@ -12682,7 +12708,8 @@ uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
   uint64_t* lemma;
 
   // excludes the cube up to the level, or obliges to exclude first the states
-  // from which a step leads into it; returns 0 if one of them is initial
+  // from which a step leads into it; returns 0 if one of them is initial, or
+  // if the budget is used up
 
   if (is_excluded(cube, level)) {
     if (level < frames_levels)
@@ -12692,6 +12719,9 @@ uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
   }
 
   if (is_reached_from(level - 1, cube)) {
+    if (frames_gave_up)
+      return 0;
+
     before = explain_state(cube);
 
     if (or(level == 1, has_initial_state(before))) {
@@ -12736,7 +12766,7 @@ uint64_t meet_obligations() {
   uint64_t* obligation;
 
   // the lowest level first; returns 0 if a run from an initial state to a bad
-  // state was found
+  // state was found, or if the budget is used up
 
   level = 1;
 
@@ -12938,13 +12968,17 @@ void end_frames() {
 
 uint64_t frames_find() {
   // looks for a level that closes the proof, up to the bound: returns 1 if
-  // there is one, 0 if a bad state is reached, after frames_steps steps, and
-  // 2 at the bound
+  // there is one, 0 if a bad state is reached, after frames_steps steps,
+  // 2 at the bound, and 3 if the budget is used up
 
   frames_steps = 0;
 
-  if (is_bad_in(0))
+  if (is_bad_in(0)) {
+    if (frames_gave_up)
+      return 3;
+
     return 0;
+  }
 
   while (frames_levels + 1 < max_steps) {
     frames_level();
@@ -12954,10 +12988,17 @@ uint64_t frames_find() {
         return 1;
 
     while (is_bad_in(frames_levels)) {
+      if (frames_gave_up)
+        return 3;
+
       oblige(explain_state((uint64_t*) 0), frames_levels, 0);
 
-      if (meet_obligations() == 0)
+      if (meet_obligations() == 0) {
+        if (frames_gave_up)
+          return 3;
+
         return 0;
+      }
     }
   }
 
@@ -12993,6 +13034,8 @@ uint64_t prove_frames() {
 
   frames_formula();
 
+  frames_work = measure_work;
+
   found = frames_find();
 
   if (found == 1) {
@@ -13001,7 +13044,12 @@ uint64_t prove_frames() {
     printf("%s: no bad state is reached after any number of instructions, by %lu lemmas that every step keeps\n", selfie_name, lemmas);
   } else if (found == 2)
     printf("%s: bound of %lu instructions reached with %lu lemmas\n", selfie_name, max_steps, frames_lemmas);
-  else {
+  else if (found == 3) {
+    printf("%s: no proof: frames is given up at %lu instructions with %lu lemmas, the bounded check goes on alone\n", selfie_name, frames_levels, frames_lemmas);
+
+    // the bounded check decides
+    found = 0;
+  } else {
     // found once more, and printed, by the bounded check, which goes that far
     printf("%s: a bad state is reached after %lu instructions, says frames\n", selfie_name, frames_steps + 1);
 

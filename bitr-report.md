@@ -208,3 +208,18 @@ With `prove` bitr now answers as many models as without it, 28 of them with a pr
 rIC3 proves 71, or 62 without its simplifications and refinements. The bad states that `frames` finds are found again by the bounded check, which showed a mistake in tables that were kept from one formula to the next, now repaired.
 
 **Next,** for ck to decide: how the bounded check, `prove`, and `frames` share the time.
+
+## 2026-12-27
+
+**A budget for `frames`: held.** The bounded check, `prove`, and `frames` now share the time: `frames` goes first with 200 million units of work, about 9 s, then the bounded check with `prove` and its 100 million. Predicted from a replay of the runs that were there, with ck's go.
+
+| predicted, on the 161 models at 60 s | held |
+| --- | --- |
+| at least 48 proved | 50, all safe; with `prove` alone it was 28 |
+| at least 21 bad states found | 21; the bounded check alone finds 22 |
+| at least 104 answered in all | 104; the bounded check alone answers 105, without a proof |
+| no bad model proved, and nothing changes without the switches | none, and the same answers, regions, work, and kept |
+
+It costs time: the 102 models answered either way take 670 s instead of 260. Both switches stay off by default.
+
+**Next,** for ck to decide: whether `frames` and `prove` become the default; and what makes `frames` faster, a cheaper answer yes, in which every variable is decided now, or the refinements and simplifications that are worth 9 more proofs to rIC3.
