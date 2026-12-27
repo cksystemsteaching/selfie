@@ -849,6 +849,8 @@ void     heap_insert(uint64_t variable);
 void     heap_open();
 void     heap_pop();
 void     heap_make();
+void     heap_clear();
+uint64_t is_reach_decided();
 
 uint64_t estimate();
 
@@ -894,6 +896,15 @@ uint64_t first_open = 0; // no variable below it is open
 uint64_t empty_since_restart = 0;  // regions found empty since the loop began again
 uint64_t restart_limit       = 512; // and how many of them make it begin again
 uint64_t first_restart_limit = 512; // the first time
+
+uint64_t estimate_reaches = 1; // switch reach: a question of frames decides only on the variables it reaches
+
+uint64_t reaching = 0; // the question at hand does
+
+uint64_t* reach_marks     = (uint64_t*) 0; // per variable: the last question that reached it,
+uint64_t  reach_mark      = 0;             // and the number of the one at hand
+uint64_t* reach_variables = (uint64_t*) 0; // the variables that it reaches
+uint64_t  reach_size      = 0;
 
 uint64_t question_limit    = 0; // of clauses looked at by a question that may be given up, 0 if it may not
 uint64_t question_gave_up  = 0; // the question was given up: that it found no world says nothing
@@ -1257,6 +1268,14 @@ uint64_t frames_stamp    = 0;             // and the number of the one at hand
 
 uint64_t* node_stack = (uint64_t*) 0; // nodes to be explained
 uint64_t* found_bits = (uint64_t*) 0; // bits that explain them
+
+uint64_t* reach_stamps = (uint64_t*) 0; // per node: the last question that reached it
+uint64_t* reach_nodes  = (uint64_t*) 0; // the nodes that the question at hand reaches,
+uint64_t  reach_top    = 0;             // and how many there are so far
+
+uint64_t* lemma_bits     = (uint64_t*) 0; // the bits that lemmas are about,
+uint64_t* bit_is_lemma   = (uint64_t*) 0; // per bit: is it one of them,
+uint64_t  number_of_lemma_bits = 0;       // and how many there are
 
 uint64_t* smaller_cube = (uint64_t*) 0; // a cube with one element less
 uint64_t* needed_cube  = (uint64_t*) 0; // what was needed of a cube that is not reached
@@ -6357,6 +6376,23 @@ uint64_t give_up_question() {
   return 1;
 }
 
+void keep_reached() {
+  uint64_t i;
+  uint64_t variable;
+
+  // the values of the variables reached, all of them decided
+
+  i = 0;
+
+  while (i < reach_size) {
+    variable = *(reach_variables + i);
+
+    *(model_values + variable) = *(literal_values + 2 * variable);
+
+    i = i + 1;
+  }
+}
+
 uint64_t bracket_region() {
   uint64_t outcome;
   uint64_t literal;
@@ -6438,7 +6474,13 @@ uint64_t bracket_region() {
       // the first world found, with the open variables true
       model_found = 1;
 
-      variable = 0;
+      if (reaching) {
+        // the world is asked only for what the question reaches
+        keep_reached();
+
+        variable = number_of_variables;
+      } else
+        variable = 0;
 
       while (variable < number_of_variables) {
         if (*(literal_values + 2 * variable) == VALUE_FALSE)
@@ -7065,6 +7107,17 @@ void imply_by(uint64_t literal, uint64_t clause) {
   imply_literal(literal, clause);
 }
 
+void imply_reached(uint64_t literal, uint64_t clause) {
+  // a variable that the question does not reach is not asked about: it stays
+  // open, and the clause is satisfied by it
+
+  if (reaching)
+    if (*(reach_marks + literal_variable(literal)) != reach_mark)
+      return;
+
+  imply_by(literal, clause);
+}
+
 uint64_t watch_class(uint64_t capacity) {
   uint64_t class;
 
@@ -7393,7 +7446,7 @@ uint64_t propagate() {
 
               empty = 1;
             } else
-              imply_by(other, clause);
+              imply_reached(other, clause);
           }
         }
       }
@@ -7468,7 +7521,7 @@ uint64_t bracket() {
 
           return BRACKET_EMPTY;
         } else if (outcome == BRACKET_UNIT)
-          imply_by(bracket_literal, clause);
+          imply_reached(bracket_literal, clause);
       }
 
       clause = clause + 1;
@@ -7480,6 +7533,12 @@ uint64_t bracket() {
 
       if (open_variables() == 0)
         return BRACKET_FULL;
+
+      if (reaching)
+        // no clause is violated: the variables not reached have values that
+        // satisfy all of them, see the corollary of the product in bitr.md
+        if (is_reach_decided())
+          return BRACKET_FULL;
 
       if (asking_whether == 0) {
         // a full region counts all its worlds at once
@@ -8023,12 +8082,50 @@ void heap_open() {
 
   v = 0;
 
-  while (v < number_of_variables) {
-    if (*(literal_values + 2 * v) == VALUE_OPEN)
-      heap_insert(v);
+  if (reaching)
+    while (v < reach_size) {
+      if (*(literal_values + 2 * *(reach_variables + v)) == VALUE_OPEN)
+        heap_insert(*(reach_variables + v));
 
-    v = v + 1;
+      v = v + 1;
+    }
+  else
+    while (v < number_of_variables) {
+      if (*(literal_values + 2 * v) == VALUE_OPEN)
+        heap_insert(v);
+
+      v = v + 1;
+    }
+}
+
+void heap_clear() {
+  uint64_t i;
+
+  i = 0;
+
+  while (i < heap_size) {
+    *(heap_positions + *(heap_variables + i)) = 0;
+
+    i = i + 1;
   }
+
+  heap_size = 0;
+}
+
+uint64_t is_reach_decided() {
+  // is no variable that the question reaches open? The heap has all that are
+
+  if (heap_made == 0)
+    heap_open();
+
+  while (heap_size > 0) {
+    if (*(literal_values + 2 * *heap_variables) == VALUE_OPEN)
+      return 0;
+
+    heap_pop();
+  }
+
+  return 1;
 }
 
 void heap_make() {
@@ -8832,15 +8929,7 @@ void carry_solver(uint64_t root) {
 
   // the heap is the variables of the formula, all of them open
 
-  i = 0;
-
-  while (i < heap_size) {
-    *(heap_positions + *(heap_variables + i)) = 0;
-
-    i = i + 1;
-  }
-
-  heap_size = 0;
+  heap_clear();
 
   i = 0;
 
@@ -11595,8 +11684,11 @@ uint64_t frames_variable() {
 
   carry_extend(carry_vars);
 
-  if (variable_capacity > capacity)
-    question_marks = grow_words(question_marks, capacity, variable_capacity);
+  if (variable_capacity > capacity) {
+    question_marks  = grow_words(question_marks, capacity, variable_capacity);
+    reach_marks     = grow_words(reach_marks, capacity, variable_capacity);
+    reach_variables = grow_words(reach_variables, capacity, variable_capacity);
+  }
 
   *(carry_order + carry_vars - 1) = carry_vars - 1;
 
@@ -11829,6 +11921,9 @@ void frames_formula() {
 
   question_marks = zmalloc(variable_capacity * sizeof(uint64_t));
 
+  reach_marks     = zmalloc(variable_capacity * sizeof(uint64_t));
+  reach_variables = zmalloc(variable_capacity * sizeof(uint64_t));
+
   question_clause = smalloc((number_of_state_bits + 2) * sizeof(uint64_t));
 
   number_of_facts = 0;
@@ -11844,6 +11939,93 @@ void frames_formula() {
   needed_cube  = smalloc((number_of_state_bits + 2) * sizeof(uint64_t));
 
   question_literal = 2 * frames_variable();
+
+  reach_stamps = zmalloc(aig_nodes * sizeof(uint64_t));
+  reach_nodes  = smalloc(aig_nodes * sizeof(uint64_t));
+
+  lemma_bits   = smalloc((number_of_state_bits + 1) * sizeof(uint64_t));
+  bit_is_lemma = zmalloc((number_of_state_bits + 1) * sizeof(uint64_t));
+
+  number_of_lemma_bits = 0;
+}
+
+void reach(uint64_t literal) {
+  // the question at hand depends on the literal of the graph
+
+  literal = literal / 2;
+
+  if (literal > 0)
+    if (*(reach_stamps + literal) != reach_mark) {
+      *(reach_stamps + literal) = reach_mark;
+
+      *(reach_nodes + reach_top) = literal;
+
+      reach_top = reach_top + 1;
+    }
+}
+
+void begin_reach() {
+  uint64_t i;
+
+  // what every question depends on: the constraints, and the bits in lemmas
+
+  reach_mark = reach_mark + 1;
+
+  reach_top = 0;
+
+  i = 0;
+
+  while (i < number_of_frames_constraints) {
+    reach(*(frames_constraints + i));
+
+    i = i + 1;
+  }
+
+  i = 0;
+
+  while (i < number_of_lemma_bits) {
+    reach(*(bit_literals + *(lemma_bits + i)));
+
+    i = i + 1;
+  }
+}
+
+void end_reach() {
+  uint64_t i;
+  uint64_t n;
+
+  // and all gates below, of which those with a variable are for the loop; the
+  // two conjunctions inside a choice have none
+
+  reach_size = 0;
+
+  i = 0;
+
+  while (i < reach_top) {
+    n = *(reach_nodes + i);
+
+    if (*(carry_var + n) != 0) {
+      *(reach_variables + reach_size) = *(carry_var + n) - 1;
+
+      *(reach_marks + *(carry_var + n) - 1) = reach_mark;
+
+      reach_size = reach_size + 1;
+    }
+
+    if (not(aig_is_input(n))) {
+      reach(*(aig_left + n));
+      reach(*(aig_right + n));
+    }
+
+    i = i + 1;
+  }
+
+  measure_work = measure_work + reach_top;
+
+  // the loop makes its heap of them
+  heap_clear();
+
+  heap_made = 0;
 }
 
 void mark_clause(uint64_t clause) {
@@ -12034,6 +12216,13 @@ uint64_t ask_facts() {
   if (suppose_facts()) {
     asking_whether = 1;
 
+    if (and(estimate_reaches, and(estimate_branches, bracket_watches))) {
+      // the heap has the variables, and a watched clause may be left open
+      end_reach();
+
+      reaching = 1;
+    }
+
     asking_facts = 1;
 
     question_limit = FRAMES_WORK - (measure_work - frames_work);
@@ -12043,6 +12232,15 @@ uint64_t ask_facts() {
     question_limit = 0;
 
     asking_facts = 0;
+
+    if (reaching) {
+      reaching = 0;
+
+      // the next question has a heap of its own
+      heap_clear();
+
+      heap_made = 0;
+    }
 
     if (question_gave_up) {
       frames_gave_up = 1;
@@ -12434,10 +12632,15 @@ uint64_t is_reached_from(uint64_t level, uint64_t* cube) {
 
     add_level_facts(level);
 
+    begin_reach();
+
     i = 1;
 
     while (i <= *cube) {
       element = *(cube + i);
+
+      reach(*(bit_literals + element / 2));
+      reach(*(bit_nexts + element / 2));
 
       if (*(bit_nexts + element / 2) > AIG_TRUE)
         add_fact(state_fact(*(bit_nexts + element / 2), element % 2));
@@ -12536,10 +12739,25 @@ void forget_lemmas(uint64_t* cube, uint64_t level) {
 void add_lemma(uint64_t* cube, uint64_t level) {
   uint64_t capacity;
   uint64_t* lemma;
+  uint64_t i;
 
   // no state after at most so many steps is in the cube
 
   forget_lemmas(cube, level);
+
+  i = 1;
+
+  while (i <= *cube) {
+    if (*(bit_is_lemma + *(cube + i) / 2) == 0) {
+      *(bit_is_lemma + *(cube + i) / 2) = 1;
+
+      *(lemma_bits + number_of_lemma_bits) = *(cube + i) / 2;
+
+      number_of_lemma_bits = number_of_lemma_bits + 1;
+    }
+
+    i = i + 1;
+  }
 
   if (frames_lemmas == lemma_capacity) {
     capacity = 2 * lemma_capacity + 1024;
@@ -12797,6 +13015,10 @@ uint64_t is_bad_in(uint64_t level) {
   // is a state of the level bad?
 
   add_level_facts(level);
+
+  begin_reach();
+
+  reach(frames_bad);
 
   if (frames_bad != AIG_TRUE)
     add_fact(carry_literal(frames_bad));
@@ -14406,6 +14628,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     estimate_branches = value;
   else if (string_compare(name, "phase"))
     estimate_phases = value;
+  else if (string_compare(name, "reach"))
+    estimate_reaches = value;
   else if (string_compare(name, "restart"))
     estimate_restarts = value;
   else if (string_compare(name, "carry"))

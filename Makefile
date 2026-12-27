@@ -1056,7 +1056,7 @@ frames-claim     := '\
 
 frames: bitr selfie
 	safe="no bad state is reached after any number of instructions"; \
-	for o in "" "-no fork" "-no carry" "-no fold" "-no hash" "-no choice" "-O ask" "-no jump" "-no learn" "-no reduce" "-no watch" "-no propagate" "-no branch" "-no phase" "-no restart" "-O pure"; do \
+	for o in "" "-no fork" "-no carry" "-no fold" "-no hash" "-no choice" "-O ask" "-no jump" "-no learn" "-no reduce" "-no watch" "-no propagate" "-no branch" "-no phase" "-no restart" "-no reach" "-O pure"; do \
 	  ./bitr tests/bitr-steps.btor2 -bmc 50 -O frames -proof bitr-frames-proof.btor2 $$o | grep -q "$$safe" || \
 	    { echo "$@: with $$o bitr does not prove by lemmas that the counter is never 13"; exit 1; }; \
 	  $(frames-initially) $(frames-claim) tests/bitr-steps.btor2 bitr-frames-proof.btor2 > bitr-frames.btor2; \

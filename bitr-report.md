@@ -222,4 +222,17 @@ rIC3 proves 71, or 62 without its simplifications and refinements. The bad state
 
 It costs time: the 102 models answered either way take 670 s instead of 260. Both switches stay off by default.
 
-**Next,** for ck to decide: whether `frames` and `prove` become the default; and what makes `frames` faster, a cheaper answer yes, in which every variable is decided now, or the refinements and simplifications that are worth 9 more proofs to rIC3.
+**`reach`: a question of `frames` decides only what it reaches.** 87% of the time of `frames` was in questions answered yes, in which every variable of the formula was decided, though half of the models need at most half of them. By the corollary of the product the others need no decision.
+
+| predicted | outcome |
+| --- | --- |
+| at most half the time for a question where at most 60% is reached | 0.42, held |
+| at least 52 proved with both budgets, in the order bitr has | 47, refuted; it was 50 |
+| at least 2 more proved over four orders, at the same work | 0.5 more, refuted; but in 0.7 of the time |
+| at least 2 more proved over three new orders, at the same time | 3.7 more, 50.0 against 46.3, or 2.7 without a model that was close to the limit, held |
+
+The first two criteria were bad ones: a different order of the variables alone moves the number of proofs by about three, and work does not count what a decision costs. The third was the last, and was written down before its runs. btormc confirms all 54 proofs found without a budget.
+
+**From today** ck leaves the decisions to the notebook: a prediction before the code, as before, and no question for each step.
+
+**Next:** count the work of the heap, so that a budget in work is one in time; then the budget of `frames` again, over several orders; then what makes a question cheap on the software models, where nearly everything is reached.
