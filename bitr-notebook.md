@@ -1127,6 +1127,18 @@ So the loop goes along what the answer rests on, from the facts down, and splits
 
 Predicted for the copy on all 161, with `frames` and `prove`, bound 50, 60 s, in three orders: at least 3 more proved by the mean than `2b671551`, which has 49.3, at least 21 bad states found and 104 answered by the mean, and no bad model proved. Then it is built in C\*, as a switch of the loop for `frames`, with the same numbers to hold and without `frames` nothing changed. Stop: fewer than 2 more proved, or fewer than 103 answered.
 
+**Refuted with both budgets.** The copy on the 161 in three orders (`results/rest-jr*.txt`, against `heap-new*.txt`):
+
+| | predicted | outcome |
+| --- | --- | --- |
+| proved, by the mean | at least 3 more, and stop below 2 | 0.3 more, 49.7 against 49.3: 3 more, as many, and 2 fewer |
+| bad states found, by the mean | at least 21 | 22.3, and 21.3 before |
+| answered, by the mean | at least 104 | 105.0, and 104.3 before |
+
+No bad model was proved. So it is not built for this. `frames` does get further: with the same budget 2.25, 2.20, and 2.09 times the lemmas by the median in the three orders, 5 times and more on a quarter of the models. But that proves nothing more, except on the `qspiflash` models, which come and go with the order as before. `bin-suffix-5`, proved in 0.01 s before, needs 59 levels in place of a few and stops at the bound of 50, in all three orders.
+
+**A last prediction for `rest`, without a budget.** The claim of `frames` was the number of safe models proved in 60 s, and there it gets further by twice as much of a longer time. The 101 safe models, `frames` alone without a budget, bound 1,000, 60 s, four at a time, in the same three orders, the copy with `rest` and without it: at least 3 more proved by the mean. This is a second try after a miss, on another question, and the last one: below 3 more `rest` is taken out for good.
+
 ## Tried and taken out
 
 - **`recall`, a world answers every question that it is a world of** (never on the branch; the patch is `/root/bench/results/recall.patch` on the VM, about 250 lines on commit `2b671551`). The last 256 worlds that `frames` found were kept, each with its step evaluated, and looked at before the loop was asked whether a step leads into a cube. 1.0 more models proved over three orders, where at least 2 were predicted, and 1.04 of the time on those proved by both, where 0.8 would have kept it. A world has the answer to the cheap questions; the prediction with its count is above.
