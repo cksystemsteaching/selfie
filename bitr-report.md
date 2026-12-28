@@ -274,7 +274,7 @@ It has twice the lemmas with the same budget, and takes 0.66 of the time where b
 
 **`usual`, of the elements of a cube the ones that lemmas had lately are kept: refuted by the cheap count, and out.** rIC3 has such an order and `frames` has not. On eight models in three orders it takes 0.83 of the questions by the median, where at most half was predicted and 0.7 was the stop. The order of the variables alone moves the same proof by up to 8 times. Several short attempts in place of a long one do not prove more either, counted on runs that were there. What is counted next: which engines of others prove the 43 safe models that `frames` never proves.
 
-**`conditions`, an element of a cube is a bit of the state or a condition on the state: a miss, and a second version is being measured.** A lemma of `frames` excludes values of bits, and that k is i + j takes many of these. So a comparison of words, from the model or that two words are equal, may be an element as well. AVR proves 9 of the 43 in 60 s, and rIC3 13, or 15 with gates as elements.
+**`conditions`, an element of a cube is a bit of the state or a condition on the state: two misses, and the third version is in.** A lemma of `frames` excludes values of bits, and that k is i + j takes many of these. So a comparison of words, from the model or that two words are equal, may be an element as well. AVR proves 9 of the 43 in 60 s, and rIC3 13, or 15 with gates as elements.
 
 | predicted | outcome |
 | --- | --- |
@@ -282,6 +282,14 @@ It has twice the lemmas with the same budget, and takes 0.66 of the time where b
 | on the 101, three orders, at least 3 more by the mean than 54.7 | 2.3 more, 57.0, missed |
 | none of the 40 bad models proved | none, held |
 
-It gains models that take 60 s and more without it in less than 2 s, and loses `cal182`, which takes 0.1 s without it, since every cube got the values of all conditions and became smaller. In the second version a cube gets only the conditions that all its states have, and stays what it is. On nine models it keeps 5 of 5 gains and `cal182`. The margin on the 101 is as before, and since the change came from models among them, it must also prove more on 156 safe models that were in no list so far. The code of bitr is unchanged.
+It gains models that take 60 s and more without it in less than 2 s, and loses `cal182`, which takes 0.1 s without it, since every cube got the values of all conditions and became smaller. In the second version a cube gets only the conditions that all its states have, and stays what it is. That proves 61.3 of the 101, and 1.3 fewer of 63 models of HWMCC 2020 not looked at before, where 1 more was asked for: a miss as well. The third version, stated as the last one, compares two words only if the model brings them together. It held on all it was asked for, and is in bitr, as the switch `conditions` of `frames`, on by default:
+
+| `frames` alone, 60 s, mean of three orders | without | with | asked for |
+| --- | --- | --- | --- |
+| 101 safe models | 54.7 | 58.3 | 57.7 |
+| 63 safe models of HWMCC 2020 | 35.3 | 35.0 | 34.8 |
+| 187 models of the tests of AVR, new here | 126 | 129 | 127 |
+
+btormc confirms all 195 proofs that bitr writes on 425 models, none of which is of a bad one. That two counters are always equal is 2 lemmas now, and 98 at 32 bits without. What the budgets leave of it, on the 161, is being measured.
 
 GitHub: Linux, Windows, and macOS pass on `2b671551`, and the autograder.

@@ -1031,7 +1031,8 @@ prove: bitr selfie
 # as lines that may follow the model's. They are checked without frames, by the bounded check, on two models made
 # of them: in the first a lemma that no initial state violates, in the second a step from any state in which the
 # lemmas hold, which is not bad, into one in which they do not; neither may have a bad state, and with a lemma
-# less one has. A counter that starts at 11 reaches 13: frames says after how many steps, and the bounded check
+# less one has. The same with tests/bitr-pair.btor2, where a lemma is that two words are equal, with conditions.
+# A counter that starts at 11 reaches 13: frames says after how many steps, and the bounded check
 # finds it there; with a bound too small for it nothing is claimed. And frames runs on mipster.
 frames-initially := awk -v kind=0
 frames-step      := awk -v kind=1
@@ -1056,17 +1057,19 @@ frames-claim     := '\
 
 frames: bitr selfie
 	safe="no bad state is reached after any number of instructions"; \
-	for o in "" "-no fork" "-no carry" "-no fold" "-no hash" "-no choice" "-O ask" "-no jump" "-no learn" "-no reduce" "-no watch" "-no propagate" "-no branch" "-no phase" "-no restart" "-no reach" "-O pure"; do \
-	  ./bitr tests/bitr-steps.btor2 -bmc 50 -O frames -proof bitr-frames-proof.btor2 $$o | grep -q "$$safe" || \
-	    { echo "$@: with $$o bitr does not prove by lemmas that the counter is never 13"; exit 1; }; \
-	  $(frames-initially) $(frames-claim) tests/bitr-steps.btor2 bitr-frames-proof.btor2 > bitr-frames.btor2; \
+	for m in tests/bitr-steps.btor2 tests/bitr-pair.btor2; do for o in "" "-no fork" "-no carry" "-no fold" "-no hash" "-no choice" "-O ask" "-no jump" "-no learn" "-no reduce" "-no watch" "-no propagate" "-no branch" "-no phase" "-no restart" "-no reach" "-O pure" "-no conditions"; do \
+	  ./bitr $$m -bmc 1000 -O frames -proof bitr-frames-proof.btor2 $$o | grep -q "$$safe" || \
+	    { echo "$@: with $$o bitr does not prove by lemmas that no state of $$m is bad"; exit 1; }; \
+	  $(frames-initially) $(frames-claim) $$m bitr-frames-proof.btor2 > bitr-frames.btor2; \
 	  ./bitr bitr-frames.btor2 -bmc 1 | grep -q "bound of 1 instructions reached" || \
 	    { echo "$@: with $$o a lemma does not hold initially"; exit 1; }; \
-	  $(frames-step) $(frames-claim) tests/bitr-steps.btor2 bitr-frames-proof.btor2 > bitr-frames.btor2; \
+	  $(frames-step) $(frames-claim) $$m bitr-frames-proof.btor2 > bitr-frames.btor2; \
 	  ./bitr bitr-frames.btor2 -bmc 2 | grep -q "bound of 2 instructions reached" || \
 	    { echo "$@: with $$o the lemmas are not kept by a step, or allow a bad state"; exit 1; }; \
-	  echo "$@: with $${o:-all switches as they are} $$(sed -n 's/^; \(.* lemmas\):.*/\1/p' bitr-frames-proof.btor2), checked"; \
-	done
+	  echo "$@: $$m with $${o:-all switches as they are} $$(sed -n 's/^; \(.* lemmas\):.*/\1/p' bitr-frames-proof.btor2), checked"; \
+	done; done
+	./bitr tests/bitr-pair.btor2 -bmc 50 -O frames -proof bitr-frames-proof.btor2 | grep "by 2 lemmas" && grep " eq " bitr-frames-proof.btor2 || \
+	  { echo "$@: that two words are equal is not one lemma"; exit 1; }
 	./bitr tests/bitr-steps.btor2 -bmc 50 -O frames -proof bitr-frames-proof.btor2 > /dev/null; \
 	all=$$(sed -n 's/^; .* lemmas: //p' bitr-frames-proof.btor2); \
 	sed "s/^$$all and \([0-9]*\) [0-9]* \([0-9]*\)$$/$$all and \1 \2 \2/" bitr-frames-proof.btor2 > bitr-frames-less.btor2; \
@@ -1096,6 +1099,8 @@ frames: bitr selfie
 	./bitr bitr-frames.btor2 -bmc 20 -no fork -O frames > bitr-frames.txt; \
 	grep "frames is given up" bitr-frames.txt && grep "bad z-is-13 after 6 instructions" bitr-frames.txt || \
 	  { echo "$@: the bounded check does not go on where frames is given up"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-pair.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
+	  { echo "$@: bitr on mipster does not prove that two counters are equal"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-steps.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
 	  { echo "$@: bitr on mipster does not prove that the counter is never 13"; exit 1; }
 

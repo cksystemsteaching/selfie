@@ -899,6 +899,7 @@ uint64_t restart_limit       = 512; // and how many of them make it begin again
 uint64_t first_restart_limit = 512; // the first time
 
 uint64_t estimate_reaches = 1; // switch reach: a question of frames decides only on the variables it reaches
+uint64_t frames_compares  = 1; // conditions: an element of a cube may be a condition on the state
 
 uint64_t reaching = 0; // the question at hand does
 
@@ -1230,7 +1231,38 @@ uint64_t* bit_initials = (uint64_t*) 0; // its initial value, 2 if it is open,
 uint64_t* bit_nids     = (uint64_t*) 0; // its state in the model
 uint64_t* bit_places   = (uint64_t*) 0; // and its place there, from the lowest bit on, and
 uint64_t* bit_reached  = (uint64_t*) 0; // whether a bad state or a constraint depends on it
-uint64_t* node_bits    = (uint64_t*) 0; // per node: the bit that it is, plus one
+uint64_t* node_bits    = (uint64_t*) 0; // per node: the element that it is, plus one
+
+// with conditions an element is a bit of the state or a condition on the state. The tables above have the
+// conditions after the bits: the literal of a condition is a gate, its nid is that of a comparison of the
+// model, with 0 for the place, or of the first of two words that may be equal, with the nid of the second
+
+uint64_t number_of_elements = 0;
+
+uint64_t* kinds = (uint64_t*) 0; // per nid: a word of the same kind, itself if there is no other to go to
+
+uint64_t* candidate_literals = (uint64_t*) 0; // per comparison that may be a condition: its gate,
+uint64_t* candidate_nids     = (uint64_t*) 0; // and what the condition will have for its nid
+uint64_t* candidate_places   = (uint64_t*) 0; // and for its place
+
+uint64_t number_of_candidates = 0;
+
+uint64_t  condition_nodes = 0;             // nodes when the comparisons were built, for the tables per node:
+uint64_t* gate_marks      = (uint64_t*) 0; // is it below a comparison,
+uint64_t* gate_nexts      = (uint64_t*) 0; // its value after a step, a literal, plus one, 0 if it depends on more than the state,
+uint64_t* gate_initials   = (uint64_t*) 0; // its initial value, 2 if it is not known,
+uint64_t* gate_elements   = (uint64_t*) 0; // is it a condition already,
+uint64_t* fan_firsts      = (uint64_t*) 0; // and where in the next table the gates are that it is a child of
+uint64_t* fan_gates       = (uint64_t*) 0;
+
+uint64_t* known_stamps = (uint64_t*) 0; // per node: the last cube that implied a value of it,
+uint64_t* known_values = (uint64_t*) 0; // the value,
+uint64_t* known_nodes  = (uint64_t*) 0; // and the nodes of which the cube at hand implies one
+uint64_t  known_top    = 0;
+uint64_t  known_stamp  = 0;
+
+uint64_t* found_conditions = (uint64_t*) 0; // elements that the cube at hand implies
+uint64_t* asked_cube       = (uint64_t*) 0; // those elements of a cube that a question is about
 
 uint64_t frames_levels   = 0; // levels so far
 uint64_t frames_capacity = 0;
@@ -11815,6 +11847,321 @@ void frames_word(uint64_t* line, uint64_t* initial) {
   }
 }
 
+uint64_t kind_of(uint64_t nid) {
+  // the word that stands for all of the same kind
+
+  while (*(kinds + nid) != nid) {
+    *(kinds + nid) = *(kinds + *(kinds + nid));
+
+    nid = *(kinds + nid);
+  }
+
+  return nid;
+}
+
+void same_kind(uint64_t* a, uint64_t* b) {
+  // the model brings two words together; not by a constant, which goes with
+  // words of any kind
+
+  if (is_bitvector(get_sid(a)))
+    if (is_bitvector(get_sid(b)))
+      if (width_of(a) == width_of(b))
+        if (not(is_constant_op(get_op(a))))
+          if (not(is_constant_op(get_op(b))))
+            *(kinds + kind_of(get_nid(a))) = kind_of(get_nid(b));
+}
+
+void find_kinds() {
+  uint64_t nid;
+  uint64_t* line;
+  char* op;
+
+  // two words are of the same kind if one is given to the other, compared
+  // with it, or added to it, or if there is a choice between them, and if both
+  // are of the same kind as a third
+
+  kinds = smalloc((max_nid + 1) * sizeof(uint64_t));
+
+  nid = 0;
+
+  while (nid <= max_nid) {
+    *(kinds + nid) = nid;
+
+    nid = nid + 1;
+  }
+
+  nid = 1;
+
+  while (nid <= max_nid) {
+    line = line_of_nid(nid);
+
+    if (line != (uint64_t*) 0) {
+      op = get_op(line);
+
+      if (or(or(op == OP_INIT, op == OP_NEXT), is_comparison_operator(op)))
+        same_kind(get_arg1(line), get_arg2(line));
+      else if (op == OP_ITE) {
+        same_kind(line, get_arg2(line));
+        same_kind(line, get_arg3(line));
+      } else if (or(op == OP_ADD, op == OP_SUB)) {
+        same_kind(line, get_arg1(line));
+        same_kind(line, get_arg2(line));
+      }
+    }
+
+    nid = nid + 1;
+  }
+
+  measure_work = measure_work + max_nid;
+}
+
+void add_candidate(uint64_t literal, uint64_t nid, uint64_t place) {
+  *(candidate_literals + number_of_candidates) = aig_known(literal);
+  *(candidate_nids + number_of_candidates)     = nid;
+  *(candidate_places + number_of_candidates)   = place;
+
+  number_of_candidates = number_of_candidates + 1;
+}
+
+void find_comparisons() {
+  uint64_t nid;
+  uint64_t* line;
+
+  // of words in the model, those that bad states, constraints, and next
+  // values are made of
+
+  nid = 1;
+
+  while (nid <= max_nid) {
+    if (*(sym_stamps + nid) == sym_frame) {
+      line = line_of_nid(nid);
+
+      if (is_comparison_operator(get_op(line)))
+        if (is_bitvector(get_sid(get_arg1(line))))
+          if (width_of(get_arg1(line)) > 1)
+            add_candidate(bv_lit((uint64_t*) *(sym_values + nid), 0), nid, 0);
+    }
+
+    nid = nid + 1;
+  }
+}
+
+void find_pairs() {
+  uint64_t limit;
+  uint64_t i;
+  uint64_t j;
+  uint64_t* a;
+  uint64_t* b;
+
+  // two words of the state of the same kind may be equal, whether or not the
+  // model ever compares them
+
+  limit = number_of_candidates + number_of_state_bits;
+
+  i = 0;
+
+  while (i < number_of_next_lines) {
+    a = get_arg1((uint64_t*) *(next_lines + i));
+
+    if (width_of(a) > 1) {
+      j = 0;
+
+      while (j < i) {
+        b = get_arg1((uint64_t*) *(next_lines + j));
+
+        measure_work = measure_work + 1;
+
+        if (kind_of(get_nid(a)) == kind_of(get_nid(b)))
+          if (number_of_candidates < limit)
+            add_candidate(bv_eq((uint64_t*) *(good_states + *(state_slots + get_nid(a))),
+              (uint64_t*) *(good_states + *(state_slots + get_nid(b)))), get_nid(a), get_nid(b));
+
+        j = j + 1;
+      }
+    }
+
+    i = i + 1;
+  }
+}
+
+void mark_gates() {
+  uint64_t n;
+
+  // all that is below a marked gate; the children of a gate come before it
+
+  n = condition_nodes;
+
+  while (n > 1) {
+    n = n - 1;
+
+    if (*(gate_marks + n))
+      if (not(aig_is_input(n))) {
+        *(gate_marks + *(aig_left + n) / 2)  = 1;
+        *(gate_marks + *(aig_right + n) / 2) = 1;
+      }
+  }
+
+  measure_work = measure_work + condition_nodes;
+}
+
+uint64_t literal_after(uint64_t literal) {
+  uint64_t next;
+
+  // after a step; a constant is one for the blaster
+
+  next = *(gate_nexts + literal / 2) - 1;
+
+  if (next <= AIG_TRUE)
+    if (aig_zero != 0)
+      next = aig_zero + next;
+
+  if (literal % 2)
+    return aig_not(next);
+  else
+    return next;
+}
+
+uint64_t of_literal(uint64_t value, uint64_t literal) {
+  // the value of a literal by that of its node, 2 is not known
+
+  if (value == 2)
+    return 2;
+  else
+    return (value + literal % 2) % 2;
+}
+
+uint64_t of_both(uint64_t a, uint64_t b) {
+  // the value of a conjunction by those of its children, 2 is not known
+
+  if (or(a == 0, b == 0))
+    return 0;
+  else if (and(a == 1, b == 1))
+    return 1;
+  else
+    return 2;
+}
+
+void find_state_gates() {
+  uint64_t n;
+  uint64_t a;
+  uint64_t b;
+
+  // the gates below comparisons that depend on the state only, their values
+  // after a step, by putting the next values of the bits in, and initially
+
+  *gate_nexts = 1;
+
+  if (aig_zero != 0)
+    *(gate_nexts + aig_zero / 2) = aig_zero + 1;
+
+  n = 0;
+
+  while (n < number_of_state_bits) {
+    *(gate_nexts + *(bit_literals + n) / 2)    = *(bit_nexts + n) + 1;
+    *(gate_initials + *(bit_literals + n) / 2) = *(bit_initials + n);
+
+    n = n + 1;
+  }
+
+  n = 1;
+
+  while (n < condition_nodes) {
+    if (*(gate_marks + n))
+      if (not(aig_is_input(n))) {
+        a = *(aig_left + n);
+        b = *(aig_right + n);
+
+        if (*(gate_nexts + a / 2) != 0)
+          if (*(gate_nexts + b / 2) != 0) {
+            // one after the other, see aig_or_ands
+            a = literal_after(a);
+            b = literal_after(b);
+
+            *(gate_nexts + n) = aig_and(a, b) + 1;
+
+            a = *(aig_left + n);
+            b = *(aig_right + n);
+
+            *(gate_initials + n) = of_both(of_literal(*(gate_initials + a / 2), a), of_literal(*(gate_initials + b / 2), b));
+          }
+      }
+
+    n = n + 1;
+  }
+}
+
+void add_condition(uint64_t candidate) {
+  uint64_t literal;
+
+  literal = *(candidate_literals + candidate);
+
+  *(bit_literals + number_of_elements) = literal;
+  *(bit_nexts + number_of_elements)    = aig_known(literal_after(literal));
+  *(bit_initials + number_of_elements) = of_literal(*(gate_initials + literal / 2), literal);
+  *(bit_nids + number_of_elements)     = *(candidate_nids + candidate);
+  *(bit_places + number_of_elements)   = *(candidate_places + candidate);
+
+  number_of_elements = number_of_elements + 1;
+}
+
+void find_conditions() {
+  uint64_t size;
+  uint64_t i;
+  uint64_t n;
+
+  // the comparisons that depend on the state only, and are not a constant or a
+  // bit of the state
+
+  size = max_nid + number_of_state_bits + 1;
+
+  candidate_literals = smalloc(size * sizeof(uint64_t));
+  candidate_nids     = smalloc(size * sizeof(uint64_t));
+  candidate_places   = smalloc(size * sizeof(uint64_t));
+
+  number_of_candidates = 0;
+
+  find_kinds();
+  find_comparisons();
+  find_pairs();
+
+  condition_nodes = aig_nodes;
+
+  gate_marks    = zmalloc(condition_nodes * sizeof(uint64_t));
+  gate_nexts    = zmalloc(condition_nodes * sizeof(uint64_t));
+  gate_initials = zmalloc(condition_nodes * sizeof(uint64_t));
+  gate_elements = zmalloc(condition_nodes * sizeof(uint64_t));
+
+  i = 0;
+
+  while (i < number_of_candidates) {
+    *(gate_marks + *(candidate_literals + i) / 2) = 1;
+
+    i = i + 1;
+  }
+
+  mark_gates();
+
+  find_state_gates();
+
+  i = 0;
+
+  while (i < number_of_candidates) {
+    n = *(candidate_literals + i) / 2;
+
+    if (n > 0)
+      if (not(aig_is_input(n)))
+        if (*(gate_nexts + n) != 0)
+          if (*(gate_elements + n) == 0)
+            if (number_of_elements < 2 * number_of_state_bits) {
+              *(gate_elements + n) = 1;
+
+              add_condition(i);
+            }
+
+    i = i + 1;
+  }
+}
+
 void frames_model() {
   uint64_t* initial;
   uint64_t bits;
@@ -11842,12 +12189,18 @@ void frames_model() {
     n = n + 1;
   }
 
-  bit_literals = smalloc((bits + 1) * sizeof(uint64_t));
-  bit_nexts    = smalloc((bits + 1) * sizeof(uint64_t));
-  bit_initials = smalloc((bits + 1) * sizeof(uint64_t));
-  bit_nids     = smalloc((bits + 1) * sizeof(uint64_t));
-  bit_places   = smalloc((bits + 1) * sizeof(uint64_t));
-  bit_reached  = zmalloc((bits + 1) * sizeof(uint64_t));
+  if (frames_compares)
+    // as many conditions as bits, at most
+    n = 2 * bits;
+  else
+    n = bits;
+
+  bit_literals = smalloc((n + 1) * sizeof(uint64_t));
+  bit_nexts    = smalloc((n + 1) * sizeof(uint64_t));
+  bit_initials = smalloc((n + 1) * sizeof(uint64_t));
+  bit_nids     = smalloc((n + 1) * sizeof(uint64_t));
+  bit_places   = smalloc((n + 1) * sizeof(uint64_t));
+  bit_reached  = zmalloc((n + 1) * sizeof(uint64_t));
 
   number_of_state_bits = 0;
 
@@ -11859,15 +12212,132 @@ void frames_model() {
     n = n + 1;
   }
 
+  number_of_elements = number_of_state_bits;
+
+  if (frames_compares)
+    find_conditions();
+
   node_bits = zmalloc(aig_nodes * sizeof(uint64_t));
 
   n = 0;
 
-  while (n < number_of_state_bits) {
+  while (n < number_of_elements) {
     *(node_bits + *(bit_literals + n) / 2) = n + 1;
 
     n = n + 1;
   }
+}
+
+void add_fan(uint64_t child, uint64_t gate) {
+  *(fan_gates + *(gate_elements + child)) = gate;
+
+  *(gate_elements + child) = *(gate_elements + child) + 1;
+}
+
+void find_fans() {
+  uint64_t n;
+  uint64_t a;
+  uint64_t b;
+
+  // per node below a condition the gates that it is a child of
+
+  mark_gates();
+
+  fan_firsts = zmalloc((condition_nodes + 1) * sizeof(uint64_t));
+  fan_gates  = smalloc((2 * condition_nodes + 1) * sizeof(uint64_t));
+
+  n = 1;
+
+  while (n < condition_nodes) {
+    if (*(gate_marks + n))
+      if (not(aig_is_input(n))) {
+        a = *(aig_left + n) / 2 + 1;
+        b = *(aig_right + n) / 2 + 1;
+
+        *(fan_firsts + a) = *(fan_firsts + a) + 1;
+        *(fan_firsts + b) = *(fan_firsts + b) + 1;
+      }
+
+    n = n + 1;
+  }
+
+  n = 0;
+
+  while (n < condition_nodes) {
+    // where the next one goes
+    *(gate_elements + n) = *(fan_firsts + n);
+
+    *(fan_firsts + n + 1) = *(fan_firsts + n + 1) + *(fan_firsts + n);
+
+    n = n + 1;
+  }
+
+  n = 1;
+
+  while (n < condition_nodes) {
+    if (*(gate_marks + n))
+      if (not(aig_is_input(n))) {
+        add_fan(*(aig_left + n) / 2, n);
+        add_fan(*(aig_right + n) / 2, n);
+      }
+
+    n = n + 1;
+  }
+}
+
+void reach_conditions() {
+  uint64_t i;
+  uint64_t n;
+
+  // the conditions all of whose bits are reached; with these their next values
+  // depend on no bits that are not
+
+  i = 0;
+
+  while (i < number_of_state_bits) {
+    if (*(bit_reached + i) == 0)
+      *(gate_nexts + *(bit_literals + i) / 2) = 0;
+
+    i = i + 1;
+  }
+
+  n = 1;
+
+  while (n < condition_nodes) {
+    if (*(gate_marks + n))
+      if (not(aig_is_input(n)))
+        if (or(*(gate_nexts + *(aig_left + n) / 2) == 0, *(gate_nexts + *(aig_right + n) / 2) == 0))
+          *(gate_nexts + n) = 0;
+
+    // for find_fans
+    *(gate_marks + n) = 0;
+
+    n = n + 1;
+  }
+
+  i = number_of_state_bits;
+
+  while (i < number_of_elements) {
+    n = *(bit_literals + i) / 2;
+
+    if (*(gate_nexts + n) != 0) {
+      *(bit_reached + i) = 1;
+      *(gate_marks + n)  = 1;
+
+      cnf_add(*(bit_literals + i));
+      cnf_add(*(bit_nexts + i));
+    }
+
+    i = i + 1;
+  }
+
+  find_fans();
+
+  known_stamps = zmalloc(condition_nodes * sizeof(uint64_t));
+  known_values = smalloc(condition_nodes * sizeof(uint64_t));
+  known_nodes  = smalloc(condition_nodes * sizeof(uint64_t));
+
+  found_conditions = smalloc((number_of_elements + 1) * sizeof(uint64_t));
 }
 
 void frames_cone() {
@@ -11900,6 +12370,9 @@ void frames_cone() {
 
     i = i + 1;
   }
+
+  if (number_of_elements > number_of_state_bits)
+    reach_conditions();
 }
 
 void frames_formula() {
@@ -11931,27 +12404,29 @@ void frames_formula() {
   reach_marks     = zmalloc(variable_capacity * sizeof(uint64_t));
   reach_variables = zmalloc(variable_capacity * sizeof(uint64_t));
 
-  question_clause = smalloc((number_of_state_bits + 2) * sizeof(uint64_t));
+  question_clause = smalloc((number_of_elements + 2) * sizeof(uint64_t));
 
   number_of_facts = 0;
 
-  element_stamps = zmalloc((2 * number_of_state_bits + 2) * sizeof(uint64_t));
+  element_stamps = zmalloc((2 * number_of_elements + 2) * sizeof(uint64_t));
   node_stamps    = zmalloc(aig_nodes * sizeof(uint64_t));
 
   // a node reached the first time puts its two children on the stack
-  node_stack = smalloc((2 * aig_nodes + number_of_state_bits + number_of_frames_constraints + 2) * sizeof(uint64_t));
+  node_stack = smalloc((2 * aig_nodes + number_of_elements + number_of_frames_constraints + 2) * sizeof(uint64_t));
 
-  found_bits   = smalloc((number_of_state_bits + 1) * sizeof(uint64_t));
-  smaller_cube = smalloc((number_of_state_bits + 2) * sizeof(uint64_t));
-  needed_cube  = smalloc((number_of_state_bits + 2) * sizeof(uint64_t));
+  found_bits   = smalloc((number_of_elements + 1) * sizeof(uint64_t));
+  smaller_cube = smalloc((number_of_elements + 2) * sizeof(uint64_t));
+  needed_cube  = smalloc((number_of_elements + 2) * sizeof(uint64_t));
+
+  asked_cube   = smalloc((number_of_elements + 2) * sizeof(uint64_t));
 
   question_literal = 2 * frames_variable();
 
   reach_stamps = zmalloc(aig_nodes * sizeof(uint64_t));
   reach_nodes  = smalloc(aig_nodes * sizeof(uint64_t));
 
-  lemma_bits   = smalloc((number_of_state_bits + 1) * sizeof(uint64_t));
-  bit_is_lemma = zmalloc((number_of_state_bits + 1) * sizeof(uint64_t));
+  lemma_bits   = smalloc((number_of_elements + 1) * sizeof(uint64_t));
+  bit_is_lemma = zmalloc((number_of_elements + 1) * sizeof(uint64_t));
 
   number_of_lemma_bits = 0;
 }
@@ -12385,16 +12860,101 @@ uint64_t push_children(uint64_t top, uint64_t n) {
   return top + 1;
 }
 
+void know_node(uint64_t n, uint64_t value) {
+  *(known_stamps + n) = known_stamp;
+  *(known_values + n) = value;
+
+  *(known_nodes + known_top) = n;
+
+  known_top = known_top + 1;
+}
+
+uint64_t known_literal(uint64_t literal) {
+  // 0 or 1 if the cube at hand implies it, and 2 if not
+
+  if (*(known_stamps + literal / 2) == known_stamp)
+    return of_literal(*(known_values + literal / 2), literal);
+  else
+    return 2;
+}
+
+uint64_t imply_conditions(uint64_t size) {
+  uint64_t conditions;
+  uint64_t value;
+  uint64_t gate;
+  uint64_t i;
+  uint64_t j;
+  uint64_t n;
+
+  // the conditions that have the same value in all states that have the bits
+  // found, whatever their other bits: they take no state out of the cube;
+  // returns how many there are
+
+  known_stamp = known_stamp + 1;
+
+  known_top = 0;
+
+  if (aig_zero != 0)
+    know_node(aig_zero / 2, 0);
+
+  i = 0;
+
+  while (i < size) {
+    n = *(bit_literals + *(found_bits + i)) / 2;
+
+    know_node(n, node_value(2 * n));
+
+    i = i + 1;
+  }
+
+  conditions = 0;
+
+  i = 0;
+
+  while (i < known_top) {
+    n = *(known_nodes + i);
+
+    if (*(node_bits + n) > number_of_state_bits) {
+      *(found_conditions + conditions) = *(node_bits + n) - 1;
+
+      conditions = conditions + 1;
+    }
+
+    j = *(fan_firsts + n);
+
+    while (j < *(fan_firsts + n + 1)) {
+      gate = *(fan_gates + j);
+
+      measure_work = measure_work + 1;
+
+      if (*(known_stamps + gate) != known_stamp) {
+        value = of_both(known_literal(*(aig_left + gate)), known_literal(*(aig_right + gate)));
+
+        if (value != 2)
+          know_node(gate, value);
+      }
+
+      j = j + 1;
+    }
+
+    i = i + 1;
+  }
+
+  return conditions;
+}
+
 uint64_t* explain_state(uint64_t* target) {
   uint64_t top;
   uint64_t size;
+  uint64_t conditions;
   uint64_t n;
   uint64_t i;
   uint64_t* cube;
 
   // the bits of the state found by which, with the inputs found, a step leads
   // into the target, or, without one, the state is bad, and by which it
-  // satisfies the constraints: every state that has them does the same
+  // satisfies the constraints: every state that has them does the same; before
+  // them the conditions that they imply
 
   frames_stamp = frames_stamp + 1;
 
@@ -12404,12 +12964,20 @@ uint64_t* explain_state(uint64_t* target) {
     *node_stack = frames_bad / 2;
 
     top = 1;
-  } else
-    while (top < *target) {
-      *(node_stack + top) = *(bit_nexts + *(target + top + 1) / 2) / 2;
+  } else {
+    i = 1;
 
-      top = top + 1;
+    while (i <= *target) {
+      // the bits of the target imply its conditions
+      if (*(target + i) / 2 < number_of_state_bits) {
+        *(node_stack + top) = *(bit_nexts + *(target + i) / 2) / 2;
+
+        top = top + 1;
+      }
+
+      i = i + 1;
     }
+  }
 
   i = 0;
 
@@ -12445,16 +13013,31 @@ uint64_t* explain_state(uint64_t* target) {
     }
   }
 
-  cube = smalloc((size + 1) * sizeof(uint64_t));
+  conditions = 0;
 
-  *cube = size;
+  if (number_of_elements > number_of_state_bits)
+    conditions = imply_conditions(size);
+
+  cube = smalloc((conditions + size + 1) * sizeof(uint64_t));
+
+  *cube = conditions + size;
+
+  i = 0;
+
+  while (i < conditions) {
+    n = *(found_conditions + i);
+
+    *(cube + i + 1) = 2 * n + known_literal(*(bit_literals + n));
+
+    i = i + 1;
+  }
 
   i = 0;
 
   while (i < size) {
     n = *(found_bits + i);
 
-    *(cube + i + 1) = 2 * n + node_value(*(bit_literals + n));
+    *(cube + conditions + i + 1) = 2 * n + node_value(*(bit_literals + n));
 
     i = i + 1;
   }
@@ -12930,6 +13513,102 @@ void oblige(uint64_t* cube, uint64_t level, uint64_t steps) {
   *(frames_obligations + level) = (uint64_t) obligation;
 }
 
+void ask_about(uint64_t* cube, uint64_t conditions) {
+  uint64_t size;
+  uint64_t bit;
+  uint64_t asked;
+  uint64_t i;
+
+  // asked_cube becomes the conditions of the cube with its states of one bit,
+  // or its bits
+
+  size = 0;
+
+  i = 1;
+
+  while (i <= *cube) {
+    bit = *(cube + i) / 2;
+
+    asked = bit < number_of_state_bits;
+
+    if (conditions) {
+      if (asked)
+        asked = width_of(line_of_nid(*(bit_nids + bit))) == 1;
+      else
+        asked = 1;
+    }
+
+    if (asked) {
+      size = size + 1;
+
+      *(asked_cube + size) = *(cube + i);
+    }
+
+    i = i + 1;
+  }
+
+  *asked_cube = size;
+}
+
+uint64_t is_excluded_by_conditions(uint64_t* cube, uint64_t level) {
+  // is there no step from the level into the states that have the conditions
+  // of the cube? They are more than those of the cube, and a lemma about words
+  // is often one where there are many about bits
+
+  if (*(cube + 1) / 2 < number_of_state_bits)
+    // it has none
+    return 0;
+
+  ask_about(cube, 1);
+
+  if (*asked_cube == *cube)
+    return 0;
+
+  if (has_initial_state(asked_cube))
+    return 0;
+
+  return is_reached_from(level, asked_cube) == 0;
+}
+
+uint64_t is_cube_reached(uint64_t* cube, uint64_t level) {
+  // does a step lead from the level into the cube? If not, needed_cube is a
+  // cube of which the same is true
+
+  if (number_of_elements == number_of_state_bits)
+    return is_reached_from(level, cube);
+
+  if (is_excluded_by_conditions(cube, level))
+    return 0;
+
+  // the bits alone are the same cube; if a condition says that no initial
+  // state is in it, a bit does, since the initial values of bits, as far as
+  // they are known, would imply another value of the condition
+
+  ask_about(cube, 0);
+
+  return is_reached_from(level, asked_cube);
+}
+
+uint64_t copy_elements(uint64_t* to, uint64_t size, uint64_t* from, uint64_t conditions) {
+  uint64_t i;
+
+  // the conditions or the bits, after those that are there
+
+  i = 1;
+
+  while (i <= *from) {
+    if ((*(from + i) / 2 >= number_of_state_bits) == conditions) {
+      size = size + 1;
+
+      *(to + size) = *(from + i);
+    }
+
+    i = i + 1;
+  }
+
+  return size;
+}
+
 uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
   uint64_t* before;
   uint64_t* lemma;
@@ -12945,7 +13624,7 @@ uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
     return 1;
   }
 
-  if (is_reached_from(level - 1, cube)) {
+  if (is_cube_reached(cube, level - 1)) {
     if (frames_gave_up)
       return 0;
 
@@ -12965,7 +13644,9 @@ uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
 
   lemma = smalloc((*needed_cube + 1) * sizeof(uint64_t));
 
-  memcopy(lemma, needed_cube, (*needed_cube + 1) * sizeof(uint64_t));
+  // the bits first, so that they are left out before the conditions
+
+  *lemma = copy_elements(lemma, copy_elements(lemma, 0, needed_cube, 0), needed_cube, 1);
 
   generalize(lemma, level - 1);
 
@@ -13088,32 +13769,46 @@ uint64_t is_closed() {
 uint64_t write_cube(uint64_t fd, uint64_t nid, uint64_t sid, uint64_t* cube) {
   uint64_t i;
   uint64_t bit;
+  uint64_t value;
 
   // lines from nid on, the last of which is that the state is not in the
-  // cube: one of the bits has the other value
+  // cube: one of the elements has the other value
 
   i = 1;
 
   while (i <= *cube) {
     bit = *(cube + i) / 2;
 
-    dprintf(fd, "%lu slice %lu %lu %lu %lu\n", nid, sid, *(bit_nids + bit), *(bit_places + bit), *(bit_places + bit));
+    value = nid;
 
-    nid = nid + 1;
+    if (bit < number_of_state_bits)
+      dprintf(fd, "%lu slice %lu %lu %lu %lu\n", nid, sid, *(bit_nids + bit), *(bit_places + bit), *(bit_places + bit));
+    else if (*(bit_places + bit) != 0)
+      dprintf(fd, "%lu eq %lu %lu %lu\n", nid, sid, *(bit_nids + bit), *(bit_places + bit));
+    else
+      // a line of the model
+      value = *(bit_nids + bit);
+
+    if (value == nid)
+      nid = nid + 1;
 
     if (*(cube + i) % 2) {
-      dprintf(fd, "%lu not %lu %lu\n", nid, sid, nid - 1);
+      dprintf(fd, "%lu not %lu %lu\n", nid, sid, value);
+
+      value = nid;
 
       nid = nid + 1;
     }
 
     if (i > 1) {
-      dprintf(fd, "%lu or %lu %lu %lu\n", nid, sid, nid - 1, cube_nid);
+      dprintf(fd, "%lu or %lu %lu %lu\n", nid, sid, value, cube_nid);
+
+      value = nid;
 
       nid = nid + 1;
     }
 
-    cube_nid = nid - 1;
+    cube_nid = value;
 
     i = i + 1;
   }
@@ -13163,7 +13858,7 @@ uint64_t write_proof() {
       if (proof_name != (char*) 0) {
         nid = write_cube(fd, nid, sid, (uint64_t*) *(lemma_cubes + i));
 
-        dprintf(fd, "%lu and %lu %lu %lu\n", nid, sid, nid - 1, all);
+        dprintf(fd, "%lu and %lu %lu %lu\n", nid, sid, cube_nid, all);
 
         all = nid;
 
@@ -14639,6 +15334,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     estimate_phases = value;
   else if (string_compare(name, "reach"))
     estimate_reaches = value;
+  else if (string_compare(name, "conditions"))
+    frames_compares = value;
   else if (string_compare(name, "restart"))
     estimate_restarts = value;
   else if (string_compare(name, "carry"))

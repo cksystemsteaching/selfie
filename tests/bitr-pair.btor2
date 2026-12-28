@@ -1,0 +1,26 @@
+; lemmas about words: two counters that count the same steps, and the difference of the two before the last step
+;
+; It is never other than 0, since the counters are always equal. That is one
+; lemma about two words, which no line of the model compares, or, of bits only,
+; 14 lemmas: three per bit, with any number of them, and two more.
+1 sort bitvec 1
+2 sort bitvec 4
+10 constd 2 0
+11 constd 2 1
+20 state 2 x
+21 state 2 y
+22 state 2 d
+23 init 2 20 10
+24 init 2 21 10
+25 init 2 22 10
+30 input 1 counts
+31 add 2 20 11
+32 add 2 21 11
+33 ite 2 30 31 20
+34 ite 2 30 32 21
+35 sub 2 20 21
+36 next 2 20 33
+37 next 2 21 34
+38 next 2 22 35
+40 neq 1 22 10
+41 bad 40 d-is-not-0

@@ -1244,6 +1244,22 @@ Predicted, three orders, 60 s, with and without, by the mean:
 
 If one of the three is missed, `conditions` goes under "Tried and taken out", and there is no fourth version.
 
+**The last version held on all three, and is built.** By the mean of three orders, 60 s, `frames` alone without a budget:
+
+| models | without | with | asked for |
+| --- | --- | --- | --- |
+| the 101 safe ones | 54.7 | 58.3 (59, 59, 57) | 57.7 |
+| 63 of HWMCC 2020 | 35.3 | 35.0 (35 each) | at most half a model fewer |
+| 187 of the tests of AVR, not run here before | 126 | 129 (each order) | 127 |
+
+On the new set `pipeline`, `vis_arrays_two_p2`, and `vis_arrays_vsaR_p16` are proved in every order, in 0.02, 4, and 0.05 s, and in none without; nothing is lost, and the time is the same by the median. Lost are `brp2.3` (2 of 3 orders), `frogs.5` (1), and one order each of `divthree-p050`, `p061`, and `p119`, where the order moves more than the switch. Fewer pairs also gain less than all pairs did on the 101 (61.3), which is what the 63 were for.
+
+In bitr it is the switch `conditions` of `frames`, on by default. It differs from the copy in three things: the comparisons are taken in the order of their nids and not in that of their evaluation; there are at most as many conditions as bits, where the copy had limits that were numbers; and a proof is written with its conditions, so that it can be checked. `tests/bitr-pair.btor2` is the smallest case: two counters that are always equal, 2 lemmas with `conditions` for words of any width w tried (4 to 32), and 3w + 2 without. Turned off, bitr has the figures of before on three models.
+
+What is measured with it now: every proof on the five sets of models, checked by btormc; and the 161 with both budgets in three orders, where at least 2 more than 49.3 are predicted, fewer than on the 101 without a budget, since the budget ends some, and at least 21 bad states found and 104 answered as before.
+
+**Every proof is confirmed.** On the 425 models of the five sets, 74 of them bad, bitr with `conditions` and its budget writes 195 proofs, none of a bad model, and btormc finds no fault in any: no initial state violates the lemmas, and no step from states in which they hold ends in one in which they do not, or starts in a bad one (`results/cond-pc.txt`). None of the 74 is called safe in the runs of the copy either, 21 are found bad.
+
 ## Tried and taken out
 
 - **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
