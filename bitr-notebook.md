@@ -1352,6 +1352,15 @@ The work is 0.50 and the memory 0.46 by the geometric mean. The two sets of runs
 
 **`resume`: no model is lost, and the work is missed by a hair.** (`scratch/resume`, `results/resume-h20.txt`) 36 of the 63 are proved with the interruptions, and the same 36 without, where 0.9 of them were asked for. The 17 that both prove and that were interrupted take 1.2015 times the work by the median, 1.20 by the geometric mean, where at most 1.2 was asked: missed. One takes 2.5 times, `frogs.5`, the others 0.91 to 1.40. So a turn needs to keep its lemmas and nothing else, and pays a fifth for what the loop has to learn again.
 
+**Where the bounded check can be interrupted: only within a question.** Rounds of the bounded check with `prove`, 50 s, on models without an answer (`scratch/turns`, 70 of 95 looked at so far): on more than half of them one round, which is mostly one question, takes more than 25 s, on many of the models that `frames` proves 30 to 50. A turn that waits for the end of a question would not come.
+
+**Prediction, `again` as turns: every turn has twice the work of the one before, whoever has it.** `frames` has the first, with its 600 million units, the bounded check the second, with 1,200, and so on. Who is interrupted gives up the question at hand and asks it again in its next turn, `frames` with its lemmas and the bounded check with its paths; that costs no more than a part of what was done, as the turns double. At the bound of either nothing is waited for, and `frames` goes on without a budget, as before, now from its lemmas. There is no second switch, and one constant, which was there. Simulated from runs that were there (`scratch/turns/sim.py`), with a fifth more work for `frames` after an interruption, among six ways to size the turns: 30, 28, and 27 of the 63 of HWMCC 2020 are proved, no bad state lost, the only way with both. Predicted for bitr with `frames`, `prove`, and `again`, bound 50, 60 s, 6 GB:
+
+- on the 63 of HWMCC 2020, bitr's own order, at least 26 proved, against 19 with `again` as it is; below 23 it is taken out;
+- on the 161, three orders, at least 59.3 proved by the mean, as many as now, and at least 20.7 bad states found; below 58.3 or 20.0 it is taken out;
+- no bad model proved, and btormc confirms every proof written on the 101;
+- without `again` regions, work, and kept are what they were.
+
 ## Tried and taken out
 
 - **`equal`, bits of the state that are equal in every state reached are one bit** (a copy, never on the branch; `/root/bench/scratch/equal/mk.py` on the VM makes it from `tools/bitr.c` of commit `843eb581`, about 130 lines). The largest set of equalities up to negation, between bits of the state and with constants, that is true initially and kept by every step, found by 64 worlds at a time and then by the loop. 1.3 more of the 161 proved over three orders, where at least 3 were predicted and 2 was the stop; `fib_30` and `kalman_bit_width_small` are the ones it is good for.
