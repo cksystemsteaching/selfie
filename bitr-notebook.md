@@ -1219,6 +1219,19 @@ Cheapest refutation, in the copy, in bitr's own order, 60 s, on the nine models 
 
 Next the 101 in three orders, the 40 bad models, and 156 safe models of HWMCC 2024 that are in none of the lists used here so far, one order, with and without (`results/imp-bad.txt`, `imp-safe.txt`, `imp-fresh.txt`).
 
+**Held on the 101: 6.7 more proved, where at least 3 were predicted.** 61, 60, and 63 in the three orders, 61.3 by the mean, against 54.7. None of the 40 bad models is proved (11 found bad), no safe model is called bad.
+
+| models | without, of 3 orders | with |
+| --- | --- | --- |
+| `simple_vardep_1`, `jm2006`, `mod3`, `fib_37`, `Problem16_label07` | 0 | 3 each |
+| `Problem07_label01`, `Problem11_label26`, `qflexpress_divfive-p093` | 0 | 2 each |
+| `divthree-p127` | 0 | 1 |
+| `brp2.3.prop2-func-interl` | 2 | 0 |
+
+Where both prove, the time is the same by the median and 0.72 by the geometric mean. `divfive-p162` is not proved in any order: that was luck.
+
+**The 156 unseen models say nothing.** 4 proved with and 4 without, the same four, where more were asked for. Nearly all the others are not read: they have words of more than 64 bits, which bitr refuses, and I did not check that before. So that condition is not met, and the test had no power to meet it. A second one, stated before it is run: of HWMCC 2020 the 63 models that an engine there proved safe, that bitr reads, and that are not among the 161, by name or by content; in three orders, 60 s, with and without. At least 1 more proved by the mean, and none of the 34 bad ones proved. If that is missed `conditions` is not built, whatever the 101 say.
+
 ## Tried and taken out
 
 - **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
