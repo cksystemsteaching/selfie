@@ -290,6 +290,8 @@ It gains models that take 60 s and more without it in less than 2 s, and loses `
 | 63 safe models of HWMCC 2020 | 35.3 | 35.0 | 34.8 |
 | 187 models of the tests of AVR, new here | 126 | 129 | 127 |
 
-btormc confirms all 195 proofs that bitr writes on 425 models, none of which is of a bad one. That two counters are always equal is 2 lemmas now, and 98 at 32 bits without. What the budgets leave of it, on the 161, is being measured.
+btormc confirms all 195 proofs that bitr writes on 425 models, none of which is of a bad one. That two counters are always equal is 2 lemmas now, and 98 at 32 bits without.
 
-GitHub: Linux, Windows, and macOS pass on `2b671551`, and the autograder.
+With the budgets, on the 161, in three orders, it holds as well: 55.0 proved by the mean where it was 49.3 (at least 2 more were predicted), 21.0 bad states found (21.3 before, at least 21 predicted), 105.3 answered (104.3 before). One bad state is found in one order only now, since `frames` takes time that the bounded check needs there. A first count said 58.7 and was wrong, by the script that counted and not by bitr; the runs were made again.
+
+GitHub: Linux, Windows, and the autograder pass on `843eb581`. The job on macOS did not start, since GitHub had no machine for it; the last one that passed is on `2b671551`.

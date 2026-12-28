@@ -1260,6 +1260,19 @@ What is measured with it now: every proof on the five sets of models, checked by
 
 **Every proof is confirmed.** On the 425 models of the five sets, 74 of them bad, bitr with `conditions` and its budget writes 195 proofs, none of a bad model, and btormc finds no fault in any: no initial state violates the lemmas, and no step from states in which they hold ends in one in which they do not, or starts in a bad one (`results/cond-pc.txt`). None of the 74 is called safe in the runs of the copy either, 21 are found bad.
 
+**The 161 with both budgets: held.** As in the runs that gave 49.3, bound 50, 60 s, 6 GB, in the same three orders:
+
+| predicted | outcome |
+| --- | --- |
+| at least 2 more proved, by the mean | 5.7 more, 55.0 against 49.3: 55 in every order, and 48, 50, and 50 before |
+| at least 21 bad states found, by the mean | 21.0, and 21.3 before |
+| answered as before, 104 | 105.3, and 104.3 before |
+| no bad model proved | none |
+
+`fib_37`, `jm2006`, `mod3`, and `simple_vardep_1` are new in every order, and `divfive-p040`, `divthree-p050`, and `p119` in two of three; `divthree-p061` is lost in one. The bad state of `pals_lcr-var-start-time.6.1` is found in 33.5 s in one order, and not in 60 s in the other two, where it took 24 to 27 s before: the budget of `frames` buys no proof there. These figures are from a second run. The script of the first one took the line "no proof: the question from any state is given up" for a proof and counted 58.7; two bad models among the proved showed it. The runs of before were counted by another script, and that one is used now (`results/cond2-*.txt`).
+
+**`frames` ends at the bound with budget left, and that costs nothing yet.** Six of the 46 safe models that are proved in no order are not given up: `frames` comes to 50 instructions, some in less than a second, and stops there. A proof has no bound, so it could go on. But of the six only `qflexpress-p088` and `p131` are proved in the runs of the copy to a bound of 1,000, at 98 to 139 instructions, and with 624 to 1,939 million units in all three orders, where the budget is 600. The other four are not proved there at all. So going on gains about nothing with this budget, and it is not built.
+
 ## Tried and taken out
 
 - **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
