@@ -1197,7 +1197,23 @@ Cheapest refutation, in a copy, `frames` alone without a budget, 60 s, bound 1,0
 
 **Held on the 43: six proved.** The copy (`/root/bench/scratch/cond/mk.py`, `results/cond-never.txt`), where at least 4 were predicted: `simple_vardep_1` in 0.3 s with 2 lemmas, `jm2006` in 0.12 s, `fib_37` in 0.02 s, `mod3.c.v+sep-reducer` in 1.4 s, `Problem16_label07` in 14 s, and `qspiflash` `divfive-p162` in 38 s, which may be luck. The first five take 3 to 18 lemmas. With conditions turned off the copy has the figures of bitr on `p040`. `up` is not proved: it seems to need that the sum of two words is a third, and no comparison of the model says so. Neither kind of condition does it alone: without the equal words `jm2006` is not proved within 2,000 million units, without the comparisons of the model `mod3` is not.
 
-Next, as predicted, the 101 in three orders and the 40 bad models.
+**Missed on the 101: 2.3 more proved, where at least 3 were predicted.** 58, 57, and 56 in the three orders, 57.0 by the mean, against 54, 55, and 55 (`results/cond-safe.txt`). None of the 40 bad models is proved, 9 are found bad in the time, and no safe model is called bad. So `conditions` is not built as it is. What it does is one-sided, though:
+
+| models | without | with, of 3 orders |
+| --- | --- | --- |
+| `simple_vardep_1`, `jm2006`, `mod3`, `fib_37` | 0 | 3 each, in 0.02 to 1.9 s |
+| `Problem16_label07`, `divfive-p162` | 0 | 2, 1 |
+| `cal182` | 3, in 0.1 s | 0 |
+| `gcd` | 3, in 21 to 31 s | 0 |
+| `brp2.3.prop2-func-interl` | 2, in 40 and 50 s | 0 |
+
+On the 156 runs proved by both the questions are the same by the median, and the time is 1.11 times as long. With and without together prove 61 models in some order. `cal182` has 249 words and 6,740 pairs of the same width, 2,000 of which were taken, which was the limit of the copy; its questions, 170 in all, then take 480,185 conflicts where 554 took 756.
+
+**The other engines on the 43, finished** (`results/never-who.txt`): rIC3's IC3 with internal signals 15, its IC3 13, AVR 9, rIC3's k-induction 7, Pono's `ic3sa` 4, its `ic3ia` 2. An internal signal is a gate over the state as an element, so it is the same idea on gates in place of words; it has `simple_vardep_1`, `mod3`, `Problem16_label07`, and `Problem03_label51`, which its IC3 without does not have.
+
+**Prediction, `conditions` that a cube implies.** What was wrong is a statement and not a constant: a cube got the values of *all* conditions in the state that was found. That makes the cube smaller, so that there are more cubes to exclude, and every question decides on all conditions. A cube should stay the set of states that it is. So it is explained by bits, as without `conditions`, and has as further elements the conditions that have one value in all its states, by evaluating them with the bits outside the cube unknown. They take no state out of the cube, and a lemma may be made of them. A question depends on the conditions that are in it or in a lemma, as with bits, and on no others. Obligations are cubes of bits.
+
+Cheapest refutation, in the copy, in bitr's own order, 60 s, on the nine models of the table: at least 4 of the 5 without `divfive-p162` that were gained are still proved, `cal182` in less than 1 s, and `gcd` or `brp2.3`. If not: stop, and `conditions` is under "Tried and taken out". Whether the conditions are also asked together with the bits, or only alone, is chosen on these nine. Then the 101 in three orders with the margin as it was, 57.7 by the mean, and none of the 40 bad models proved. Since the change was made by looking at models among the 101, that is not enough: on safe models of HWMCC that no switch was ever judged on it must prove more than without it.
 
 ## Tried and taken out
 
