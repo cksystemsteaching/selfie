@@ -215,6 +215,22 @@ uint64_t number_of_next_lines     = 0;
 uint64_t number_of_state_lines    = 0;
 uint64_t number_of_property_lines = 0;
 
+// the next lines that the model checker steps: with cone, of the states that
+// a bad state or a constraint depends on, after any number of steps
+
+uint64_t* step_lines = (uint64_t*) 0;
+
+uint64_t number_of_step_lines = 0;
+
+uint64_t* line_needed  = (uint64_t*) 0; // per nid: a bad state or a constraint depends on the line
+uint64_t* needed_lines = (uint64_t*) 0; // those lines that were not looked at yet
+
+uint64_t number_of_needed_lines = 0;
+
+void need_line(uint64_t* line);
+void need_arguments(uint64_t* line);
+void find_step_lines();
+
 // -----------------------------------------------------------------
 // -------------------------- BIT BLASTER --------------------------
 // -----------------------------------------------------------------
@@ -1473,6 +1489,8 @@ uint64_t bad_any = 0; // literal that is true iff some bad state holds in the cu
 
 uint64_t path_forks = 1; // switch fork: a path is split where the next value of a state is a choice between constants;
                          // without it there is one path, and the model is unrolled
+
+uint64_t path_cones = 1; // switch cone: a state that no bad state and no constraint depends on is not stepped
 
 uint64_t path_joins = 1; // switch join, a rule of the bracket: paths that differ only in data are one path
 
@@ -2786,6 +2804,134 @@ void collect_lines() {
     }
 
     nid = nid + 1;
+  }
+}
+
+void need_line(uint64_t* line) {
+  if (*(line_needed + get_nid(line)))
+    return;
+
+  *(line_needed + get_nid(line)) = 1;
+
+  *(needed_lines + number_of_needed_lines) = (uint64_t) line;
+
+  number_of_needed_lines = number_of_needed_lines + 1;
+}
+
+void need_arguments(uint64_t* line) {
+  char* op;
+
+  // the lines that the value of a line depends on, in the same step
+
+  op = get_op(line);
+
+  if (op == OP_STATE)
+    return;
+  else if (op == OP_INPUT)
+    return;
+  else if (is_constant_op(op))
+    return;
+
+  need_line(get_arg1(line));
+
+  // the other arguments of these are numbers, or there are none
+
+  if (op == OP_SEXT)
+    return;
+  else if (op == OP_UEXT)
+    return;
+  else if (op == OP_SLICE)
+    return;
+  else if (op == OP_NOT)
+    return;
+  else if (op == OP_INC)
+    return;
+  else if (op == OP_DEC)
+    return;
+  else if (op == OP_NEG)
+    return;
+
+  need_line(get_arg2(line));
+
+  if (op == OP_ITE)
+    need_line(get_arg3(line));
+  else if (op == OP_WRITE)
+    need_line(get_arg3(line));
+}
+
+void find_step_lines() {
+  uint64_t* nexts;
+  uint64_t* line;
+  uint64_t i;
+
+  // two worlds that differ only in a state that no bad state and no
+  // constraint depends on, after any number of steps, are bad after the same
+  // steps: such a state is not stepped. The model itself stays as it is, for
+  // the reference
+
+  step_lines = next_lines;
+
+  number_of_step_lines = number_of_next_lines;
+
+  if (path_cones == 0)
+    return;
+
+  line_needed  = zmalloc((max_nid + 1) * sizeof(uint64_t));
+  needed_lines = smalloc((max_nid + 1) * sizeof(uint64_t*));
+
+  // per nid of a state: its next line
+
+  nexts = zmalloc((max_nid + 1) * sizeof(uint64_t*));
+
+  i = 0;
+
+  while (i < number_of_next_lines) {
+    line = (uint64_t*) *(next_lines + i);
+
+    *(nexts + get_nid(get_arg1(line))) = (uint64_t) line;
+
+    i = i + 1;
+  }
+
+  number_of_needed_lines = 0;
+
+  i = 0;
+
+  while (i < number_of_property_lines) {
+    need_line(get_arg1((uint64_t*) *(property_lines + i)));
+
+    i = i + 1;
+  }
+
+  while (number_of_needed_lines > 0) {
+    number_of_needed_lines = number_of_needed_lines - 1;
+
+    line = (uint64_t*) *(needed_lines + number_of_needed_lines);
+
+    measure_work = measure_work + 1;
+
+    need_arguments(line);
+
+    if (*(nexts + get_nid(line)) != 0)
+      need_line(get_arg2((uint64_t*) *(nexts + get_nid(line))));
+  }
+
+  step_lines = smalloc((number_of_next_lines + 1) * sizeof(uint64_t*));
+
+  number_of_step_lines = 0;
+
+  i = 0;
+
+  while (i < number_of_next_lines) {
+    line = (uint64_t*) *(next_lines + i);
+
+    if (*(line_needed + get_nid(get_arg1(line)))) {
+      *(step_lines + number_of_step_lines) = (uint64_t) line;
+
+      number_of_step_lines = number_of_step_lines + 1;
+    }
+
+    i = i + 1;
   }
 }
 
@@ -11262,8 +11408,8 @@ void path_successors(uint64_t guard, uint64_t* states) {
 
   n = 0;
 
-  while (n < number_of_next_lines) {
-    line = (uint64_t*) *(next_lines + n);
+  while (n < number_of_step_lines) {
+    line = (uint64_t*) *(step_lines + n);
 
     slot = *(state_slots + get_nid(get_arg1(line)));
 
@@ -11643,8 +11789,8 @@ uint64_t any_step(uint64_t steps) {
 
   n = 0;
 
-  while (n < number_of_next_lines) {
-    line = (uint64_t*) *(next_lines + n);
+  while (n < number_of_step_lines) {
+    line = (uint64_t*) *(step_lines + n);
 
     *(successor + *(state_slots + get_nid(get_arg1(line)))) = sym_eval(get_arg2(line));
 
@@ -11960,14 +12106,14 @@ void find_pairs() {
 
   i = 0;
 
-  while (i < number_of_next_lines) {
-    a = get_arg1((uint64_t*) *(next_lines + i));
+  while (i < number_of_step_lines) {
+    a = get_arg1((uint64_t*) *(step_lines + i));
 
     if (width_of(a) > 1) {
       j = 0;
 
       while (j < i) {
-        b = get_arg1((uint64_t*) *(next_lines + j));
+        b = get_arg1((uint64_t*) *(step_lines + j));
 
         measure_work = measure_work + 1;
 
@@ -12183,8 +12329,8 @@ void frames_model() {
 
   n = 0;
 
-  while (n < number_of_next_lines) {
-    bits = bits + width_of(get_arg1((uint64_t*) *(next_lines + n)));
+  while (n < number_of_step_lines) {
+    bits = bits + width_of(get_arg1((uint64_t*) *(step_lines + n)));
 
     n = n + 1;
   }
@@ -12206,8 +12352,8 @@ void frames_model() {
 
   n = 0;
 
-  while (n < number_of_next_lines) {
-    frames_word((uint64_t*) *(next_lines + n), initial);
+  while (n < number_of_step_lines) {
+    frames_word((uint64_t*) *(step_lines + n), initial);
 
     n = n + 1;
   }
@@ -14034,6 +14180,15 @@ uint64_t bmc() {
   // the next, constraint, and bad lines, listed once for all steps
   collect_lines();
 
+  if (counting_paths)
+    // the ledger says which worlds halt, which is about all states
+    path_cones = 0;
+  else if (or(cut_name != (char*) 0, loops_name != (char*) 0))
+    // and these say which words are written
+    path_cones = 0;
+
+  find_step_lines();
+
   init_paths();
 
   if (path_frames)
@@ -14214,6 +14369,8 @@ uint64_t bmc() {
 
   if (bound_paths > 0)
     printf("%s: bound of %lu instructions reached on %lu paths\n", selfie_name, max_steps, bound_paths);
+  else if (number_of_step_lines < number_of_next_lines)
+    printf("%s: halted after %lu instructions on all inputs that reach no bad state, but for states that none depends on\n", selfie_name, last_step + 1);
   else
     printf("%s: halted after %lu instructions on all inputs that reach no bad state\n", selfie_name, last_step + 1);
 
@@ -15314,6 +15471,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     blast_asks = value;
   else if (string_compare(name, "choice"))
     cnf_chooses = value;
+  else if (string_compare(name, "cone"))
+    path_cones = value;
   else if (string_compare(name, "join"))
     path_joins = value;
   else if (string_compare(name, "fork"))

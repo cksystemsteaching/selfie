@@ -307,4 +307,15 @@ With the budgets, on the 161, in three orders, it holds as well: 55.0 proved by 
 
 It proves `fib_30` and `kalman_bit_width_small` in every order. Most of the answers lost are runs that end for want of memory, with the gates that the search left behind; repaired, it would prove 57.3 at best, which is still a miss, so there is no second version. The code of bitr is unchanged.
 
+**`cone`, a state that no bad state and no constraint depends on is not stepped: in bitr, on by default.** On one family of models 55 of 4,300 states matter, and bitr stepped all of them. 57 of the 161 models have such states.
+
+| predicted, on the 161, three orders | outcome |
+| --- | --- |
+| at most 0.6 of the time where both answer | 0.603, missed; measured once more side by side, which was to decide: 0.51 |
+| at least 1 more proved by the mean than 55.0 | 54.7, missed |
+| at least 21 bad states found, 105 answered | 20.7, missed by a run that took 58.5 of 60 s before, and 105.3 |
+| no bad model proved | none |
+
+It is less work and not a better proof. More memory helps neither: with 13 GB in place of 6, two of 22 models that ran out of it come to the bound, and nothing more is proved.
+
 GitHub: Linux, Windows, and the autograder pass on `843eb581`. The job on macOS did not start, since GitHub had no machine for it; the last one that passed is on `2b671551`.

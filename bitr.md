@@ -244,6 +244,10 @@ A leaf is a path taking a step in which nothing is asked, a row of a truth table
 
 `fork`: where the next value of a state is a choice between constants, the path is split, one path per constant, and each goes on with a state it knows; without it there is one path, and the model is unrolled as it is. `join` and `wait`, which is off by default, are the rule from the parts to the whole; `bitr-manual.md` says when paths are joined and when one waits.
 
+### Product, on a model: not making bits that nothing reads
+
+`cone`: two worlds that differ only in a state that no bad state and no constraint depends on, after any number of steps, are bad after the same steps. So such a state is a factor of its own, and is not stepped; without it every state is. A question has the same rule for its gates, and there it is always on.
+
 ### Bijection, by the identity: not making bits
 
 | Switch | What it is | Without it |
@@ -289,7 +293,7 @@ What is known elsewhere, by the rule it is a use of: what it splits on or takes 
 | sum | cube and conquer | a split that is handed in | by hand, as clauses |
 | sum | invariants, lemmas | a part that is claimed to be empty | `constraint`, with `-lemmas` or `-ledger`, to a bound |
 | sum, from the parts to the whole | state merging, visited states, decision diagrams, dynamic programming | two regions with the same future are one | `join`, `wait` |
-| product | cone of influence | the bits a question does not reach | always |
+| product | cone of influence | the states that no bad state depends on, and the bits a question does not reach | `cone`, and always |
 | product | decisions within a domain, in IC3 | the gates of the formula that a question of `frames` does not reach | `reach` |
 | product | word-level IC3, predicate abstraction | a lemma excludes states by conditions on words, not only by bits; a set of states gets the conditions that are true in all of it, and stays what it is | `conditions` |
 | product | components in model counting, independent branches | parts that share no bit are counted apart | no; unit propagation does it for parts of one bit |

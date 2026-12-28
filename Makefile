@@ -1104,6 +1104,37 @@ frames: bitr selfie
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-steps.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
 	  { echo "$@: bitr on mipster does not prove that the counter is never 13"; exit 1; }
 
+# The cone: a state that no bad state and no constraint depends on is not stepped. Next to the counter of
+# tests/bitr-steps.btor2 there is a word that is squared in every step and that nothing reads: with cone
+# the answers are those without, and less is kept. If a bad state depends on the word, or a constraint does,
+# or another state that one depends on does, it is stepped; and a run in which only the word still changes says that it halts but
+# for such states.
+cone-word := '50 sort bitvec 16\n51 state 50 unread\n52 one 50\n53 init 50 51 52\n54 mul 50 51 51\n55 inc 50 54\n56 next 50 51 55\n57 constd 50 677\n58 eq 1 51 57\n'
+
+cone: bitr selfie
+	(cat tests/bitr-steps.btor2; printf $(cone-word)) > bitr-cone.btor2; \
+	kept() { sed -n 's/.* work, \([0-9]*\) kept/\1/p' $$1; }; \
+	for o in "-bmc 20" "-bmc 20 -no fork" "-bmc 20 -no fork -no carry" "-bmc 20 -no fold" "-bmc 20 -O prove" "-bmc 20 -O frames"; do \
+	  ./bitr bitr-cone.btor2 $$o > bitr-cone.txt; ./bitr bitr-cone.btor2 $$o -no cone > bitr-cone-all.txt; \
+	  a=$$(grep "bound of\|any number\|from any state" bitr-cone.txt); b=$$(grep "bound of\|any number\|from any state" bitr-cone-all.txt); \
+	  [ -n "$$a" ] && [ "$$a" = "$$b" ] || { echo "$@: with $$o the answer is another one with cone"; exit 1; }; \
+	  [ $$(kept bitr-cone.txt) -lt $$(kept bitr-cone-all.txt) ] || { echo "$@: with $$o a word that nothing reads is kept"; exit 1; }; \
+	  echo "$@: with $$o $$(kept bitr-cone.txt) words are kept, and $$(kept bitr-cone-all.txt) without cone"; \
+	done
+	for l in "59 bad 58 it-is-677" "59 not 1 58\n60 constraint 59\n61 constd 50 26\n62 eq 1 51 61\n63 bad 62 it-is-26" "59 state 1 seen\n60 zero 1\n61 init 1 59 60\n62 next 1 59 58\n63 bad 59 it-was-677"; do \
+	  (cat tests/bitr-steps.btor2; printf $(cone-word); printf "$$l\n") > bitr-cone.btor2; \
+	  for o in "" "-no fork" "-O prove" "-O frames"; do \
+	    a=$$(./bitr bitr-cone.btor2 -bmc 20 $$o | grep ": bad "); b=$$(./bitr bitr-cone.btor2 -bmc 20 $$o -no cone | grep ": bad "); \
+	    [ -n "$$a" ] && [ "$$a" = "$$b" ] || { echo "$@: with $$o a bad state that depends on the word is not found"; exit 1; }; \
+	  done; echo "$$a"; \
+	done
+	(sed 's/^33 next 2 20 32/33 next 2 20 20/' tests/bitr-steps.btor2; printf $(cone-word)) > bitr-cone.btor2; \
+	./bitr bitr-cone.btor2 -bmc 20 | grep "halted after 1 instructions .*, but for states that none depends on" && \
+	./bitr bitr-cone.btor2 -bmc 20 -no cone | grep "bound of 20 instructions reached" || \
+	  { echo "$@: a run in which only the word changes is not said to halt but for it"; exit 1; }
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 bitr-cone.btor2 -bmc 20 | grep "but for states that none depends on" || \
+	  { echo "$@: bitr on mipster steps a word that nothing reads"; exit 1; }
+
 # A cut: tests/bitr-loop.btor2 is a loop that is passed up to 2^32 times, so that no bound decides it. With
 # its lemma and a cut at the head of the loop, bitr goes on from any state that the lemma allows, finds the
 # lemma kept by a pass and no bad state, and says that none is reached however often the loop is passed. A
@@ -1223,7 +1254,7 @@ measure: bitr selfie rotor
 # turned around; "-" is no answer in $(map-seconds) seconds. After the table, per switch, where turning it
 # around changes a number most, down and up, as a factor of what it is by default. It fails if a switch
 # changes an answer.
-map-switches := -no+fork -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+choice -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -no+branch -no+phase -no+restart -no+jump -O+carry
+map-switches := -no+fork -no+cone -no+join -O+wait -no+fold -no+hash -no+cancel -O+ask -no+choice -no+loop -no+propagate -O+pure -no+learn -no+reduce -no+watch -no+branch -no+phase -no+restart -no+jump -O+carry
 map-seconds  := 20
 map-table    := map.txt
 
@@ -1338,7 +1369,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals prove frames cut cut-binary measure map yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals prove frames cone cut cut-binary measure map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1357,6 +1388,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) goals
 	$(MAKE) prove
 	$(MAKE) frames
+	$(MAKE) cone
 	$(MAKE) cut
 	$(MAKE) cut-binary
 	$(MAKE) measure
@@ -1487,7 +1519,7 @@ clean:
 	rm -f selfie selfie-32 selfie.h selfie-gc.h selfie-gc-nomain.h selfie.exe
 	rm -f babysat buzzr monster beator beator-32 rotor rotor-32 riscr riscr.h riscr-test bitr
 	rm -rf bitr-formulas
-	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace bitr-words.txt yardstick.out map.out
+	rm -f bitr.h bitr-trace bitr-count.txt bitr-ledger.txt bitr.trace bitr-wrong.trace bitr-words.txt bitr-cone.txt bitr-cone-all.txt bitr-cone.btor2 yardstick.out map.out
 	rm -f examples/symbolic/*.count examples/symbolic/*.worlds examples/symbolic/*.bitr examples/symbolic/*.inputs
 	rm -f examples/entropy/*-*.c examples/entropy/*.m examples/entropy/*.r examples/entropy/*.btor2
 	rm -f selfie-u.m selfie-r.r selfie-r.m riscr-u.m riscr-r.r riscr-r2.r
