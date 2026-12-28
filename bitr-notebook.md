@@ -1195,6 +1195,10 @@ A lemma of `frames` excludes values of bits. That k is i + j takes a lemma per b
 
 Cheapest refutation, in a copy, `frames` alone without a budget, 60 s, bound 1,000: of the 43 at least 4 are proved in bitr's own order. Fewer than 3: stop. Then the 101 in three orders: at least 3 more proved by the mean than 54.7, and on the 40 bad models none proved. It is the first thing tried here that changes what a lemma can say, and not how it is found.
 
+**Held on the 43: six proved.** The copy (`/root/bench/scratch/cond/mk.py`, `results/cond-never.txt`), where at least 4 were predicted: `simple_vardep_1` in 0.3 s with 2 lemmas, `jm2006` in 0.12 s, `fib_37` in 0.02 s, `mod3.c.v+sep-reducer` in 1.4 s, `Problem16_label07` in 14 s, and `qspiflash` `divfive-p162` in 38 s, which may be luck. The first five take 3 to 18 lemmas. With conditions turned off the copy has the figures of bitr on `p040`. `up` is not proved: it seems to need that the sum of two words is a third, and no comparison of the model says so. Neither kind of condition does it alone: without the equal words `jm2006` is not proved within 2,000 million units, without the comparisons of the model `mod3` is not.
+
+Next, as predicted, the 101 in three orders and the 40 bad models.
+
 ## Tried and taken out
 
 - **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
