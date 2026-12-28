@@ -1232,6 +1232,18 @@ Where both prove, the time is the same by the median and 0.72 by the geometric m
 
 **The 156 unseen models say nothing.** 4 proved with and 4 without, the same four, where more were asked for. Nearly all the others are not read: they have words of more than 64 bits, which bitr refuses, and I did not check that before. So that condition is not met, and the test had no power to meet it. A second one, stated before it is run: of HWMCC 2020 the 63 models that an engine there proved safe, that bitr reads, and that are not among the 161, by name or by content; in three orders, 60 s, with and without. At least 1 more proved by the mean, and none of the 34 bad ones proved. If that is missed `conditions` is not built, whatever the 101 say.
 
+**Missed on HWMCC 2020, so this version is not built.** 35, 34, and 33 of the 63 proved, 34.0 by the mean, against 35, 35, and 36 without, 35.3 (`results/h20-safe.txt`), where 1 more was asked for. None of the 34 bad ones is proved. Lost are single orders of `cal125`, `cal129`, `cal99`, and `frogs.5`; where both prove it takes 1.49 of the time by the median. The set has hardly a program in it: three quarters are circuits of `goel/industry`, and there is nothing to gain by words, but there is something to pay. On `cal125` all 775 conditions are pairs of words of the same width and none is a comparison of the model; 160 of 13,968 elements of lemmas are one, and since every question depends on what is in a lemma, all pay for them.
+
+**Prediction, `conditions` on words that the model brings together, the last version.** That two words have the same width is no reason to compare them; that is the part of the statement that was arbitrary. A model says itself which words are of a kind: one is given to the other (`next`, `init`, `ite`), compared with it, or added to it. The classes that follow are found in one pass over the lines. In them are 116 of the 775 pairs of `cal125`, 6 of the 15 of `jm2006`, 7 of the 45 of `mod3`. The cheap refutation was run before this was written, on ten models of both sets in one order: all of the gains are kept (`fib_37`, `jm2006`, `mod3`, `simple_vardep_1`, `Problem16_label07`), and `cal125` takes 20 s in place of 36, `cal99` 27 in place of 59 (13 and 17 without conditions).
+
+Predicted, three orders, 60 s, with and without, by the mean:
+
+- on the 101: at least 57.7, as before;
+- on the 63 of HWMCC 2020: at most half a model fewer than 35.3;
+- on 187 models that were not run here before, from the tests of AVR (all of `crafted` and `opensource` that bitr reads, and every fourth of `industry`, none of them in HWMCC 2024 or 2020, by name or by content): at least 1 more. It is not known here which are safe, so every proof is checked with btormc, and none may be of a model for which the other run finds a bad state.
+
+If one of the three is missed, `conditions` goes under "Tried and taken out", and there is no fourth version.
+
 ## Tried and taken out
 
 - **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
