@@ -1150,9 +1150,22 @@ No bad model was proved. So it is not built for this. `frames` does get further:
 
 1.3 more by the mean, where 3 were predicted; no safe model was called bad. The time is 0.66 by the median, over the 39 pairs of runs that both prove and that take more than a second without `rest`. The three models that make the difference are all `qspiflash`. So answers that cost less make a proof sooner and hardly make a new one: 43 of the 101 are proved in none of the six runs. What comes next has to change which lemmas are found, or how many a proof needs, and not what an answer costs.
 
-**How many lemmas a proof needs: rIC3 makes a tenth.** Plain IC3 of rIC3, without any of its refinements and its preprocessing, prints how often it generalized a cube, which makes a lemma, and how often it asked its solver (`scratch/lemma/out/*.plain`). `qspiflash_dualflexpress_divfive-p040` takes it 503 lemmas and 7,648 questions, and 0.12 s; `frames` ends with 7,610 lemmas after 152,236 questions. On `divthree-p050`, `p061`, and `p119` it is 1,606, 2,382, and 1,698 lemmas against 5,226, 8,734, and 12,145, though the figures of `frames` are only the lemmas left at the end. So on these it is not what a question costs but which lemmas are found. A lemma of `frames` has 7 to 10 elements there, and rIC3 begins to leave out elements at 4 to 7.
+**How many lemmas a proof needs: on half of the models rIC3 makes far fewer.** Plain IC3 of rIC3, without any of its refinements and its preprocessing, prints how often it generalized a cube, which makes a lemma, and how often it asked its solver (`scratch/lemma/out/*.plain`). Against `frames` with 2,000 million units (`results/lemma-count.txt`), on the eight models that it proves and did not with 600 million:
 
-Read side by side, the two do the same but for one thing: rIC3 has an order of the elements, by how often lately a lemma had the bit. The facts of a question are supposed in this order, the most usual first, so that an answer no rests on usual elements where it can, and the least usual element is the first tried to be left out. `frames` takes the bits in the order of the model.
+| | lemmas made, `frames` | rIC3 | questions, `frames` | rIC3 |
+| --- | --- | --- | --- | --- |
+| `divfive-p040` | 7,610 | 503 | 152,236 | 7,648 |
+| `divthree-p050` | 5,226 | 1,606 | 117,763 | 22,889 |
+| `divthree-p061` | 8,734 | 2,382 | 173,178 | 58,919 |
+| `divthree-p119` | 12,145 | 1,698 | 256,444 | 38,345 |
+| `qflexpress-p088` | 3,133 | 2,419 | 162,395 | 257,544 |
+| `qflexpress-p131` | 3,498 | 3,013 | 125,119 | 243,442 |
+| `kalman_bit_width_small` | 7,827 | 8,187 | 137,088 | 141,324 |
+| `gcd` | 9,016 | 6,113 | 227,627 | 405,999 |
+
+On the first four it is not only what a question costs but which lemmas are found, 3 to 15 times as many; on the last four it is what a question costs. (This paragraph first said a tenth, from `p040` alone, and that the figures of `frames` are the lemmas left at the end. They are all lemmas made.) The prediction below was written before this was corrected and stays as it was.
+
+Read side by side, what stands out is that rIC3 has an order of the elements, by how often lately a lemma had the bit. The facts of a question are supposed in this order, the most usual first, so that an answer no rests on usual elements where it can, and the least usual element is the first tried to be left out. `frames` takes the bits in the order of the model.
 
 **Prediction, `usual`: of the elements of a cube the ones that lemmas had lately are kept, and the others left out first.** A cube has many lemmas that exclude it, all of them true, and a proof is closed when no step leads out of all lemmas together. Lemmas on the same few bits are a proof about these bits; lemmas each on bits of its own hold each other up less. No answer changes, only which of the true lemmas is taken.
 
