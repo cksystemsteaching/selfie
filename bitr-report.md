@@ -248,3 +248,19 @@ The one more proof comes from the budget of `prove`, on the same model each time
 GitHub: Linux and Windows pass on `92c54ca9`; the macOS job got no machine.
 
 **Next:** what makes a question of `frames` cheap, or another question, on the software models, where nearly everything is reached. More time alone does not help there.
+
+## 2026-12-28
+
+**`recall`, a world answers every question that it is a world of: refuted, and taken out.** Most of what `frames` does is to ask whether an element of a lemma can be left out, and most answers are yes, it cannot, with a world that shows it. Counted on 152 models, the worlds found before have the answer to more than half of these questions, worth 41% of the budget. So the last 256 worlds were kept and looked at first.
+
+| predicted, over three orders | outcome |
+| --- | --- |
+| at least 2 more proved, by the mean | 1.0 more, 50.3 against 49.3 |
+| at least 21 bad states found and 104 answered | 21.3 and 104.0, held |
+| between 1 and 2 more, at most 0.8 of the time where both prove | 1.04 |
+
+The worlds answer the cheap questions; those that are left cost more, since the loop had learned from the cheap ones. The code of bitr is unchanged; the notebook has the numbers and where the patch is.
+
+**rIC3's refinements, one at a time,** prove at most two more of the 53 safe models that bitr does not prove, so they are not next.
+
+GitHub: Linux, Windows, and macOS pass on `2b671551`, and the autograder.
