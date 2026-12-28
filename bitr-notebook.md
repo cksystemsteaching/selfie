@@ -1293,8 +1293,23 @@ Counted in a copy (`/root/bench/scratch/equal/mk.py`, `results/eq-count.txt`): 1
 
 Predicted for the copy on all 161, with `frames` and `prove` and their budgets, bound 50, 60 s, in three orders: at least 3 more proved by the mean than 55.0, at least 21 bad states found and 105 answered by the mean, no bad model proved, and btormc confirms every proof that `frames` writes on the 101. Stop: fewer than 2 more proved. If it holds, the 63 models of HWMCC 2020 and the 187 of AVR, which were not looked at for this, may not lose by it: at most 0.5 fewer proved by the mean on each. Then it is built in C\*.
 
+**Refuted: `equal` proves 1.3 more, and is not built.** In the same three orders (`results/eq-0.txt`, `eq-4.txt`, `eq-5.txt`, `eq-pc.txt`):
+
+| predicted | outcome |
+| --- | --- |
+| at least 3 more proved by the mean, 2 is the stop | 1.3 more, 56.3 against 55.0 (56, 58, 55): missed, below the stop |
+| at least 21 bad states found, by the mean | 20.7, against 21.0: missed, by one in one order |
+| at least 105 answered, by the mean | 98.7: missed |
+| no bad model proved | none |
+| btormc confirms every proof that `frames` writes on the 101 | all 55 |
+
+`fib_30` and `kalman_bit_width_small` are new in every order, `brp2.3` and `divthree-p061` in one, and `divthree-p050` is lost in one. `Problem07_label01` is lost in every order, where not one bit is equal to another: the run ends because it is out of memory, with the gates that the search for equal bits left behind. So are the bounds of `a03`, `a05`, `a10-p34`, `a11`, and `a13`. That is the copy's and not the idea's, and with the gates taken back `Problem07_label01` is proved again; but then it is 57.3 at best, and 58.0 was asked for. So there is no second version. Of the four models that rIC3 proves only with `scorr` it brings two, and `93.c` is not proved with 16 of its 44 bits gone: what makes the other models hard is not that their bits are equal.
+
+**What it showed: a run ends at 6 GB of addresses, not of memory.** `a03` uses 2.7 GB and has asked for 4.3 when it is at the bound; with the gates of `frames` taken back as well, which are fewer gates, it asks for 6.1 and uses 3.5, probably since a table doubled at another moment. A table that grows is made anew, and the old one is never given back. Counted now (`scratch/equal/mem.sh`, `results/mem.txt`): of the 22 models that ran out of memory in some order of these runs, how many have an answer in 60 s when 13 GB of addresses are allowed, and how much memory they use.
+
 ## Tried and taken out
 
+- **`equal`, bits of the state that are equal in every state reached are one bit** (a copy, never on the branch; `/root/bench/scratch/equal/mk.py` on the VM makes it from `tools/bitr.c` of commit `843eb581`, about 130 lines). The largest set of equalities up to negation, between bits of the state and with constants, that is true initially and kept by every step, found by 64 worlds at a time and then by the loop. 1.3 more of the 161 proved over three orders, where at least 3 were predicted and 2 was the stop; `fib_30` and `kalman_bit_width_small` are the ones it is good for.
 - **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
 - **`rest`, a question is answered yes as soon as what the answer rests on is decided** (a copy, never on the branch; `/root/bench/scratch/just/mkc.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). `frames` split along what the facts rest on, from the facts down, and after 20 conflicts in a question by activity as before. With the same budget 2.1 to 2.25 times the lemmas by the median, but 0.3 more models proved over three orders, where at least 3 were predicted; without a budget, in 60 s, 1.3 more, where again 3 were predicted, in 0.66 of the time where both prove.
 - **`recall`, a world answers every question that it is a world of** (never on the branch; the patch is `/root/bench/results/recall.patch` on the VM, about 250 lines on commit `2b671551`). The last 256 worlds that `frames` found were kept, each with its step evaluated, and looked at before the loop was asked whether a step leads into a cube. 1.0 more models proved over three orders, where at least 2 were predicted, and 1.04 of the time on those proved by both, where 0.8 would have kept it. A world has the answer to the cheap questions; the prediction with its count is above.

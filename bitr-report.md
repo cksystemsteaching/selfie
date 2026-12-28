@@ -294,4 +294,17 @@ btormc confirms all 195 proofs that bitr writes on 425 models, none of which is 
 
 With the budgets, on the 161, in three orders, it holds as well: 55.0 proved by the mean where it was 49.3 (at least 2 more were predicted), 21.0 bad states found (21.3 before, at least 21 predicted), 105.3 answered (104.3 before). One bad state is found in one order only now, since `frames` takes time that the bounded check needs there. A first count said 58.7 and was wrong, by the script that counted and not by bitr; the runs were made again.
 
+**A bound of 1,000 in place of 50: refuted.** 0.3 more proved by the mean of three orders, where at least 2 were predicted. The runs stay at 50.
+
+**`equal`, bits of the state that are equal in every state reached are one bit: refuted, and out.** Without its own version of this, rIC3 loses 4 of the 101 with k-induction, just the number asked for before a copy was made.
+
+| predicted, on the 161, three orders | outcome |
+| --- | --- |
+| at least 3 more proved by the mean, 2 is the stop | 1.3 more, 56.3 against 55.0 |
+| at least 21 bad states found | 20.7 |
+| at least 105 answered | 98.7 |
+| no bad model proved, and every proof of `frames` confirmed | held, all 55 |
+
+It proves `fib_30` and `kalman_bit_width_small` in every order. Most of the answers lost are runs that end for want of memory, with the gates that the search left behind; repaired, it would prove 57.3 at best, which is still a miss, so there is no second version. The code of bitr is unchanged.
+
 GitHub: Linux, Windows, and the autograder pass on `843eb581`. The job on macOS did not start, since GitHub had no machine for it; the last one that passed is on `2b671551`.
