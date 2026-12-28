@@ -1139,8 +1139,20 @@ No bad model was proved. So it is not built for this. `frames` does get further:
 
 **A last prediction for `rest`, without a budget.** The claim of `frames` was the number of safe models proved in 60 s, and there it gets further by twice as much of a longer time. The 101 safe models, `frames` alone without a budget, bound 1,000, 60 s, four at a time, in the same three orders, the copy with `rest` and without it: at least 3 more proved by the mean. This is a second try after a miss, on another question, and the last one: below 3 more `rest` is taken out for good.
 
+**Refuted without a budget as well, and out.** On the 101 safe models in 60 s (`results/rest-long.txt`, 606 runs):
+
+| order | without `rest` | with `rest` |
+| --- | --- | --- |
+| bitr's own | 54 | 57 |
+| 4 | 55 | 56 |
+| 5 | 55 | 55 |
+| mean | 54.7 | 56.0 |
+
+1.3 more by the mean, where 3 were predicted; no safe model was called bad. The time is 0.66 by the median, over the 39 pairs of runs that both prove and that take more than a second without `rest`. The three models that make the difference are all `qspiflash`. So answers that cost less make a proof sooner and hardly make a new one: 43 of the 101 are proved in none of the six runs. What comes next has to change which lemmas are found, or how many a proof needs, and not what an answer costs.
+
 ## Tried and taken out
 
+- **`rest`, a question is answered yes as soon as what the answer rests on is decided** (a copy, never on the branch; `/root/bench/scratch/just/mkc.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). `frames` split along what the facts rest on, from the facts down, and after 20 conflicts in a question by activity as before. With the same budget 2.1 to 2.25 times the lemmas by the median, but 0.3 more models proved over three orders, where at least 3 were predicted; without a budget, in 60 s, 1.3 more, where again 3 were predicted, in 0.66 of the time where both prove.
 - **`recall`, a world answers every question that it is a world of** (never on the branch; the patch is `/root/bench/results/recall.patch` on the VM, about 250 lines on commit `2b671551`). The last 256 worlds that `frames` found were kept, each with its step evaluated, and looked at before the loop was asked whether a step leads into a cube. 1.0 more models proved over three orders, where at least 2 were predicted, and 1.04 of the time on those proved by both, where 0.8 would have kept it. A world has the answer to the cheap questions; the prediction with its count is above.
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.
 - **`recent`, the variables of the last conflicts first, and restarts by the levels of learned clauses** (a copy, never on the branch; the patch is `/root/bench/patches/recent-lab.patch` on the VM, about 80 lines on commit `a774e9b7`). With a time stamp as the activity the heap is the queue of CaDiCaL's focused mode, and a restart is a jump to level 0. It took the conflicts of `cal41` to 18% and of `kalman_bit_width_small` to 41%, but the time over five models to 102% where 75% was the margin, and at the full bound it answered none of nine models it was asked for, lost one of 43, and took 94% of the time.

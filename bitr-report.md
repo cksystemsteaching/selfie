@@ -263,4 +263,13 @@ The worlds answer the cheap questions; those that are left cost more, since the 
 
 **rIC3's refinements, one at a time,** prove at most two more of the 53 safe models that bitr does not prove, so they are not next.
 
+**`rest`, a question is answered yes as soon as what the answer rests on is decided: refuted twice, and out.** 50 to 70% of the instructions of `frames` are the heap of the variables to split on, so a copy splits only where something that the answer rests on is open.
+
+| predicted, over three orders | outcome |
+| --- | --- |
+| with the budgets, at least 3 more proved, by the mean | 0.3 more, 49.7 against 49.3 |
+| `frames` alone without a budget, 60 s, 101 safe models, at least 3 more | 1.3 more, 56.0 against 54.7 |
+
+It has twice the lemmas with the same budget, and takes 0.66 of the time where both prove. But 43 of the 101 safe models are proved in no run, with `rest` or without. The second test was a second try after a miss, stated as the last one beforehand. The code of bitr is unchanged.
+
 GitHub: Linux, Windows, and macOS pass on `2b671551`, and the autograder.
