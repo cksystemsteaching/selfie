@@ -1215,6 +1215,10 @@ On the 156 runs proved by both the questions are the same by the median, and the
 
 Cheapest refutation, in the copy, in bitr's own order, 60 s, on the nine models of the table: at least 4 of the 5 without `divfive-p162` that were gained are still proved, `cal182` in less than 1 s, and `gcd` or `brp2.3`. If not: stop, and `conditions` is under "Tried and taken out". Whether the conditions are also asked together with the bits, or only alone, is chosen on these nine. Then the 101 in three orders with the margin as it was, 57.7 by the mean, and none of the 40 bad models proved. Since the change was made by looking at models among the 101, that is not enough: on safe models of HWMCC that no switch was ever judged on it must prove more than without it.
 
+**Held on the nine** (the copy is `/root/bench/scratch/cond/mk2.py`): all 5 of 5 are still proved, `fib_37` in 0.02 s, `jm2006` in 0.12 s, `simple_vardep_1` in 0.3 s, `mod3` in 3 s, `Problem16_label07` in 9 s; `cal182` in 0.13 s; `gcd` in 50 s, where it took 30 s without conditions. `brp2.3` is not proved in order 4, where it took 40 s without. `divfive-p162` is not proved in 25 s, and took 38 s before; the 101 will say. Asking the conditions together with the bits loses `gcd`, so they are asked alone only, and with the one-bit states: of a cube with bits only the lemma has bits only, and is found as without `conditions`. Turned off, the copy has the figures of bitr on `p040`.
+
+Next the 101 in three orders, the 40 bad models, and 156 safe models of HWMCC 2024 that are in none of the lists used here so far, one order, with and without (`results/imp-bad.txt`, `imp-safe.txt`, `imp-fresh.txt`).
+
 ## Tried and taken out
 
 - **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
