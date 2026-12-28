@@ -272,4 +272,6 @@ The worlds answer the cheap questions; those that are left cost more, since the 
 
 It has twice the lemmas with the same budget, and takes 0.66 of the time where both prove. But 43 of the 101 safe models are proved in no run, with `rest` or without. The second test was a second try after a miss, stated as the last one beforehand. The code of bitr is unchanged.
 
+**`usual`, of the elements of a cube the ones that lemmas had lately are kept: refuted by the cheap count, and out.** rIC3 has such an order and `frames` has not. On eight models in three orders it takes 0.83 of the questions by the median, where at most half was predicted and 0.7 was the stop. The order of the variables alone moves the same proof by up to 8 times. Several short attempts in place of a long one do not prove more either, counted on runs that were there. What is counted next: which engines of others prove the 43 safe models that `frames` never proves.
+
 GitHub: Linux, Windows, and macOS pass on `2b671551`, and the autograder.

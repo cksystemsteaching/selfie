@@ -1171,8 +1171,25 @@ Read side by side, what stands out is that rIC3 has an order of the elements, by
 
 Cheapest refutation, in a copy: on the eight models that `frames` proves with 2,000 million units and not with 600 million (`p040`, `p050`, `p061`, `p119`, `qflexpress-p088`, `p131`, `kalman_bit_width_small`, `gcd`), in three orders, the questions until the proof are at most half as many by the median. More than 0.7: stop. Then on all 161 with `frames` and `prove` and their budgets, 60 s, in three orders: at least 3 more proved by the mean than 49.3, at least 21 bad states found and 104 answered, no bad model proved. Fewer than 2 more: it is taken out.
 
+**Refuted by the cheap count.** The copy on the eight models in three orders with 2,000 million units (`results/usual-eight.txt`, `usual-an.py`): 0.83 of the questions by the median of the 22 pairs that both prove, where at most half was predicted and more than 0.7 was the stop. Without `usual` all 24 are proved, with it 22: `divthree-p061` and `gcd` are lost in one order each. 0.84 of the lemmas, 0.73 of the work. So the 161 were not run. The order only for the facts of a question takes 0.95 of the questions, and only for what is left out first 1.01; neither was predicted, both were run along.
+
+**What moves a proof more than any of this is the order of the variables.** Without `usual` `divfive-p040` takes 152,236, 18,519, and 133,985 questions in the three orders, `divthree-p119` 256,444, 201,327, and 32,483. The pairs with and without `usual` range from 0.17 to 4.39. So the 503 lemmas of rIC3 on `p040` are one draw as well, and a comparison on one run a model, as in the table above, says little about these models.
+
+**Several short attempts in place of a long one: refuted by the runs that are there.** If a proof is long by bad luck, two attempts of half the time in two orders, or three of a third, should prove more than one. Counted on the 303 runs without `rest` of `results/rest-long.txt` (`attempts-an.py`), by the mean over the orders:
+
+| time in all | one attempt | two | three |
+| --- | --- | --- | --- |
+| 8 s | 49.0 | 49.0 | 48 |
+| 20 s | 52.0 | 51.0 | 52 |
+| 60 s | 54.7 | 53.7 | 53 |
+
+Never more. The models with luck are about six, and all are proved in any order with a little more time. Nothing is built.
+
+**Where that leaves `frames`.** Cheaper answers (`rest`), answers from memory (`recall`), another choice of lemmas (`usual`), and more attempts each move a few `qspiflash` models, and 43 of the 101 safe models are proved by none of it. The next count is about these 43: which engines of others prove them in 60 s, with bits or with words (`results/never-who.txt`; AVR, rIC3's IC3 with its refinements and with internal signals, its k-induction, Pono's `ic3ia` and `ic3sa`).
+
 ## Tried and taken out
 
+- **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
 - **`rest`, a question is answered yes as soon as what the answer rests on is decided** (a copy, never on the branch; `/root/bench/scratch/just/mkc.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). `frames` split along what the facts rest on, from the facts down, and after 20 conflicts in a question by activity as before. With the same budget 2.1 to 2.25 times the lemmas by the median, but 0.3 more models proved over three orders, where at least 3 were predicted; without a budget, in 60 s, 1.3 more, where again 3 were predicted, in 0.66 of the time where both prove.
 - **`recall`, a world answers every question that it is a world of** (never on the branch; the patch is `/root/bench/results/recall.patch` on the VM, about 250 lines on commit `2b671551`). The last 256 worlds that `frames` found were kept, each with its step evaluated, and looked at before the loop was asked whether a step leads into a cube. 1.0 more models proved over three orders, where at least 2 were predicted, and 1.04 of the time on those proved by both, where 0.8 would have kept it. A world has the answer to the cheap questions; the prediction with its count is above.
 - **Forgetting less** (a copy, never on the branch; the patch is `/root/bench/patches/forget-lab.patch` on the VM, about 25 lines). A learned clause resolved with since the last forgetting is kept, and the limit grows by 2,000 clauses each time instead of 300. Over eleven models at small bounds 0.64 times the conflicts and 0.69 times the time, over three orders much the same; at bound 50 on 52 models 95% of the time where at most 85% was the margin (93% with the first rule alone), no model lost and none of the nine gained. Of the two the first rule alone is the better one at bound 50.
