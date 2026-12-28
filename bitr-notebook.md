@@ -1315,6 +1315,19 @@ With `frames` there is more in it. It compares every two words of the state and 
 
 **Prediction, `cone`: a state that no bad state and no constraint depends on, after any number of steps, is not stepped.** Two worlds that differ only in such a state are bad after the same steps, so its bits need not be made: it is a way of not making bits, and a row of the table of known techniques, the cone of influence. bitr had it for the gates of a question and not for the lines of a model. Predicted for the copy (`scratch/cone/mkf.py`) on all 161, `frames` and `prove` with their budgets, bound 50, 60 s, 6 GB, in the same three orders, against 55.0 proved, 21.0 bad states, and 105.3 answered: at most 0.6 of the time by the geometric mean on the models with a smaller cone that both answer; at least 1 more proved, by the mean; at least 21 bad states found and 105 answered; no bad model proved; and on the models with no such state the same regions and kept as before. It is built if the time holds and no more than half a model fewer is proved, since what it does is less work and not a better proof; if the time is above 0.8, it is not.
 
+**`cone` on the 161: the time missed by a hair, no proof more.** (`results/cone-0.txt`, `cone-4.txt`, `cone-5.txt`, against `cond2-*.txt`)
+
+| predicted | outcome |
+| --- | --- |
+| at most 0.6 of the time where the cone is smaller and both answer | 0.603, over 135 runs: missed |
+| at least 1 more proved by the mean than 55.0 | 54.7 (55, 54, 55): missed; `divthree-p061` in every order, and `divfive-p040` lost in every order |
+| at least 21 bad states found | 20.7: missed, by `Problem04_label27` in one order, which took 58.5 s of 60 before and has no smaller cone |
+| at least 105 answered | 105.3 |
+| no bad model proved | none |
+| the same regions and kept where the cone is not smaller | all 180 runs that end |
+
+The work is 0.50 and the memory 0.46 by the geometric mean. The two sets of runs were made seven hours apart, and the runs that did the same work took 1.4% longer the second time by the geometric mean, which is more than what is missing. That is no reason to call it held. **Measured once more, and this decides:** the same 135 runs, both versions one after the other on the same core, in processor time. At most 0.6 by the geometric mean and it is built, since no more than half a model fewer is proved; more, and it is not.
+
 ## Tried and taken out
 
 - **`equal`, bits of the state that are equal in every state reached are one bit** (a copy, never on the branch; `/root/bench/scratch/equal/mk.py` on the VM makes it from `tools/bitr.c` of commit `843eb581`, about 130 lines). The largest set of equalities up to negation, between bits of the state and with constants, that is true initially and kept by every step, found by 64 worlds at a time and then by the loop. 1.3 more of the 161 proved over three orders, where at least 3 were predicted and 2 was the stop; `fib_30` and `kalman_bit_width_small` are the ones it is good for.
