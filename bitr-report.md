@@ -318,4 +318,15 @@ It proves `fib_30` and `kalman_bit_width_small` in every order. Most of the answ
 
 It is less work and not a better proof. More memory helps neither: with 13 GB in place of 6, two of 22 models that ran out of it come to the bound, and nothing more is proved.
 
-GitHub: Linux, Windows, and the autograder pass on `843eb581`. The job on macOS did not start, since GitHub had no machine for it; the last one that passed is on `2b671551`.
+**`again`, at the bound of the bounded check `frames` goes on without a budget and without a bound: in bitr, off by default.** A budget is there so that the other question has its turn. When that is answered nothing waits any more.
+
+| predicted | outcome |
+| --- | --- |
+| on the 161, three orders, at least 58.7 proved by the mean | 59.3, where it was 54.7 |
+| no answer lost, no bad model proved | none |
+| every proof of `frames` on the 101 confirmed by btormc | all 58 |
+| at least 3 more of 63 models of HWMCC 2020 proved | none more, missed |
+
+On HWMCC 2020 the bounded check does not come to its bound in 60 s on 41 of the 63, so `frames` has no second turn, although it proves 35 of them when it is alone and `frames` with its budget 19. How the two should take turns is what is counted next.
+
+GitHub: Linux, Windows, macOS, and the autograder pass on `605db263`.

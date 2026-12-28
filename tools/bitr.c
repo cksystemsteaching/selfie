@@ -1156,7 +1156,9 @@ uint64_t  write_cube(uint64_t fd, uint64_t nid, uint64_t sid, uint64_t* cube);
 uint64_t  write_proof();
 void      end_frames();
 uint64_t  frames_find();
+void      restart_frames();
 uint64_t  prove_frames();
+void      prove_again();
 
 uint64_t bmc();
 void     print_bmc_statistics();
@@ -1227,6 +1229,12 @@ uint64_t* good_states = (uint64_t*) 0; // and the state after them, per slot
 uint64_t path_frames = 0; // switch frames, off by default: lemmas by the number of steps, before the paths take one
 
 uint64_t FRAMES_WORK = 600000000; // and how much work a run spends on them in all, see bitr-notebook.md
+
+uint64_t path_again = 0; // switch again, off by default: at the bound of the bounded check frames goes on
+
+uint64_t frames_unbound = 0; // it does, with no budget and no bound
+
+uint64_t* first_states = (uint64_t*) 0; // the initial state, per slot
 
 uint64_t frames_work    = 0; // the work of the run before the first of their questions
 uint64_t frames_gave_up = 0; // the budget is used up
@@ -12315,7 +12323,7 @@ void frames_model() {
 
   // one step from any state
 
-  initial = (uint64_t*) *path_states;
+  initial = first_states;
 
   any_start();
 
@@ -12824,8 +12832,9 @@ uint64_t ask_facts() {
   // When the budget is used up the answer is that there may be one, which
   // proves nothing, and there is no world to look at: see frames_gave_up
 
-  if (measure_work - frames_work >= FRAMES_WORK)
-    frames_gave_up = 1;
+  if (frames_unbound == 0)
+    if (measure_work - frames_work >= FRAMES_WORK)
+      frames_gave_up = 1;
 
   if (frames_gave_up) {
     number_of_facts = 0;
@@ -12853,7 +12862,8 @@ uint64_t ask_facts() {
 
     asking_facts = 1;
 
-    question_limit = FRAMES_WORK - (measure_work - frames_work);
+    if (frames_unbound == 0)
+      question_limit = FRAMES_WORK - (measure_work - frames_work);
 
     answer = solve();
 
@@ -14039,9 +14049,10 @@ void end_frames() {
 }
 
 uint64_t frames_find() {
-  // looks for a level that closes the proof, up to the bound: returns 1 if
-  // there is one, 0 if a bad state is reached, after frames_steps steps,
-  // 2 at the bound, and 3 if the budget is used up
+  // looks for a level that closes the proof, up to the bound if there is one:
+  // returns 1 if there is one, 0 if a bad state is reached, after frames_steps
+  // steps, 2 at the bound, and 3 if the budget is used up. At the bound it may
+  // be called again without one, and goes on where it is
 
   frames_steps = 0;
 
@@ -14052,7 +14063,7 @@ uint64_t frames_find() {
     return 0;
   }
 
-  while (frames_levels + 1 < max_steps) {
+  while (or(frames_unbound, frames_levels + 1 < max_steps)) {
     frames_level();
 
     if (frames_levels > 1)
@@ -14075,6 +14086,21 @@ uint64_t frames_find() {
   }
 
   return 2;
+}
+
+void restart_frames() {
+  // no level, no lemma, and no obligation
+
+  frames_levels   = 0;
+  frames_capacity = 0;
+
+  frames_lemmas = 0;
+  lemma_words   = 0;
+
+  frames_gave_up = 0;
+
+  // what is built is not about the steps of a run up to the bound
+  run_steps_left = 0;
 }
 
 uint64_t prove_frames() {
@@ -14110,6 +14136,15 @@ uint64_t prove_frames() {
 
   found = frames_find();
 
+  if (found == 2)
+    if (path_again) {
+      printf("%s: bound of %lu instructions reached with %lu lemmas, frames goes on\n", selfie_name, max_steps, frames_lemmas);
+
+      frames_unbound = 1;
+
+      found = frames_find();
+    }
+
   if (found == 1) {
     lemmas = write_proof();
 
@@ -14121,6 +14156,11 @@ uint64_t prove_frames() {
 
     // the bounded check decides
     found = 0;
+  } else if (frames_unbound) {
+    // the bounded check has a bound, and no bad state up to it
+    printf("%s: a bad state is reached after %lu instructions, says frames, beyond the bound of %lu\n", selfie_name, frames_steps + 1, max_steps);
+
+    found = 2;
   } else {
     // found once more, and printed, by the bounded check, which goes that far
     printf("%s: a bad state is reached after %lu instructions, says frames\n", selfie_name, frames_steps + 1);
@@ -14131,6 +14171,23 @@ uint64_t prove_frames() {
   end_frames();
 
   return found > 0;
+}
+
+void prove_again() {
+  // the bounded check is at its bound and found no bad state, so nothing waits
+  // for frames any more: if it was given up it begins again, since the formula
+  // of the run has been that of the bounded check, without a budget and without
+  // a bound
+
+  end_frames();
+
+  restart_frames();
+
+  frames_unbound = 1;
+
+  printf("%s: frames goes on without a bound\n", selfie_name);
+
+  prove_frames();
 }
 
 // -----------------------------------------------------------------
@@ -14190,6 +14247,8 @@ uint64_t bmc() {
   find_step_lines();
 
   init_paths();
+
+  first_states = (uint64_t*) *path_states;
 
   if (path_frames)
     if (prove_frames())
@@ -14367,9 +14426,14 @@ uint64_t bmc() {
       max_paths = number_of_paths;
   }
 
-  if (bound_paths > 0)
+  if (bound_paths > 0) {
     printf("%s: bound of %lu instructions reached on %lu paths\n", selfie_name, max_steps, bound_paths);
-  else if (number_of_step_lines < number_of_next_lines)
+
+    if (found == 0)
+      if (frames_gave_up)
+        if (path_again)
+          prove_again();
+  } else if (number_of_step_lines < number_of_next_lines)
     printf("%s: halted after %lu instructions on all inputs that reach no bad state, but for states that none depends on\n", selfie_name, last_step + 1);
   else
     printf("%s: halted after %lu instructions on all inputs that reach no bad state\n", selfie_name, last_step + 1);
@@ -15485,6 +15549,8 @@ uint64_t set_switch(char* name, uint64_t value) {
     path_proves = value;
   else if (string_compare(name, "frames"))
     path_frames = value;
+  else if (string_compare(name, "again"))
+    path_again = value;
   else if (string_compare(name, "jump"))
     estimate_jumps = value;
   else if (string_compare(name, "branch"))

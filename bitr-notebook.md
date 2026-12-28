@@ -1334,6 +1334,18 @@ The work is 0.50 and the memory 0.46 by the geometric mean. The two sets of runs
 
 **Prediction, `again`: at the bound of the bounded check, `frames` goes on without a budget and without a bound.** A budget is a rule about whose turn it is and not about when to stop: when the other question is answered, there is nobody to wait for. If `frames` was given up it begins again, since the formula of the run was that of the bounded check meanwhile; if it came to its own bound it goes on where it is. Nothing can be lost, as the bound is said before. If it finds a bad state it is one beyond the bound, and bitr says after how many steps. It is a switch and off by default, as `frames` is, since such a run may have no end. Predicted for bitr with `frames`, `prove`, and `again` on the 161, bound 50, 60 s, 6 GB, in the same three orders: at least 58.7 proved by the mean, 4 more than with `cone` alone; no answer lost other than by the clock; no bad model proved; and every proof that is written on the 101 confirmed by btormc. On the 63 safe models of HWMCC 2020, which it was not counted on, in bitr's own order, at least 3 more proved with it than without. Fewer than 3 more on the 161, and it is taken out.
 
+**`again`: held on the 161, 4.7 more proved, and nothing gained on HWMCC 2020.** (`results/again-0.txt`, `again-4.txt`, `again-5.txt`, against `cone-*.txt`)
+
+| predicted | outcome |
+| --- | --- |
+| at least 58.7 proved by the mean, 4 more than with `cone` alone | 59.3 (59, 59, 60), 4.7 more |
+| no answer lost other than by the clock | none lost; `gcd_2+newton_3_7` is found bad in one order more |
+| no bad model proved | none |
+| btormc confirms every proof that `frames` writes on the 101 | all 58, in bitr's own order (`results/again-pc.txt`) |
+| at least 3 more proved on the 63 of HWMCC 2020 | none more, 19 with it and 19 without: missed (`results/again-h20.txt`) |
+
+`kalman_bit_width_small`, `divfive-p040`, `qflexpress-p088`, and `qflexpress-p131` are new in every order, `divthree-p050` and `qflexpress-p093` in one. The switch stays, since the stop was about the 161, and is off by default. The miss says where it does not reach: 41 of the 63 have no answer in 60 s, so the bounded check is never at its bound and `frames` never has its turn again, while `frames` alone proves 35 of them. What is waited for there is a question that has no end within the time. In `make frames` a run without `reach` finds a bad state after 101 instructions at a bound of 20 before it is at that bound, since a set of states to be excluded is followed upwards; the bounded check then goes that far, as before.
+
 ## Tried and taken out
 
 - **`equal`, bits of the state that are equal in every state reached are one bit** (a copy, never on the branch; `/root/bench/scratch/equal/mk.py` on the VM makes it from `tools/bitr.c` of commit `843eb581`, about 130 lines). The largest set of equalities up to negation, between bits of the state and with constants, that is true initially and kept by every step, found by 64 worlds at a time and then by the loop. 1.3 more of the 161 proved over three orders, where at least 3 were predicted and 2 was the stop; `fib_30` and `kalman_bit_width_small` are the ones it is good for.

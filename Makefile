@@ -1099,6 +1099,22 @@ frames: bitr selfie
 	./bitr bitr-frames.btor2 -bmc 20 -no fork -O frames > bitr-frames.txt; \
 	grep "frames is given up" bitr-frames.txt && grep "bad z-is-13 after 6 instructions" bitr-frames.txt || \
 	  { echo "$@: the bounded check does not go on where frames is given up"; exit 1; }
+	sed 's/^12 constd 2 10/12 constd 2 200/; s/^13 constd 2 13/13 constd 2 100/' tests/bitr-steps.btor2 > bitr-frames.btor2; \
+	for o in "" "-no fork" "-no conditions"; do \
+	  ./bitr bitr-frames.btor2 -bmc 20 -O frames -O again $$o > bitr-frames.txt; \
+	  grep "bound of 20 instructions reached with" bitr-frames.txt && \
+	  grep "a bad state is reached after 101 instructions, says frames, beyond the bound of 20" bitr-frames.txt || \
+	    { echo "$@: with $$o frames does not go on at its bound"; exit 1; }; \
+	done; \
+	./bitr bitr-frames.btor2 -bmc 200 | grep "bad x-is-13 after 101 instructions" || \
+	  { echo "$@: the bad state beyond the bound is none"; exit 1; }
+	./bitr tests/bitr-steps.btor2 -bmc 2 -O frames -O again | grep "no bad state is reached after any number of instructions" || \
+	  { echo "$@: frames goes on at its bound and proves nothing"; exit 1; }
+	sed 's/^2 sort bitvec 16/2 sort bitvec 9/; s/^40 add 2 22 24/40 add 2 22 20/; s/^43 mul 2 20 24/43 mul 2 20 20/' tests/bitr-hard.btor2 > bitr-frames.btor2; \
+	./bitr bitr-frames.btor2 -bmc 5 -no fork -O frames -O again > bitr-frames.txt; \
+	grep "frames is given up" bitr-frames.txt && grep "bound of 5 instructions reached" bitr-frames.txt && \
+	grep "frames goes on without a bound" bitr-frames.txt && grep "any number" bitr-frames.txt || \
+	  { echo "$@: frames is given up and does not begin again at the bound of the bounded check"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-pair.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
 	  { echo "$@: bitr on mipster does not prove that two counters are equal"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-steps.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
