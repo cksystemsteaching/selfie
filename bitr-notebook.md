@@ -1420,6 +1420,25 @@ The 22.7 was one more than the 22.0 that the runs with one order had said, and w
 
 **`known`: missed, and taken out.** (`results/oknown-*.txt`, `results/h20bad-known-*.txt`, `results/h20safe-known-0.txt`, against `way`) Bad states found, in the three orders: 22, 21, 21 on the 161, where it is 23, 21, 21, and 9, 8, 8 on HWMCC 2020, where it is 9, 9, 8; by the mean 29.7 taken together, where 31.4 was asked and 30.3 is what it was. Proved: 60, 60, 60 of the 161, and 35 of the 63, both as before; no answer contradicts what is known. `Problem04_label27` is found in one order more, and `gcd_2+newton_3_7`, `pals_lcr-var-start-time.6.1`, and `at.6` in one order less each, which is within what an order does. The four bad models that ended in a question that `frames` had settled end in the one after it, out of memory as before, `Problem13_label23` after 17 to 26 s where it was 22 to 35. So the count said where the run ended and not why: what stops them is the memory of the formula and not the question. That without `frames` nothing changes was not compared, as the change is out.
 
+**Counted: more time for `frames` would answer none of the 14 that run out of memory.** (`scratch/memout`) 14 of the 161 end before 60 s in every order, out of memory after 3 to 33 s. `frames` alone, with no limit of work and all of the 60 s, answers none of them, and four run out of memory in it as well. So nothing is built that hands the rest of the time over.
+
+**Where the bounded check loses bad states: one formula, and it is the loop.** Of the 74 bad models 42 are found in no order, and 24 of these are of one family, the data integrity models of HWMCC 2019 (`arbitrated_top`, `circular_pointer_top`, `shift_register_top`); six of the 42 have words of more than 64 bits, which bitr does not read. The smallest, `arbitrated_top_n2_w8_d16`, 799 lines, is bad after 18 steps: btormc finds it in 9 s, rIC3's `bmc` in 2.4 s, bitr's bounded check not in 100 s. On bitr's own formulas, each asked alone (`scratch/mann`):
+
+| step | bitr, conflicts | s | CaDiCaL, conflicts | s |
+| --- | --- | --- | --- | --- |
+| 12 | 15,107 | 0.8 | 8,226 | 0.3 |
+| 13 | 64,875 | 5.0 | | |
+| 14 | 170,594 | 14.7 | 16,823 | 0.6 |
+| 15 | 172,455 | 15.6 | 23,575 | 0.7 |
+
+It is not what CaDiCaL does to a formula between conflicts: without all of that it takes 25,218 on step 15, with 26 literals a clause. Without minimizing as well 34,982, with 47, and without restarts on top of that 60,891, with 83. bitr has neither, but for a restart after 512 conflicts and then after half as many more each time, 12 in all, and learns clauses of 89 literals.
+
+**Prediction, `minimize` and `restart` together.** `minimize` was taken out before `carry` was repaired, for a slowdown whose reason was not found. Now with the literals it leaves out taken out through all clauses that imply them, not one, and with the literals false at level 0 of these clauses kept, as `carry` needs. Restarts by the rule that `again` has for turns: no length is known to be right, so each gets as much work as any other, which is the sequence of Luby, in units of 100 conflicts. First in a copy, four builds: neither, one, the other, both. Predicted for both:
+
+- on step 15 alone at most 60,000 conflicts, where it is 172,455;
+- of the six models without wide words that rIC3's `bmc` finds and bitr does not (`arbitrated_top_n2_w8_d16`, `n3_w8_d16`, `n4_w16_d16`, `circular_pointer_top_w8_d16`, `w32_d16`, `krebs.3`), the bounded check alone finds at least 3 in 60 s;
+- stop: above 100,000 on step 15, or fewer than 2 of the six. If it holds, three orders on the 161 and the 34 with `frames`, `prove`, and `again`: at least 32.3 bad states found by the mean, where it is 30.3, and at least 59.3 of the 161 proved; otherwise it stays out.
+
 ## Tried and taken out
 
 - **`known`, what the lemmas of `frames` say is not asked by the bounded check** (never on the branch; the patch is `/root/bench/scratch/skip/known.patch` on the VM, about 20 lines on commit `f94f273c`). At a step at which the lemmas say that no state is bad the bounded check went on without a question. 29.7 bad states found over three orders on 74 bad models, where at least 31.4 were predicted and it was 30.3, and as many proofs. The questions left out were 0.17 of the work, 0.04 by the median, and the models that ended in one ran out of memory in the next.
