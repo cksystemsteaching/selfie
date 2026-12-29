@@ -1450,6 +1450,24 @@ It is not what CaDiCaL does to a formula between conflicts: without all of that 
 
 69,154 on step 15 misses the 60,000 predicted and is under the 100,000 of the stop. Of the six models the bounded check with both finds one in 60 s, `arbitrated_top_n3_w8_d16` in 54.4 s, without them none; fewer than 2 was the stop. `krebs.3` could not be found: its bad state is beyond bound 50, which the list should have said, so it was one of five. With both a clause has 17 literals where it had 89, fewer than CaDiCaL's 26, and still the conflicts are 2.7 times CaDiCaL's on step 15 and 4.6 times on step 16. It is not forgetting: with nothing forgotten 59,504 on step 15 and 110,874 on step 16. What is left is where the loop splits, and which half it looks at first.
 
+**Which half of CaDiCaL it is.** (`scratch/mann`.) CaDiCaL takes turns between two ways to search: by activity with rare restarts, as bitr does, and by the variables of the last conflicts with restarts by the levels of learned clauses, which was `recent` here. Nothing done to the formula in between, no phases but the last value; conflicts, each question alone:
+
+| step | both in turns | by activity only | last conflicts only | bitr |
+| --- | --- | --- | --- | --- |
+| 14 | 17,466 | 51,530 | 17,952 | 170,594 |
+| 15 | 29,472 | 304,151 | 22,500 | 172,455 |
+| 16 | 32,490 | 170,246 | 29,006 | none in 60 s |
+
+Held to bitr's way CaDiCaL is as bad as bitr on steps 15 and 16. Which half of the worlds comes first makes little difference in the second way. `recent` was taken out since it won much on some models and lost as much on others; nobody knows before which way is right for a model.
+
+**Others on the 42 bad models that bitr finds in no order, 60 s** (`results/gap-who.txt`): rIC3's IC3 finds 17, its `bmc` 9, Pono's `bmc` 9, btormc 8, AVR 1, Pono's `ic3sa` none.
+
+**Prediction, two estimates in turns.** The rule of `again`, inside the loop: of two estimates of where to split neither is known to be right, so they take turns, each turn with twice the work of the one before, and what was learned is kept. A turn ends with a restart; each estimate keeps its own numbers. In the bounded check only, with `minimize`, in a copy first (`scratch/two`), next to a copy with the last conflicts only. Predicted for the turns:
+
+- at most 40,000 conflicts on step 15 alone;
+- of the five models of the list before that can be found within bound 50 (`arbitrated_top_n2_w8_d16`, `n3_w8_d16`, `n4_w16_d16`, `circular_pointer_top_w8_d16`, `w32_d16`), the bounded check alone finds at least 3 in 60 s; fewer than 2 is the stop;
+- then with `frames`, `prove`, and `again` over three orders: at least 32.3 bad states found by the mean on the 74, where it is 30.3, and at least 59.3 of the 161 proved and 34 of the 63; otherwise it stays out.
+
 ## Tried and taken out
 
 - **`minimize` again, with restarts by Luby's sequence** (copies, never on the branch; `/root/bench/scratch/mini/mk.py` on the VM makes them from `tools/bitr.c` of commit `f94f273c`, gcc only, about 110 lines). A learned literal implied by the others through any number of clauses was left out, and the loop began again after 100 conflicts times 1, 1, 2, 1, 1, 2, 4, and so on. 0.40 of the conflicts on one question, with clauses of 17 literals for 89, but one of six bad models found in 60 s, where at least 3 were predicted and fewer than 2 was the stop. Unlike the first `minimize` it made no question alone slower.
