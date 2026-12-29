@@ -249,6 +249,19 @@ GitHub: Linux and Windows pass on `92c54ca9`; the macOS job got no machine.
 
 **Next:** what makes a question of `frames` cheap, or another question, on the software models, where nearly everything is reached. More time alone does not help there.
 
+GitHub, on `f94f273c`: Linux, Windows, the autograder, and macOS all pass.
+
+**`known`, the bounded check does not ask what the lemmas of `frames` say already: missed, and taken out.**
+
+| predicted, three orders | outcome |
+| --- | --- |
+| at least 31.4 bad states found on the 74 bad models, by the mean | 29.7, where it was 30.3: missed |
+| on the 161 at least 59.3 proved | 60.0, as before |
+| on the 63 of HWMCC 2020 at least 34 proved | 35, as before |
+| no bad model proved, no bad state too early | none |
+
+The models it was meant for ran out of memory one question later. Of the 161, 14 end this way, after 3 to 33 s of the 60, in every order.
+
 ## 2026-12-28
 
 **`recall`, a world answers every question that it is a world of: refuted, and taken out.** Most of what `frames` does is to ask whether an element of a lemma can be left out, and most answers are yes, it cannot, with a world that shows it. Counted on 152 models, the worlds found before have the answer to more than half of these questions, worth 41% of the budget. So the last 256 worlds were kept and looked at first.
