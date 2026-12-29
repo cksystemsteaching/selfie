@@ -249,43 +249,6 @@ GitHub: Linux and Windows pass on `92c54ca9`; the macOS job got no machine.
 
 **Next:** what makes a question of `frames` cheap, or another question, on the software models, where nearly everything is reached. More time alone does not help there.
 
-GitHub, on `f94f273c`: Linux, Windows, the autograder, and macOS all pass.
-
-**`known`, the bounded check does not ask what the lemmas of `frames` say already: missed, and taken out.**
-
-| predicted, three orders | outcome |
-| --- | --- |
-| at least 31.4 bad states found on the 74 bad models, by the mean | 29.7, where it was 30.3: missed |
-| on the 161 at least 59.3 proved | 60.0, as before |
-| on the 63 of HWMCC 2020 at least 34 proved | 35, as before |
-| no bad model proved, no bad state too early | none |
-
-The models it was meant for ran out of memory one question later. Of the 161, 14 end this way, after 3 to 33 s of the 60, in every order.
-
-**Where bad states are lost.** Of the 74 bad models 42 are found in no order; 24 of them are one family, the data integrity models of HWMCC 2019. On a small one btormc finds the bad state in 9 s, rIC3 in 2.4 s, and bitr's bounded check not in 100 s. It is not the formula: CaDiCaL answers bitr's own question for step 15 in 0.7 s and 23,575 conflicts, bitr in 15.6 s and 172,455.
-
-**`minimize` and other restarts, for these models: stopped, not built.**
-
-| predicted | outcome |
-| --- | --- |
-| at most 60,000 conflicts on step 15, stop above 100,000 | 69,154: missed |
-| at least 3 of six models found in 60 s, stop below 2 | 1: stopped |
-
-More time for `frames` on the 14 models that run out of memory was counted first and would answer none of them, so it is not built.
-
-**Two ways to choose where to split, in turns: held on the questions, missed on the models, not built.** CaDiCaL takes turns between two ways to search and bitr has one of them; held to that one, CaDiCaL is as slow as bitr on the model above.
-
-| predicted | outcome |
-| --- | --- |
-| at most 40,000 conflicts on step 15 | 32,793, where it is 172,455 |
-| the bounded check alone finds at least 3 of five models | 3, where it is 0 |
-| with `frames`, `prove`, `again`, three orders, at least 32.3 bad states found | 30.3, as before: missed |
-| at least 59.3 of the 161 proved, and 34 of the 63 | 60.3 and 35 |
-
-In the full run the bounded check has only a part of the 60 s, and the three models need more than that.
-
-**Next is what a question of `frames` costs.** rIC3's IC3 finds 16 of the 42 bad models that bitr never finds, and `frames` alone none of them in 60 s. On one of them rIC3 needs 17 µs a question and `frames` about 250.
-
 ## 2026-12-28
 
 **`recall`, a world answers every question that it is a world of: refuted, and taken out.** Most of what `frames` does is to ask whether an element of a lemma can be left out, and most answers are yes, it cannot, with a world that shows it. Counted on 152 models, the worlds found before have the answer to more than half of these questions, worth 41% of the budget. So the last 256 worlds were kept and looked at first.
@@ -394,3 +357,53 @@ GitHub, on `df40ce37`: Linux, Windows, and the autograder pass; the job on macOS
 | none of the 63 safe ones found bad | none |
 
 The 22.7 came from the wrong numbers above, and only two models of the 161 could tell; so the second test was stated before it was run, on models that were not used for this, as the last one. The four models that are new are bad by btormc, Pono, or rIC3 as well. A witness may now be longer than the shortest. bitr ends with an error if a run that `frames` found reaches no bad state.
+
+GitHub, on `f94f273c`: Linux, Windows, the autograder, and macOS all pass.
+
+**`known`, the bounded check does not ask what the lemmas of `frames` say already: missed, and taken out.**
+
+| predicted, three orders | outcome |
+| --- | --- |
+| at least 31.4 bad states found on the 74 bad models, by the mean | 29.7, where it was 30.3: missed |
+| on the 161 at least 59.3 proved | 60.0, as before |
+| on the 63 of HWMCC 2020 at least 34 proved | 35, as before |
+| no bad model proved, no bad state too early | none |
+
+The models it was meant for ran out of memory one question later. Of the 161, 14 end this way, after 3 to 33 s of the 60, in every order.
+
+**Where bad states are lost.** Of the 74 bad models 42 are found in no order; 24 of them are one family, the data integrity models of HWMCC 2019. On a small one btormc finds the bad state in 9 s, rIC3 in 2.4 s, and bitr's bounded check not in 100 s. It is not the formula: CaDiCaL answers bitr's own question for step 15 in 0.7 s and 23,575 conflicts, bitr in 15.6 s and 172,455.
+
+**`minimize` and other restarts, for these models: stopped, not built.**
+
+| predicted | outcome |
+| --- | --- |
+| at most 60,000 conflicts on step 15, stop above 100,000 | 69,154: missed |
+| at least 3 of six models found in 60 s, stop below 2 | 1: stopped |
+
+More time for `frames` on the 14 models that run out of memory was counted first and would answer none of them, so it is not built.
+
+**Two ways to choose where to split, in turns: held on the questions, missed on the models, not built.** CaDiCaL takes turns between two ways to search and bitr has one of them; held to that one, CaDiCaL is as slow as bitr on the model above.
+
+| predicted | outcome |
+| --- | --- |
+| at most 40,000 conflicts on step 15 | 32,793, where it is 172,455 |
+| the bounded check alone finds at least 3 of five models | 3, where it is 0 |
+| with `frames`, `prove`, `again`, three orders, at least 32.3 bad states found | 30.3, as before: missed |
+| at least 59.3 of the 161 proved, and 34 of the 63 | 60.3 and 35 |
+
+In the full run the bounded check has only a part of the 60 s, and the three models need more than that.
+
+**What a question of `frames` costs.** rIC3's IC3 finds 16 of the 42 bad models that bitr never finds, and `frames` alone none of them in 60 s. It is no technique that bitr lacks: with its preprocessing and three others turned off rIC3 still finds 10 of 13. It is the cost of a question, 13 to 42 µs where `frames` takes 100 to 250. A question of `frames` has about one conflict, and bitr remembers 20,000 to 39,000 learned clauses for it.
+
+**`frames` forgets the learned clauses that it did not use: missed, not built.** Alone, it asks 1.46 times the questions and finds 2 of those 13 models.
+
+| predicted | outcome |
+| --- | --- |
+| with `frames`, `prove`, `again`, three orders, at least 31.3 bad states found | 29.3, where it is 30.3: missed |
+| at least 59.7 of the 161 proved | 61.0, where it is 60.0 |
+| at least 35 of 63 models of HWMCC 2020 proved | 24, where it is 35: missed |
+| no answer contradicts what is known | none does |
+
+The 11 proofs lost are all of one family, `cal`. Two of them looked at again need 1.5 and 4 times the time, and 2 and 4.4 times the conflicts: there the learned clauses that were forgotten were needed again. The 13 models that the rule was made for have short questions, and these do not.
+
+The result of GitHub on `f94f273c` and the sections on `known`, on `minimize`, and on two ways to choose stood under 2026-12-27 by mistake until this evening.

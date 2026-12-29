@@ -1498,8 +1498,20 @@ Of the five models the bounded check alone finds three with turns, after 24 to 5
 - no bad model proved, no safe one said to be bad;
 - if one of the first two is missed it stays out.
 
+**`frames` forgets what it did not use: missed, and not built.** (`results/oused-*.txt`, `h20bad-used-*.txt`, `h20safe-used-0.txt`, against `way`) Bad states found: 22, 22, 21 on the 161, where it is 23, 21, 21, and 8, 6, 9 on HWMCC 2020, where it is 9, 9, 8: by the mean 29.3 taken together, where 31.3 was asked and it was 30.3. Proved: 61 of the 161 in every order, where it is 60, but 24 of the 63, where it is 35. No answer contradicts what is known.
+
+The 11 proofs lost are all of the family `cal`, proved in 27 to 54 s as it is. Two of them with more time, alone on the machine, all questions of the run taken together:
+
+| model | as it is: conflicts, a question, time | forgetting what was not used |
+| --- | --- | --- |
+| `cal90` | 621,611, 28, 28 s | 2,708,908, 86, 114 s |
+| `cal125` | 614,071, 21, 42 s | 1,235,825, 35, 65 s |
+
+So the 13 models by which the rule was made were no fair sample: their questions have about one conflict, and there a learned clause is a burden. Where a question has 20 and more, 2,000 clauses are learned within a hundred questions, and what was not used in these is needed later. How much to remember depends on how long the questions are, which the rule does not look at. The next prediction about `frames` is to be tried on `cal` as well before the three orders.
+
 ## Tried and taken out
 
+- **`frames` forgets the learned clauses that it did not use** (copies, never on the branch; `/root/bench/scratch/qcost/used.py` on the VM makes them from `tools/bitr.c` of commit `f94f273c`, gcc only). After every 2,000 clauses learned in its questions, those that were not learned from, or learned, since the last time were forgotten, whatever their glue. `frames` alone asked 1.46 times the questions on 13 bad models and found 2 of them for none. With `frames`, `prove`, and `again` over three orders 29.3 bad states were found, where at least 31.3 were predicted and it was 30.3, and 24 of 63 models of HWMCC 2020 proved, where it was 35: on one family, with 20 and more conflicts a question, it took 2 to 4 times the conflicts.
 - **Two estimates in turns** (copies, never on the branch; `/root/bench/scratch/two/mk.py` on the VM makes them from `tools/bitr.c` of commit `f94f273c`, gcc only). In the questions of the bounded check the loop split by activity with rare restarts, and on the variables of the last conflicts with restarts by the levels of learned clauses, in turns, each with twice the work of the one before; with `minimize`. One question took 32,793 conflicts for 172,455, another 4.2 s where there was no answer in 60, and the bounded check alone found three of five models for none. With `frames`, `prove`, and `again` over three orders 30.3 bad states were found, where at least 32.3 were predicted and it was 30.3.
 - **`minimize` again, with restarts by Luby's sequence** (copies, never on the branch; `/root/bench/scratch/mini/mk.py` on the VM makes them from `tools/bitr.c` of commit `f94f273c`, gcc only, about 110 lines). A learned literal implied by the others through any number of clauses was left out, and the loop began again after 100 conflicts times 1, 1, 2, 1, 1, 2, 4, and so on. 0.40 of the conflicts on one question, with clauses of 17 literals for 89, but one of six bad models found in 60 s, where at least 3 were predicted and fewer than 2 was the stop. Unlike the first `minimize` it made no question alone slower.
 - **`known`, what the lemmas of `frames` say is not asked by the bounded check** (never on the branch; the patch is `/root/bench/scratch/skip/known.patch` on the VM, about 20 lines on commit `f94f273c`). At a step at which the lemmas say that no state is bad the bounded check went on without a question. 29.7 bad states found over three orders on 74 bad models, where at least 31.4 were predicted and it was 30.3, and as many proofs. The questions left out were 0.17 of the work, 0.04 by the median, and the models that ended in one ran out of memory in the next.
