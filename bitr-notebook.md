@@ -1560,6 +1560,13 @@ If one of these is missed it stays out. And, a count: how many of the 14 models 
 
 **The conditions of `frames` are no more gates than the step: refuted by its first condition, and not built.** (`scratch/wide/mem/hit.txt`) Counted before anything else: the limit is reached on 48 of the 258 models, where at most 13 were allowed, and one, `Problem17`, did not get there in 30 s. 31 of the 48 are data integrity models, where a buffer is as many states of a kind, and pairs of them are most of the gates; `rocket` is no exception but the largest of these. The other two conditions were not measured.
 
+**Prediction, a condition is made when a cube implies it.** (a count on a copy, nothing built) With the limit on memory used, 15 of the 21 models with wide words of HWMCC 2024 that still end without memory, `rocket` and `Flute`, end in the first seconds: all conditions between two states and their next values are gates before the first question is asked. A limit on their number was refuted, since it changes models that have no such problem. But a condition does nothing before the first cube that implies it, and whether a cube implies that two words are equal, or that they differ, can be read off the bits of the cube without a gate. So a condition could be made at that point, and what is never implied is never made: a rule and not a limit. It is worth its code only if most conditions are never implied. Counted on the 258 models used so far, first turn of `frames`, 30 s, order 0: how many of the conditions in the formula are in a cube at least once. Predicted:
+
+- on the 48 models where the conditions are more gates than the step, by the median at most a quarter of them;
+- on `rocket` and `Flute`, which do not get that far as they are, nothing can be counted; the 48 stand for them.
+
+The stop is a median above a half on the 48: one bit in which two words differ implies that they are not equal, so a cube may well imply most of the pairs that it has a word of, and then making them late saves little.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
