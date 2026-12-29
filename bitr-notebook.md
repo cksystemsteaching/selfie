@@ -1468,6 +1468,17 @@ Held to bitr's way CaDiCaL is as bad as bitr on steps 15 and 16. Which half of t
 - of the five models of the list before that can be found within bound 50 (`arbitrated_top_n2_w8_d16`, `n3_w8_d16`, `n4_w16_d16`, `circular_pointer_top_w8_d16`, `w32_d16`), the bounded check alone finds at least 3 in 60 s; fewer than 2 is the stop;
 - then with `frames`, `prove`, and `again` over three orders: at least 32.3 bad states found by the mean on the 74, where it is 30.3, and at least 59.3 of the 161 proved and 34 of the 63; otherwise it stays out.
 
+**Two estimates in turns: the first two marks hold.** (`scratch/two`.) Conflicts, and seconds, each question alone:
+
+| step | bitr | last conflicts only | in turns |
+| --- | --- | --- | --- |
+| 13 | 64,875, 5.0 | 13,229, 0.9 | 19,440, 1.5 |
+| 14 | 170,594, 15.0 | 21,552, 1.7 | 29,834, 2.5 |
+| 15 | 172,455, 15.1 | 36,033, 3.2 | 32,793, 2.5 |
+| 16 | none in 60 s | 36,498, 3.5 | 46,243, 4.2 |
+
+Of the five models the bounded check alone finds three with turns, after 24 to 52 s, two with the last conflicts only, and none as it is. `minimize` is in both. The three orders with `frames`, `prove`, and `again` are running; there `minimize` and the turns are in the questions of the bounded check and of `prove` only, and `frames` does the same work as before.
+
 ## Tried and taken out
 
 - **`minimize` again, with restarts by Luby's sequence** (copies, never on the branch; `/root/bench/scratch/mini/mk.py` on the VM makes them from `tools/bitr.c` of commit `f94f273c`, gcc only, about 110 lines). A learned literal implied by the others through any number of clauses was left out, and the loop began again after 100 conflicts times 1, 1, 2, 1, 1, 2, 4, and so on. 0.40 of the conflicts on one question, with clauses of 17 literals for 89, but one of six bad models found in 60 s, where at least 3 were predicted and fewer than 2 was the stop. Unlike the first `minimize` it made no question alone slower.
