@@ -273,6 +273,19 @@ The models it was meant for ran out of memory one question later. Of the 161, 14
 
 More time for `frames` on the 14 models that run out of memory was counted first and would answer none of them, so it is not built.
 
+**Two ways to choose where to split, in turns: held on the questions, missed on the models, not built.** CaDiCaL takes turns between two ways to search and bitr has one of them; held to that one, CaDiCaL is as slow as bitr on the model above.
+
+| predicted | outcome |
+| --- | --- |
+| at most 40,000 conflicts on step 15 | 32,793, where it is 172,455 |
+| the bounded check alone finds at least 3 of five models | 3, where it is 0 |
+| with `frames`, `prove`, `again`, three orders, at least 32.3 bad states found | 30.3, as before: missed |
+| at least 59.3 of the 161 proved, and 34 of the 63 | 60.3 and 35 |
+
+In the full run the bounded check has only a part of the 60 s, and the three models need more than that.
+
+**Next is what a question of `frames` costs.** rIC3's IC3 finds 16 of the 42 bad models that bitr never finds, and `frames` alone none of them in 60 s. On one of them rIC3 needs 17 µs a question and `frames` about 250.
+
 ## 2026-12-28
 
 **`recall`, a world answers every question that it is a world of: refuted, and taken out.** Most of what `frames` does is to ask whether an element of a lemma can be left out, and most answers are yes, it cannot, with a world that shows it. Counted on 152 models, the worlds found before have the answer to more than half of these questions, worth 41% of the budget. So the last 256 worlds were kept and looked at first.
