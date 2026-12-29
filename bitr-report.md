@@ -333,17 +333,19 @@ GitHub: Linux, Windows, macOS, and the autograder pass on `605db263`.
 
 ## 2026-12-29
 
-**`again`, `frames` and the bounded check take turns, each with twice the work of the one before: in bitr, held on HWMCC 2020, and open on the 161.** Correction: the three orders of the runs on the 161 were one order run three times, by a mistake of the script that makes them, so the two means below are none. The other two orders are run again. Who is interrupted gives up the question at hand and asks it again in its next turn, `frames` with its lemmas and the bounded check with its paths. What a turn has to keep was measured first: with its lemmas and nothing else, `frames` proves the same 36 of 63 models as without interruptions, with 1.20 times the work.
+**`again`, `frames` and the bounded check take turns, each with twice the work of the one before: held, and in bitr.** The numbers for the 161 were wrong here for some hours: the three orders were one order run three times, by a mistake of the script that makes them. They are run again, and the table has the real ones. Who is interrupted gives up the question at hand and asks it again in its next turn, `frames` with its lemmas and the bounded check with its paths. What a turn has to keep was measured first: with its lemmas and nothing else, `frames` proves the same 36 of 63 models as without interruptions, with 1.20 times the work.
 
 | predicted | outcome |
 | --- | --- |
 | at least 26 of 63 models of HWMCC 2020 proved | 35, where it was 19 |
-| on the 161, three orders, at least 59.3 proved by the mean | 60 in one order, where it was 59; open |
-| at least 20.7 bad states found | 22 in one order, as before; open |
+| on the 161, three orders, at least 59.3 proved by the mean | 60.0, where it was 59.3 |
+| at least 20.7 bad states found | 21.0, as before |
 | no bad model proved | none |
 | every proof of `frames` on the 101 confirmed by btormc | all 58 |
 | nothing changes without `again` | the same measures in all 95 runs compared |
 
-One bad state that was found in two orders and one proof that was found in one are not found any more. The new check is `make turns`. `make clean` does not remove its four files yet; git ignores them.
+One bad state is found in one order less, and one model is proved in two orders more. The new check is `make turns`. `make clean` does not remove its four files yet; git ignores them.
 
 GitHub, on `df40ce37`: Linux, Windows, and the autograder pass; the job on macOS was cancelled before it began.
+
+**A bad state that `frames` finds is a run, and could be evaluated in place of being searched for again: works, missed, and out.** 21.7 bad states of the 161 found by the mean, where it is 21.0, and at least 22.7 were asked for. `newton_1_5` takes 6 to 19 s in place of 31 to more than 60; nothing else is gained for certain.

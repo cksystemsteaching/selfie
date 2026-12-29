@@ -1361,20 +1361,20 @@ The work is 0.50 and the memory 0.46 by the geometric mean. The two sets of runs
 - no bad model proved, and btormc confirms every proof written on the 101;
 - without `again` regions, work, and kept are what they were.
 
-**Correction, 2026-12-29: the three orders of the runs with turns were one.** The line that changes the order of the variables of `frames` was put where a turn is resumed and not where the first one begins, since the code around it had moved. 79 of the 82 models that all three runs decide have the same regions, work, and kept in all three. So the means of the 161 in the table below are of one order run three times, and "in every order" means in that one. What holds is bitr's own order: 60 proved and 22 bad, against 59 and 22 before. The comparison without `again`, HWMCC 2020, and the check by btormc are not concerned, nor are the runs before turns, where the measures differ in all orders. The other two orders are run again. From now on a comparison over orders counts first on how many models the measures differ.
+**Correction, 2026-12-29: the three orders of the runs with turns were one.** The line that changes the order of the variables of `frames` was put where a turn is resumed and not where the first one begins, since the code around it had moved. 79 of the 82 models that all three runs decide have the same regions, work, and kept in all three. So the means of the 161 in the table below are of one order run three times, and "in every order" means in that one. What holds is bitr's own order: 60 proved and 22 bad, against 59 and 22 before. The comparison without `again`, HWMCC 2020, and the check by btormc are not concerned, nor are the runs before turns, where the measures differ in all orders. The other two orders were run again. From now on a comparison over orders counts first on how many models the measures differ.
 
-**`again` as turns: held in bitr's own order, 16 more proved on HWMCC 2020; the other two orders are open, see the correction above.** (`scratch/turns`, `results/turns-*.txt`, against `again-*.txt`)
+**`again` as turns: held, 16 more proved on HWMCC 2020 and nothing lost by the mean on the 161; the 161 are from the runs made again, see the correction above.** (`scratch/turns`, `scratch/orders`, `results/turns-0.txt`, `oturns-4.txt`, `oturns-5.txt`, against `again-*.txt`; the measures differ in all three orders on the 81 models that have them)
 
 | predicted | outcome |
 | --- | --- |
 | at least 26 of the 63 of HWMCC 2020 proved | 35, where it was 19; `frames` alone, with the whole time, proves 35 as well |
-| on the 161, at least 59.3 proved by the mean | 60 in one order, run three times, where it was 59 in that order; open |
-| at least 20.7 bad states found | 22 in one order, run three times, where it was 22 in that order; open |
+| on the 161, at least 59.3 proved by the mean | 60.0 (60, 60, 60), where it was 59.3 |
+| at least 20.7 bad states found | 21.0 (22, 19, 22), where it was 21.0 |
 | no bad model proved | none, and no bad state at another depth |
 | btormc confirms every proof written on the 101 | all 58, in bitr's own order (`results/turns-pc.txt`) |
 | without `again` regions, work, and kept are what they were | the same in all 95 runs that ended within 60 s, on every fourth of the 161, bound 8, as it is, with `frames`, and with `frames` and `prove` |
 
-On the 161 what moves is a handful of models. `gcd` is new in every order. `gcd_2+newton_3_7`, found bad in two orders after 48 and 60 s, is found in none now, and `qflexpress-p093`, proved in one order, in none: both had the time that a turn of the other takes now. `Problem04_label27` is found bad in every order and was in one, but with the same work, after 48 to 59 s, so that is the clock and not the turns; without it the bad states are as many as before. Models that both prove take 0.77 of the time. The simulation said 30 for HWMCC 2020, from runs of `frames` with a fifth more work after an interruption, and was too careful. `make turns` has a first turn of 1,000 and of 30,000 units, so that a question is interrupted many times on small models; with a first turn of a million there is no contradiction on the 161 either.
+On the 161 what moves is a handful of models: `gcd` is proved in two orders more, `gcd_2+newton_3_7` is found bad in one order less, and `Problem04_label27` in one more, which is the clock, as it takes 50 to 60 s. The simulation said 30 for HWMCC 2020, from runs of `frames` with a fifth more work after an interruption, and was too careful. `make turns` has a first turn of 1,000 and of 30,000 units, so that a question is interrupted many times on small models; with a first turn of a million there is no contradiction on the 161 either.
 
 **Counted: what `frames` found is searched for once more.** (`scratch/witness`, `results/witness.txt`) When `frames` finds a bad state it says after how many steps, and the bounded check finds it by itself, for the witness. `frames` alone without a budget finds one in 11 of the 40 bad models in 60 s. For 9 of them the witness is there within 3 s, for `gcd_2+newton_3_7` 29 s later, after 16 s for `frames`, and for `newton_1_5` 20 s later, after 9. `gcd_2+newton_3_7` alone, without `frames`, takes the bounded check 198 s. With turns `frames` says in all three orders that it is bad after 3 steps, and the witness comes in none within the minute.
 
@@ -1385,7 +1385,23 @@ On the 161 what moves is a handful of models. `gcd` is new in every order. `gcd_
 - `newton_1_5` in at most 0.6 of its 45 s;
 - every witness is confirmed by the evaluation, and no safe model is found bad.
 
+**A run that was found is evaluated: it works, and gains less than was asked for; out.** (`scratch/way`, `results/way-0.txt`, `oway-4.txt`, `oway-5.txt`, against turns as above)
+
+| predicted | outcome |
+| --- | --- |
+| at least 22.7 bad states found by the mean, below that it is taken out | 21.7 (23, 21, 21), where it is 21.0: missed |
+| `gcd_2+newton_3_7` in every order | in two of three, as the first turn of `frames` ends before it is found in the others |
+| at least 59.3 proved | 60.0 |
+| `newton_1_5` in at most 0.6 of its 45 s | 0.41 in bitr's own order; 19, 11, and 6 s in the three orders, where it was 45, none, and 31 |
+| every witness confirmed by the evaluation, no safe model found bad | held, with a first turn of a million units as well |
+
+The 22.7 was one more than the 22.0 that the runs with one order had said, and what is there is 21.0. The gain, 0.7, is less than one either way, and one of the models behind it is there or not by the clock; so the number stands as it was stated, and the code is out.
+
+**Prediction, the same once more, on models not looked at, and for the last time.** Of the 161 only two bad models are such that `frames` finds the bad state and the search for the witness is long, so they say little either way. The 34 bad models of HWMCC 2020 that bitr reads (`scratch/cond/h20-sat-ok.lst`, none of them among the 161) were not run for this. The patch as it is, against `d34f821b`, both with `frames`, `prove`, and `again`, three orders in which the measures differ, bound 50, 60 s, 6 GB: at least 2 more bad states found by the mean, none lost in more than one order, and none of the 63 safe ones found bad. If so it is in, whatever the 161 said, since nothing was lost there; if not it stays out and is not tried again.
+
 ## Tried and taken out
+
+- **`way`, the run by which `frames` finds a bad state is evaluated and not searched for** (a working tree, never on the branch; `/root/bench/scratch/way/way.patch` on the VM applies to commit `d34f821b`, about 300 lines). Every obligation keeps the inputs by which it was explained, and the witness is gone from the initial state. 0.7 more bad states of the 161 found over three orders, where 1.7 more were asked for. `newton_1_5` is what it is good for, 6 to 19 s in place of 31 and more. The witness may be longer than the shortest.
 
 - **`equal`, bits of the state that are equal in every state reached are one bit** (a copy, never on the branch; `/root/bench/scratch/equal/mk.py` on the VM makes it from `tools/bitr.c` of commit `843eb581`, about 130 lines). The largest set of equalities up to negation, between bits of the state and with constants, that is true initially and kept by every step, found by 64 worlds at a time and then by the loop. 1.3 more of the 161 proved over three orders, where at least 3 were predicted and 2 was the stop; `fib_30` and `kalman_bit_width_small` are the ones it is good for.
 - **`usual`, of the elements of a cube the ones that lemmas had lately are kept** (a copy, never on the branch; `/root/bench/scratch/usual/mk.py` on the VM makes it from `tools/bitr.c` of commit `2b671551`). The elements were ordered by an activity, as in rIC3, for the facts of a question and for what is left out first. 0.83 of the questions by the median on eight models in three orders, where at most 0.5 was predicted and 0.7 was the stop, and two proofs of 24 lost.
