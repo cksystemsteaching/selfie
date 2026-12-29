@@ -1361,13 +1361,15 @@ The work is 0.50 and the memory 0.46 by the geometric mean. The two sets of runs
 - no bad model proved, and btormc confirms every proof written on the 101;
 - without `again` regions, work, and kept are what they were.
 
-**`again` as turns: held, 16 more proved on HWMCC 2020 and nothing lost by the mean on the 161.** (`scratch/turns`, `results/turns-*.txt`, against `again-*.txt`)
+**Correction, 2026-12-29: the three orders of the runs with turns were one.** The line that changes the order of the variables of `frames` was put where a turn is resumed and not where the first one begins, since the code around it had moved. 79 of the 82 models that all three runs decide have the same regions, work, and kept in all three. So the means of the 161 in the table below are of one order run three times, and "in every order" means in that one. What holds is bitr's own order: 60 proved and 22 bad, against 59 and 22 before. The comparison without `again`, HWMCC 2020, and the check by btormc are not concerned, nor are the runs before turns, where the measures differ in all orders. The other two orders are run again. From now on a comparison over orders counts first on how many models the measures differ.
+
+**`again` as turns: held in bitr's own order, 16 more proved on HWMCC 2020; the other two orders are open, see the correction above.** (`scratch/turns`, `results/turns-*.txt`, against `again-*.txt`)
 
 | predicted | outcome |
 | --- | --- |
 | at least 26 of the 63 of HWMCC 2020 proved | 35, where it was 19; `frames` alone, with the whole time, proves 35 as well |
-| on the 161, at least 59.3 proved by the mean | 60.0 (60, 60, 60), where it was 59.3 |
-| at least 20.7 bad states found | 22.0 (22, 22, 22), where it was 21.0 |
+| on the 161, at least 59.3 proved by the mean | 60 in one order, run three times, where it was 59 in that order; open |
+| at least 20.7 bad states found | 22 in one order, run three times, where it was 22 in that order; open |
 | no bad model proved | none, and no bad state at another depth |
 | btormc confirms every proof written on the 101 | all 58, in bitr's own order (`results/turns-pc.txt`) |
 | without `again` regions, work, and kept are what they were | the same in all 95 runs that ended within 60 s, on every fourth of the 161, bound 8, as it is, with `frames`, and with `frames` and `prove` |
