@@ -406,4 +406,15 @@ In the full run the bounded check has only a part of the 60 s, and the three mod
 
 The 11 proofs lost are all of one family, `cal`. Two of them looked at again need 1.5 and 4 times the time, and 2 and 4.4 times the conflicts: there the learned clauses that were forgotten were needed again. The 13 models that the rule was made for have short questions, and these do not.
 
+**What a cheaper question of `frames` would be worth: 12 of 110 models at most.** `frames` alone, 300 s in place of 60, on the models that bitr answers in no order: 8 answered between 60 and 180 s, and 4 more until 300 s. At most 10 and 5 were predicted.
+
+**A learned clause is remembered as long as it is worth it: stopped, not built.** A clause was forgotten when looking at it had taken as much work as learning it, a rule without a number to choose.
+
+| predicted, `frames` alone, 60 s | outcome |
+| --- | --- |
+| at least 3 of 13 bad models found, stop below 2 | 0 and 1 in two copies: stopped |
+| all 11 of `cal` proved, in at most 1.1 of the time | 11, in 1.08 and 1.03 |
+
+It looks at up to 40% fewer clauses and asks only about 10% more questions: what an entry of a watch list takes is about a miss of the cache, whatever is counted.
+
 The result of GitHub on `f94f273c` and the sections on `known`, on `minimize`, and on two ways to choose stood under 2026-12-27 by mistake until this evening.
