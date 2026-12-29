@@ -262,6 +262,17 @@ GitHub, on `f94f273c`: Linux, Windows, the autograder, and macOS all pass.
 
 The models it was meant for ran out of memory one question later. Of the 161, 14 end this way, after 3 to 33 s of the 60, in every order.
 
+**Where bad states are lost.** Of the 74 bad models 42 are found in no order; 24 of them are one family, the data integrity models of HWMCC 2019. On a small one btormc finds the bad state in 9 s, rIC3 in 2.4 s, and bitr's bounded check not in 100 s. It is not the formula: CaDiCaL answers bitr's own question for step 15 in 0.7 s and 23,575 conflicts, bitr in 15.6 s and 172,455.
+
+**`minimize` and other restarts, for these models: stopped, not built.**
+
+| predicted | outcome |
+| --- | --- |
+| at most 60,000 conflicts on step 15, stop above 100,000 | 69,154: missed |
+| at least 3 of six models found in 60 s, stop below 2 | 1: stopped |
+
+More time for `frames` on the 14 models that run out of memory was counted first and would answer none of them, so it is not built.
+
 ## 2026-12-28
 
 **`recall`, a world answers every question that it is a world of: refuted, and taken out.** Most of what `frames` does is to ask whether an element of a lemma can be left out, and most answers are yes, it cannot, with a world that shows it. Counted on 152 models, the worlds found before have the answer to more than half of these questions, worth 41% of the budget. So the last 256 worlds were kept and looked at first.

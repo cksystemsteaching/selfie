@@ -1439,8 +1439,20 @@ It is not what CaDiCaL does to a formula between conflicts: without all of that 
 - of the six models without wide words that rIC3's `bmc` finds and bitr does not (`arbitrated_top_n2_w8_d16`, `n3_w8_d16`, `n4_w16_d16`, `circular_pointer_top_w8_d16`, `w32_d16`, `krebs.3`), the bounded check alone finds at least 3 in 60 s;
 - stop: above 100,000 on step 15, or fewer than 2 of the six. If it holds, three orders on the 161 and the 34 with `frames`, `prove`, and `again`: at least 32.3 bad states found by the mean, where it is 30.3, and at least 59.3 of the 161 proved; otherwise it stays out.
 
+**`minimize` and `restart` together: stopped, not built.** (`scratch/mini`, four copies.) Conflicts on the questions alone:
+
+| step | neither | `minimize` | Luby | both |
+| --- | --- | --- | --- | --- |
+| 13 | 64,875 | 25,238 | 31,518 | 29,484 |
+| 14 | 170,594 | 57,740 | 87,419 | 34,118 |
+| 15 | 172,455 | 113,368 | 203,085 | 69,154 |
+| 16 | none in 60 s | none in 60 s | 209,455 | 157,586 |
+
+69,154 on step 15 misses the 60,000 predicted and is under the 100,000 of the stop. Of the six models the bounded check with both finds one in 60 s, `arbitrated_top_n3_w8_d16` in 54.4 s, without them none; fewer than 2 was the stop. `krebs.3` could not be found: its bad state is beyond bound 50, which the list should have said, so it was one of five. With both a clause has 17 literals where it had 89, fewer than CaDiCaL's 26, and still the conflicts are 2.7 times CaDiCaL's on step 15 and 4.6 times on step 16. It is not forgetting: with nothing forgotten 59,504 on step 15 and 110,874 on step 16. What is left is where the loop splits, and which half it looks at first.
+
 ## Tried and taken out
 
+- **`minimize` again, with restarts by Luby's sequence** (copies, never on the branch; `/root/bench/scratch/mini/mk.py` on the VM makes them from `tools/bitr.c` of commit `f94f273c`, gcc only, about 110 lines). A learned literal implied by the others through any number of clauses was left out, and the loop began again after 100 conflicts times 1, 1, 2, 1, 1, 2, 4, and so on. 0.40 of the conflicts on one question, with clauses of 17 literals for 89, but one of six bad models found in 60 s, where at least 3 were predicted and fewer than 2 was the stop. Unlike the first `minimize` it made no question alone slower.
 - **`known`, what the lemmas of `frames` say is not asked by the bounded check** (never on the branch; the patch is `/root/bench/scratch/skip/known.patch` on the VM, about 20 lines on commit `f94f273c`). At a step at which the lemmas say that no state is bad the bounded check went on without a question. 29.7 bad states found over three orders on 74 bad models, where at least 31.4 were predicted and it was 30.3, and as many proofs. The questions left out were 0.17 of the work, 0.04 by the median, and the models that ended in one ran out of memory in the next.
 
 - **`equal`, bits of the state that are equal in every state reached are one bit** (a copy, never on the branch; `/root/bench/scratch/equal/mk.py` on the VM makes it from `tools/bitr.c` of commit `843eb581`, about 130 lines). The largest set of equalities up to negation, between bits of the state and with constants, that is true initially and kept by every step, found by 64 worlds at a time and then by the loop. 1.3 more of the 161 proved over three orders, where at least 3 were predicted and 2 was the stop; `fib_30` and `kalman_bit_width_small` are the ones it is good for.
