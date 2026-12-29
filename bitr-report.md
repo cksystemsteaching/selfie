@@ -436,4 +436,8 @@ GitHub, on `76749c93`: Linux, Windows, macOS, and the autograder all pass.
 | with that, outgrown tables given back, and fewer conditions in `frames`, at least 10 of the 33 answered, stop below 4 | 9: missed by one |
 | fewer conditions in `frames` change nothing on at least 245 of 258 models | they change 48: refuted, not built |
 
+**The new baseline.** With the limit on memory used and the models with wide words, three orders: 48, 48, and 47 of the 107 wide models answered, none against the competition. Of the 16 older models that ended without memory none is answered: these really use 6 GB.
+
+**Most conditions of `frames` are never used where there are many.** Counted on 241 models: where the conditions are more gates than the step, 12% of them are ever in a cube (at most 25% predicted). So they could be made when a cube first implies them. Before that is built, a run without any conditions says what it can win at most on the models that end without memory.
+
 The result of GitHub on `f94f273c` and the sections on `known`, on `minimize`, and on two ways to choose stood under 2026-12-27 by mistake until this evening.
