@@ -1409,6 +1409,15 @@ The 22.7 was one more than the 22.0 that the runs with one order had said, and w
 
 `shift_register_top_w16_d16`, `w64_d8`, and `vis_arrays_am2901` are new in every order, `at.6` in two. `am2901` takes 0.03 s, and the search for its witness more than a minute. That the four are bad is confirmed by others: `at.6` and `w64_d8` by btormc, `am2901` by Pono, `w16_d16` by rIC3. In bitr's own order the witnesses are longer than the shortest on 4 of the 5 models that were found before, 9 instructions for 4 and 21 for 19, as every obligation is raised to the levels above. Who wants the shortest asks the bounded check alone.
 
+**Counted: what `frames` has settled is asked again.** (`scratch/known`, 258 models, the 161 and the 97 of HWMCC 2020, 60 s) When a turn of `frames` ends at a level, no bad state is reached in fewer steps, and the bounded check asks at each of these steps whether one is. On the 145 models with a turn that is over, that is 0.17 of the work of the questions it answers, 0.04 by the median, and more than half on 27. On 10 models the question at which the run ends is one of these, 4 of the 10 are bad.
+
+**Prediction, `known`: what the lemmas say is not asked.** At a step below the level that `frames` has come to, the bounded check goes on without a question, on paths that begin in the initial state. No switch, as nothing is chosen. What speaks against it: the loop learns from the easy questions, and would come to the first hard one with nothing. Predicted for bitr with `frames`, `prove`, and `again` against `f94f273c`, bound 50, 60 s, 6 GB, three orders in which the measures differ:
+
+- bad states found, the mean on the 40 of the 161 and on the 34 of HWMCC 2020 taken together: at least 31.4, where it is 30.3; at 30.3 or below, or in between, it is taken out;
+- on the 161 at least 59.3 proved, where it is 60.0; on the 63 of HWMCC 2020, bitr's own order, at least 34, where it is 35;
+- no bad model proved, and no bad state said to be reached earlier than now;
+- without `frames` nothing changes.
+
 ## Tried and taken out
 
 
