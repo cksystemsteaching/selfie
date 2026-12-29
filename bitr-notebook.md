@@ -1483,6 +1483,21 @@ Of the five models the bounded check alone finds three with turns, after 24 to 5
 
 **`frames` is further behind than the bounded check.** Of the 42 bad models that bitr finds in no order rIC3's IC3 finds 16 (17 above counted a safe model that it proves). Three of the 16 have words of more than 64 bits. On the other 13 `frames` alone, with no limit of work, finds none in 60 s, where rIC3 takes 2 to 50 s. On `shift_register_top_w32_d16` rIC3 asks 164,480 questions at 17 µs each, and `frames` asked 222,934 at about 250 µs in an earlier count. A profile of `frames` by function on three of the 13 (`scratch/memout/cg`, 100 million units): `propagate` is 34, 24, and 14% of the instructions, and the heap with its order 23, 39, and 50%. rIC3 begins with a formula of the step with half the variables: 785 of 1,690 on `arbitrated_top_n2_w8_d16`.
 
+**What a question of `frames` costs, counted.** (`scratch/ric3ab`, `scratch/qcost`; the 13 bad models with words of at most 64 bits that rIC3's IC3 finds and bitr does not.)
+
+- It is no technique of rIC3 that was turned off here: without its preprocessing, its treatment of counterexamples to generalization, its dropping of obligations, and its parent lemmas, all at once, it still finds 10 of the 13, at 20 to 99 µs a question, where it is 13 to 42 with them.
+- A question of `frames` reaches 290 to 800 variables on 12 of the 13, and 2,400 on `brp2.2`, and has one conflict, but looks at 5,000 to 6,300 clauses. bitr remembers 20,000 to 39,000 learned clauses by then on most: the limit was made for long questions, and grows by 300 each time it is reached. rIC3 begins to forget when there are a fifteenth as many as clauses of the step.
+- Refuted: that the lemmas of the levels below, which say nothing in a question, are what is looked at. With their level said to be false in the question no fewer clauses are looked at.
+- With 3,000 learned clauses at most, those used last, 1.5 times the questions are asked in 60 s, and `frames` alone finds 2 of the 13, where it finds none. Without sorting, after every 2,000 clauses learned forgetting those not used since the last time, 1.46 times and 2 of the 13. After every 1,000, 1.41 times and none.
+- What is left is the cost of a step: about 3,000 clauses and 2,000 steps of the heap a question take about 100 µs, with about 7,000 cache misses.
+
+**Prediction, `frames` forgets what it did not use.** A learned clause says nothing that the formula does not say; it is worth its watching if it is used. `frames` asks hundreds of thousands of short questions, so what was not used in many of them is not worth it, whatever its glue: after every 2,000 clauses learned, it forgets those that were not learned from, or learned, since it last forgot. The bounded check forgets by glue as before. With `frames`, `prove`, and `again` over three orders against `f94f273c`, bound 50, 60 s, 6 GB:
+
+- at least 31.3 bad states found by the mean on the 74 bad models, where it is 30.3;
+- at least 59.7 of the 161 proved, where it is 60.0, and at least 35 of the 63, as now;
+- no bad model proved, no safe one said to be bad;
+- if one of the first two is missed it stays out.
+
 ## Tried and taken out
 
 - **Two estimates in turns** (copies, never on the branch; `/root/bench/scratch/two/mk.py` on the VM makes them from `tools/bitr.c` of commit `f94f273c`, gcc only). In the questions of the bounded check the loop split by activity with rare restarts, and on the variables of the last conflicts with restarts by the levels of learned clauses, in turns, each with twice the work of the one before; with `minimize`. One question took 32,793 conflicts for 172,455, another 4.2 s where there was no answer in 60, and the bounded check alone found three of five models for none. With `frames`, `prove`, and `again` over three orders 30.3 bad states were found, where at least 32.3 were predicted and it was 30.3.
