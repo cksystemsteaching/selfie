@@ -112,6 +112,43 @@ uint64_t* line_of_nid(uint64_t nid);
 void      set_line_of_nid(uint64_t nid, uint64_t* line);
 uint64_t* line_of_token(char* token);
 
+uint64_t  sort_bits(uint64_t* sid);
+uint64_t  is_wide(uint64_t* line);
+uint64_t  number_of_words(uint64_t bits);
+uint64_t  bits_of_word(uint64_t bits, uint64_t i);
+uint64_t* sid_of_bits(uint64_t bits);
+uint64_t* new_words(uint64_t* sid);
+uint64_t* line_of_words(uint64_t* sid, uint64_t* words);
+uint64_t* word_of(uint64_t* line, uint64_t i);
+uint64_t* zero_word(uint64_t bits);
+uint64_t* bits_of_line(uint64_t* line, uint64_t from, uint64_t bits);
+uint64_t  digit_of(uint64_t c, uint64_t base);
+uint64_t* wide_constant(char* op, uint64_t* sid, char* token);
+uint64_t* word_constant(char* op, uint64_t* sid, char* token, char* comment);
+char*     symbol_of_word(char* symbol, uint64_t bits, uint64_t i);
+uint64_t* word_input(char* op, uint64_t* sid, char* symbol, char* comment);
+uint64_t* word_transition(char* op, uint64_t* sid, uint64_t* state, uint64_t* value, char* comment);
+uint64_t* word_bitwise(char* op, uint64_t* sid, uint64_t* left, uint64_t* right, char* comment);
+uint64_t* word_sum(uint64_t* sid, uint64_t* left, uint64_t* right, uint64_t carry_in);
+uint64_t* word_unary(char* op, uint64_t* sid, uint64_t* arg, char* comment);
+uint64_t* fill_word(uint64_t* bit, uint64_t bits);
+uint64_t* word_right(uint64_t* sid, uint64_t* line, uint64_t by, uint64_t* bit);
+uint64_t* word_left(uint64_t* sid, uint64_t* high, uint64_t* low, uint64_t by);
+uint64_t* word_slice(uint64_t* sid, uint64_t* arg, uint64_t u, uint64_t l, char* comment);
+uint64_t* word_ext(char* op, uint64_t* sid, uint64_t* arg, uint64_t w, char* comment);
+uint64_t* word_ite(uint64_t* sid, uint64_t* condition, uint64_t* left, uint64_t* right, char* comment);
+uint64_t* word_equal(uint64_t* left, uint64_t* right);
+uint64_t* word_less(uint64_t* left, uint64_t* right, char* op);
+uint64_t* word_compare(char* op, uint64_t* left, uint64_t* right);
+uint64_t  constant_amount(uint64_t* line);
+uint64_t* word_moved(char* op, uint64_t* line, uint64_t by, uint64_t* sign);
+uint64_t* word_shift(char* op, uint64_t* line, uint64_t* amount);
+uint64_t* half_word(uint64_t* line, uint64_t i);
+uint64_t* word_product(uint64_t* sid, uint64_t* left, uint64_t* right);
+uint64_t  is_comparison_op(char* op);
+uint64_t* word_binary(char* op, uint64_t* sid, uint64_t* left, uint64_t* right, char* comment);
+uint64_t* word_property(char* op, uint64_t* arg, char* symbol, char* comment);
+
 void      number_nids();
 uint64_t* ones_of(uint64_t* sid);
 uint64_t* parse_derived(char* token);
@@ -135,6 +172,8 @@ uint64_t model_size = 0;         // in bytes
 uint64_t characters_read = 0; // of all files, as work
 uint64_t model_pos  = 0;         // current character
 uint64_t model_line = 1;         // current line number
+
+uint64_t* word_sids = (uint64_t*) 0; // per number of bits, at most 64: the sort of words of so many bits, if any
 
 uint64_t* nid_lines = (uint64_t*) 0; // line of each nid
 uint64_t  nid_limit = 0;             // size of nid_lines
@@ -1954,6 +1993,872 @@ void set_line_of_nid(uint64_t nid, uint64_t* line) {
     max_nid = nid;
 }
 
+uint64_t sort_bits(uint64_t* sid) {
+  // the bits of a bit vector of this sort, 0 for an array
+
+  if (sid != UNUSED)
+    if (is_bitvector(sid))
+      return (uint64_t) get_arg2(sid);
+
+  return 0;
+}
+
+uint64_t is_wide(uint64_t* line) {
+  return sort_bits(get_sid(line)) > SIZEOFUINT64INBITS;
+}
+
+uint64_t number_of_words(uint64_t bits) {
+  return (bits + SIZEOFUINT64INBITS - 1) / SIZEOFUINT64INBITS;
+}
+
+uint64_t bits_of_word(uint64_t bits, uint64_t i) {
+  // the bits of the i-th word of a word of so many bits: the last has the rest
+
+  if (bits - i * SIZEOFUINT64INBITS > SIZEOFUINT64INBITS)
+    return SIZEOFUINT64INBITS;
+  else
+    return bits - i * SIZEOFUINT64INBITS;
+}
+
+uint64_t* sid_of_bits(uint64_t bits) {
+  // the first sort of the model of so many bits, at most 64, or a new one
+
+  if (*(word_sids + bits) == 0)
+    *(word_sids + bits) = (uint64_t) new_bitvec(bits, "bits of a wide word");
+
+  return (uint64_t*) *(word_sids + bits);
+}
+
+uint64_t* new_words(uint64_t* sid) {
+  return smalloc(number_of_words(sort_bits(sid)) * sizeof(uint64_t*));
+}
+
+uint64_t* line_of_words(uint64_t* sid, uint64_t* words) {
+  uint64_t* line;
+
+  // a word of more than 64 bits is a list of words, the lowest first. Its line
+  // has the list and is no line of the model: only the parser sees it
+
+  if (sort_bits(sid) <= SIZEOFUINT64INBITS)
+    return (uint64_t*) *words;
+
+  line = allocate_line();
+
+  set_nid(line, 0);
+  set_op(line, (char*) 0);
+  set_sid(line, sid);
+  set_arg1(line, words);
+
+  return line;
+}
+
+uint64_t* word_of(uint64_t* line, uint64_t i) {
+  if (is_wide(line))
+    return (uint64_t*) *(get_arg1(line) + i);
+  else
+    return line;
+}
+
+uint64_t* zero_word(uint64_t bits) {
+  return new_constant(OP_CONSTD, sid_of_bits(bits), 0, "zero");
+}
+
+uint64_t* bits_of_line(uint64_t* line, uint64_t from, uint64_t bits) {
+  uint64_t* low;
+  uint64_t* high;
+  uint64_t i;
+  uint64_t have;
+
+  // at most 64 bits of a word, from this one on, are bits of one of its words
+  // or of two
+
+  i = from / SIZEOFUINT64INBITS;
+
+  from = from % SIZEOFUINT64INBITS;
+
+  low = word_of(line, i);
+
+  have = sort_bits(get_sid(low)) - from;
+
+  if (bits <= have) {
+    if (bits == sort_bits(get_sid(low)))
+      return low;
+
+    return new_slice(sid_of_bits(bits), low, from + bits - 1, from, "bits of a word");
+  }
+
+  if (from > 0)
+    low = new_slice(sid_of_bits(have), low, from + have - 1, from, "bits of a word");
+
+  high = word_of(line, i + 1);
+
+  if (bits - have < sort_bits(get_sid(high)))
+    high = new_slice(sid_of_bits(bits - have), high, bits - have - 1, 0, "bits of the next word");
+
+  return new_binary(OP_CONCAT, sid_of_bits(bits), high, low, "bits of two words");
+}
+
+uint64_t digit_of(uint64_t c, uint64_t base) {
+  uint64_t digit;
+
+  digit = base;
+
+  if (c >= 97)
+    digit = c - 87;
+  else if (c >= 65)
+    digit = c - 55;
+  else if (c >= 48)
+    if (c <= 57)
+      digit = c - 48;
+
+  if (digit >= base)
+    parse_error("digit expected");
+
+  return digit;
+}
+
+uint64_t* wide_constant(char* op, uint64_t* sid, char* token) {
+  uint64_t* halves;
+  uint64_t* words;
+  uint64_t number;
+  uint64_t half;
+  uint64_t base;
+  uint64_t negative;
+  uint64_t carry;
+  uint64_t bits;
+  uint64_t i;
+  uint64_t j;
+
+  // the number is read into halves of words, the lowest first, so that a half
+  // times the base and a carry is a word
+
+  half = two_to_the_power_of(SIZEOFUINT64INBITS / 2);
+
+  number = 2 * number_of_words(sort_bits(sid));
+
+  halves = zmalloc(number * sizeof(uint64_t));
+
+  if (op == OP_CONSTD)
+    base = 10;
+  else if (op == OP_CONSTH)
+    base = 16;
+  else
+    base = 2;
+
+  i = 0;
+
+  negative = 0;
+
+  if (op == OP_CONSTD)
+    if (load_character(token, 0) == 45) {
+      negative = 1;
+
+      i = 1;
+    }
+
+  if (load_character(token, i) == 0)
+    parse_error("number expected");
+
+  while (load_character(token, i) != 0) {
+    carry = digit_of(load_character(token, i), base);
+
+    j = 0;
+
+    while (j < number) {
+      carry = *(halves + j) * base + carry;
+
+      *(halves + j) = carry % half;
+
+      carry = carry / half;
+
+      j = j + 1;
+    }
+
+    i = i + 1;
+  }
+
+  if (negative) {
+    // all bits negated, and one more
+    carry = 1;
+
+    j = 0;
+
+    while (j < number) {
+      carry = half - 1 - *(halves + j) + carry;
+
+      *(halves + j) = carry % half;
+
+      carry = carry / half;
+
+      j = j + 1;
+    }
+  }
+
+  words = new_words(sid);
+
+  i = 0;
+
+  while (i < number / 2) {
+    bits = bits_of_word(sort_bits(sid), i);
+
+    carry = *(halves + 2 * i + 1) * half + *(halves + 2 * i);
+
+    if (bits < SIZEOFUINT64INBITS)
+      carry = carry % two_to_the_power_of(bits);
+
+    *(words + i) = (uint64_t) new_constant(OP_CONSTD, sid_of_bits(bits), carry, "word of a constant");
+
+    i = i + 1;
+  }
+
+  return line_of_words(sid, words);
+}
+
+uint64_t* word_constant(char* op, uint64_t* sid, char* token, char* comment) {
+  uint64_t value;
+
+  if (sort_bits(sid) > SIZEOFUINT64INBITS)
+    return wide_constant(op, sid, token);
+
+  if (op == OP_CONSTD)
+    value = parse_decimal(token);
+  else if (op == OP_CONSTH)
+    value = parse_hexadecimal(token);
+  else
+    value = parse_binary(token);
+
+  return new_constant(op, sid, value, comment);
+}
+
+char* symbol_of_word(char* symbol, uint64_t bits, uint64_t i) {
+  char* name;
+
+  // x[127:64] for the second word of x
+
+  if (symbol == (char*) 0)
+    return symbol;
+
+  name = string_alloc(string_length(symbol) + 48);
+
+  sprintf(name, "%s[%lu:%lu]", symbol, i * SIZEOFUINT64INBITS + bits_of_word(bits, i) - 1, i * SIZEOFUINT64INBITS);
+
+  return name;
+}
+
+uint64_t* word_input(char* op, uint64_t* sid, char* symbol, char* comment) {
+  uint64_t* words;
+  uint64_t* word_sid;
+  uint64_t bits;
+  uint64_t i;
+
+  bits = sort_bits(sid);
+
+  if (bits <= SIZEOFUINT64INBITS) {
+    if (op == OP_STATE)
+      number_of_states = number_of_states + 1;
+
+    return new_input(op, sid, symbol, comment);
+  }
+
+  words = new_words(sid);
+
+  i = 0;
+
+  while (i < number_of_words(bits)) {
+    word_sid = sid_of_bits(bits_of_word(bits, i));
+
+    *(words + i) = (uint64_t) new_input(op, word_sid, symbol_of_word(symbol, bits, i), comment);
+
+    if (op == OP_STATE)
+      number_of_states = number_of_states + 1;
+
+    i = i + 1;
+  }
+
+  return line_of_words(sid, words);
+}
+
+uint64_t* word_transition(char* op, uint64_t* sid, uint64_t* state, uint64_t* value, char* comment) {
+  uint64_t* line;
+  uint64_t bits;
+  uint64_t i;
+
+  // init and next, word by word; the line of the last word is returned
+
+  bits = sort_bits(sid);
+
+  line = UNUSED;
+
+  i = 0;
+
+  while (or(i == 0, i < number_of_words(bits))) {
+    if (get_op(word_of(state, i)) != OP_STATE)
+      parse_error("init or next of non-state");
+
+    if (bits > SIZEOFUINT64INBITS)
+      sid = sid_of_bits(bits_of_word(bits, i));
+
+    if (op == OP_INIT) {
+      line = new_init(sid, word_of(state, i), word_of(value, i), comment);
+
+      number_of_inits = number_of_inits + 1;
+    } else {
+      line = new_next(sid, word_of(state, i), word_of(value, i), comment);
+
+      number_of_nexts = number_of_nexts + 1;
+    }
+
+    i = i + 1;
+  }
+
+  return line;
+}
+
+uint64_t* word_bitwise(char* op, uint64_t* sid, uint64_t* left, uint64_t* right, char* comment) {
+  uint64_t* words;
+  uint64_t* word_sid;
+  uint64_t i;
+
+  // not, or a binary operator that takes a bit of each
+
+  words = new_words(sid);
+
+  i = 0;
+
+  while (i < number_of_words(sort_bits(sid))) {
+    word_sid = sid_of_bits(bits_of_word(sort_bits(sid), i));
+
+    if (op == OP_NOT)
+      *(words + i) = (uint64_t) new_unary(op, word_sid, word_of(left, i), comment);
+    else
+      *(words + i) = (uint64_t) new_binary(op, word_sid, word_of(left, i), word_of(right, i), comment);
+
+    i = i + 1;
+  }
+
+  return line_of_words(sid, words);
+}
+
+uint64_t* word_sum(uint64_t* sid, uint64_t* left, uint64_t* right, uint64_t carry_in) {
+  uint64_t* words;
+  uint64_t* word_sid;
+  uint64_t* bit_sid;
+  uint64_t* carry;
+  uint64_t* over;
+  uint64_t* sum;
+  uint64_t bits;
+  uint64_t i;
+
+  // word by word from the lowest: a sum that is less than what was added to
+  // is one that did not fit, and carries one into the next word
+
+  words = new_words(sid);
+
+  bit_sid = sid_of_bits(1);
+
+  carry = new_constant(OP_CONSTD, bit_sid, carry_in, "carry");
+
+  i = 0;
+
+  while (i < number_of_words(sort_bits(sid))) {
+    bits = bits_of_word(sort_bits(sid), i);
+
+    word_sid = sid_of_bits(bits);
+
+    sum = new_binary(OP_ADD, word_sid, word_of(left, i), word_of(right, i), "sum of two words");
+
+    over = new_binary(OP_ULT, bit_sid, sum, word_of(left, i), "does not fit");
+
+    if (bits > 1)
+      carry = new_ext(OP_UEXT, word_sid, carry, bits - 1, "carry");
+
+    carry = new_binary(OP_ADD, word_sid, sum, carry, "with the carry");
+
+    *(words + i) = (uint64_t) carry;
+
+    carry = new_binary(OP_ULT, bit_sid, carry, sum, "does not fit with the carry");
+    carry = new_binary(OP_OR, bit_sid, over, carry, "carry");
+
+    i = i + 1;
+  }
+
+  return line_of_words(sid, words);
+}
+
+uint64_t* word_unary(char* op, uint64_t* sid, uint64_t* arg, char* comment) {
+  uint64_t* zero;
+
+  if (is_wide(arg) == 0)
+    return new_unary(op, sid, arg, comment);
+
+  if (op == OP_NOT)
+    return word_bitwise(op, sid, arg, arg, comment);
+
+  zero = wide_constant(OP_CONSTD, sid, "0");
+
+  if (op == OP_INC)
+    return word_sum(sid, arg, zero, 1);
+  else if (op == OP_DEC)
+    return word_sum(sid, arg, word_bitwise(OP_NOT, sid, zero, zero, "minus one"), 0);
+  else
+    return word_sum(sid, zero, word_bitwise(OP_NOT, sid, arg, arg, "negated"), 1);
+}
+
+uint64_t* fill_word(uint64_t* bit, uint64_t bits) {
+  // so many copies of the bit, or zeros if there is none
+
+  if (bit == UNUSED)
+    return zero_word(bits);
+  else if (bits == 1)
+    return bit;
+  else
+    return new_ext(OP_SEXT, sid_of_bits(bits), bit, bits - 1, "copies of a bit");
+}
+
+uint64_t* word_right(uint64_t* sid, uint64_t* line, uint64_t by, uint64_t* bit) {
+  uint64_t* words;
+  uint64_t* high;
+  uint64_t* low;
+  uint64_t have;
+  uint64_t from;
+  uint64_t bits;
+  uint64_t i;
+
+  // the bits of the line from bit by on, as a word of the sort sid, with
+  // copies of the bit, or zeros, above the last bit of the line: a slice, an
+  // extension, and a shift to the right by a constant
+
+  have = sort_bits(get_sid(line));
+
+  words = new_words(sid);
+
+  i = 0;
+
+  while (i < number_of_words(sort_bits(sid))) {
+    bits = bits_of_word(sort_bits(sid), i);
+
+    from = i * SIZEOFUINT64INBITS + by;
+
+    if (from >= have)
+      *(words + i) = (uint64_t) fill_word(bit, bits);
+    else if (from + bits <= have)
+      *(words + i) = (uint64_t) bits_of_line(line, from, bits);
+    else {
+      low  = bits_of_line(line, from, have - from);
+      high = fill_word(bit, from + bits - have);
+
+      *(words + i) = (uint64_t) new_binary(OP_CONCAT, sid_of_bits(bits), high, low, "the last bits and more");
+    }
+
+    i = i + 1;
+  }
+
+  return line_of_words(sid, words);
+}
+
+uint64_t* word_left(uint64_t* sid, uint64_t* high, uint64_t* low, uint64_t by) {
+  uint64_t* words;
+  uint64_t* above;
+  uint64_t* below;
+  uint64_t from;
+  uint64_t bits;
+  uint64_t i;
+
+  // the bits of high moved up by so many bits, above those of low, or of zeros
+  // if there is none: a concatenation, and a shift to the left by a constant
+
+  words = new_words(sid);
+
+  i = 0;
+
+  while (i < number_of_words(sort_bits(sid))) {
+    bits = bits_of_word(sort_bits(sid), i);
+
+    from = i * SIZEOFUINT64INBITS;
+
+    if (from >= by)
+      *(words + i) = (uint64_t) bits_of_line(high, from - by, bits);
+    else {
+      if (by - from < bits)
+        above = bits_of_line(high, 0, from + bits - by);
+      else
+        above = UNUSED;
+
+      if (above != UNUSED)
+        bits = by - from;
+
+      if (low == UNUSED)
+        below = zero_word(bits);
+      else
+        below = bits_of_line(low, from, bits);
+
+      if (above != UNUSED)
+        below = new_binary(OP_CONCAT, sid_of_bits(bits_of_word(sort_bits(sid), i)), above, below, "bits of two words");
+
+      *(words + i) = (uint64_t) below;
+    }
+
+    i = i + 1;
+  }
+
+  return line_of_words(sid, words);
+}
+
+uint64_t* word_slice(uint64_t* sid, uint64_t* arg, uint64_t u, uint64_t l, char* comment) {
+  if (is_wide(arg) == 0)
+    return new_slice(sid, arg, u, l, comment);
+  else if (sort_bits(sid) != u - l + 1)
+    parse_error("slice of another size than its sort");
+  else if (u >= sort_bits(get_sid(arg)))
+    parse_error("slice beyond its operand");
+
+  return word_right(sid, arg, l, UNUSED);
+}
+
+uint64_t* word_ext(char* op, uint64_t* sid, uint64_t* arg, uint64_t w, char* comment) {
+  uint64_t bits;
+
+  if (sort_bits(sid) <= SIZEOFUINT64INBITS)
+    return new_ext(op, sid, arg, w, comment);
+
+  bits = sort_bits(get_sid(arg));
+
+  if (bits + w != sort_bits(sid))
+    parse_error("extension to another size than its sort");
+
+  if (op == OP_SEXT)
+    return word_right(sid, arg, 0, bits_of_line(arg, bits - 1, 1));
+  else
+    return word_right(sid, arg, 0, UNUSED);
+}
+
+uint64_t* word_ite(uint64_t* sid, uint64_t* condition, uint64_t* left, uint64_t* right, char* comment) {
+  uint64_t* words;
+  uint64_t* word_sid;
+  uint64_t i;
+
+  if (sort_bits(sid) <= SIZEOFUINT64INBITS)
+    return new_ternary(OP_ITE, sid, condition, left, right, comment);
+
+  words = new_words(sid);
+
+  i = 0;
+
+  while (i < number_of_words(sort_bits(sid))) {
+    word_sid = sid_of_bits(bits_of_word(sort_bits(sid), i));
+
+    *(words + i) = (uint64_t) new_ternary(OP_ITE, word_sid, condition, word_of(left, i), word_of(right, i), comment);
+
+    i = i + 1;
+  }
+
+  return line_of_words(sid, words);
+}
+
+uint64_t* word_equal(uint64_t* left, uint64_t* right) {
+  uint64_t* all;
+  uint64_t* equal;
+  uint64_t* bit_sid;
+  uint64_t i;
+
+  // two words are equal if all of their words are
+
+  bit_sid = sid_of_bits(1);
+
+  all = new_binary(OP_EQ, bit_sid, word_of(left, 0), word_of(right, 0), "equal words");
+
+  i = 1;
+
+  while (i < number_of_words(sort_bits(get_sid(left)))) {
+    equal = new_binary(OP_EQ, bit_sid, word_of(left, i), word_of(right, i), "equal words");
+
+    all = new_binary(OP_AND, bit_sid, all, equal, "all words are equal");
+
+    i = i + 1;
+  }
+
+  return all;
+}
+
+uint64_t* word_less(uint64_t* left, uint64_t* right, char* op) {
+  uint64_t* bit_sid;
+  uint64_t* less;
+  uint64_t* here;
+  uint64_t* equal;
+  uint64_t last;
+  uint64_t i;
+
+  // from the lowest word up: less in this word, or equal in it and less below.
+  // Of signed words only the last one has a sign, and is compared by op
+
+  bit_sid = sid_of_bits(1);
+
+  less = new_binary(OP_ULT, bit_sid, word_of(left, 0), word_of(right, 0), "less in the lowest word");
+
+  last = number_of_words(sort_bits(get_sid(left))) - 1;
+
+  i = 1;
+
+  while (i <= last) {
+    if (i < last)
+      here = new_binary(OP_ULT, bit_sid, word_of(left, i), word_of(right, i), "less in this word");
+    else
+      here = new_binary(op, bit_sid, word_of(left, i), word_of(right, i), "less in the last word");
+
+    equal = new_binary(OP_EQ, bit_sid, word_of(left, i), word_of(right, i), "equal in this word");
+
+    less = new_binary(OP_AND, bit_sid, equal, less, "and less below");
+    less = new_binary(OP_OR, bit_sid, here, less, "less so far");
+
+    i = i + 1;
+  }
+
+  return less;
+}
+
+uint64_t* word_compare(char* op, uint64_t* left, uint64_t* right) {
+  uint64_t* line;
+  uint64_t* bit_sid;
+
+  // all comparisons are equal and less, or not
+
+  if (sort_bits(get_sid(left)) != sort_bits(get_sid(right)))
+    parse_error("comparison of words of different sizes");
+
+  if (op == OP_EQ)
+    return word_equal(left, right);
+  else if (op == OP_NEQ)
+    line = word_equal(left, right);
+  else if (op == OP_ULT)
+    return word_less(left, right, OP_ULT);
+  else if (op == OP_UGT)
+    return word_less(right, left, OP_ULT);
+  else if (op == OP_SLT)
+    return word_less(left, right, OP_SLT);
+  else if (op == OP_SGT)
+    return word_less(right, left, OP_SLT);
+  else if (op == OP_ULTE)
+    line = word_less(right, left, OP_ULT);
+  else if (op == OP_UGTE)
+    line = word_less(left, right, OP_ULT);
+  else if (op == OP_SLTE)
+    line = word_less(right, left, OP_SLT);
+  else
+    line = word_less(left, right, OP_SLT);
+
+  bit_sid = sid_of_bits(1);
+
+  return new_unary(OP_NOT, bit_sid, line, "not");
+}
+
+uint64_t constant_amount(uint64_t* line) {
+  uint64_t bits;
+  uint64_t i;
+
+  // the value of a wide constant, at most the number of its bits, which shifts
+  // everything out, or one more if the line is no constant
+
+  bits = sort_bits(get_sid(line));
+
+  i = 0;
+
+  while (i < number_of_words(bits)) {
+    if (is_constant_op(get_op(word_of(line, i))) == 0)
+      return bits + 1;
+
+    i = i + 1;
+  }
+
+  i = 1;
+
+  while (i < number_of_words(bits)) {
+    if ((uint64_t) get_arg1(word_of(line, i)) != 0)
+      return bits;
+
+    i = i + 1;
+  }
+
+  if ((uint64_t) get_arg1(word_of(line, 0)) > bits)
+    return bits;
+
+  return (uint64_t) get_arg1(word_of(line, 0));
+}
+
+uint64_t* word_moved(char* op, uint64_t* line, uint64_t by, uint64_t* sign) {
+  if (op == OP_SLL)
+    return word_left(get_sid(line), line, UNUSED, by);
+  else
+    return word_right(get_sid(line), line, by, sign);
+}
+
+uint64_t* word_shift(char* op, uint64_t* line, uint64_t* amount) {
+  uint64_t* sid;
+  uint64_t* sign;
+  uint64_t* bit;
+  uint64_t* moved;
+  uint64_t* rest;
+  uint64_t bits;
+  uint64_t by;
+  uint64_t i;
+
+  // by a constant the bits are others; if not, there is a choice per bit of
+  // the amount, to move by a power of two or not, and with a higher bit of the
+  // amount everything is moved out
+
+  sid  = get_sid(line);
+  bits = sort_bits(sid);
+
+  sign = UNUSED;
+
+  if (op == OP_SRA)
+    sign = bits_of_line(line, bits - 1, 1);
+
+  by = constant_amount(amount);
+
+  if (by == 0)
+    return line;
+  else if (by <= bits)
+    return word_moved(op, line, by, sign);
+
+  by = 1;
+
+  i = 0;
+
+  while (by < bits) {
+    moved = word_moved(op, line, by, sign);
+
+    bit = bits_of_line(amount, i, 1);
+
+    line = word_ite(sid, bit, moved, line, "moved or not");
+
+    by = 2 * by;
+
+    i = i + 1;
+  }
+
+  moved = word_moved(op, line, bits, sign);
+
+  // the bits of the amount from the i-th on
+
+  rest = word_right(sid, amount, i, UNUSED);
+
+  rest = word_equal(rest, wide_constant(OP_CONSTD, sid, "0"));
+
+  return word_ite(sid, rest, line, moved, "moved out");
+}
+
+uint64_t* half_word(uint64_t* line, uint64_t i) {
+  uint64_t bits;
+
+  // the i-th 32 bits of a word, as a word of 64 bits
+
+  bits = sort_bits(get_sid(line)) - i * (SIZEOFUINT64INBITS / 2);
+
+  if (bits > SIZEOFUINT64INBITS / 2)
+    bits = SIZEOFUINT64INBITS / 2;
+
+  line = bits_of_line(line, i * (SIZEOFUINT64INBITS / 2), bits);
+
+  return new_ext(OP_UEXT, sid_of_bits(SIZEOFUINT64INBITS), line, SIZEOFUINT64INBITS - bits, "half of a word");
+}
+
+uint64_t* word_product(uint64_t* sid, uint64_t* left, uint64_t* right) {
+  uint64_t* sum;
+  uint64_t* product;
+  uint64_t* factor;
+  uint64_t* other;
+  uint64_t halves;
+  uint64_t i;
+  uint64_t j;
+
+  // as by hand, with 32 bits as a digit, so that the product of two digits is
+  // a word
+
+  halves = (sort_bits(sid) + SIZEOFUINT64INBITS / 2 - 1) / (SIZEOFUINT64INBITS / 2);
+
+  sum = wide_constant(OP_CONSTD, sid, "0");
+
+  i = 0;
+
+  while (i < halves) {
+    factor = half_word(left, i);
+
+    j = 0;
+
+    while (i + j < halves) {
+      other = half_word(right, j);
+
+      product = new_binary(OP_MUL, sid_of_bits(SIZEOFUINT64INBITS), factor, other, "product of two halves");
+
+      product = word_right(sid, product, 0, UNUSED);
+
+      if (i + j > 0)
+        product = word_left(sid, product, UNUSED, (i + j) * (SIZEOFUINT64INBITS / 2));
+
+      sum = word_sum(sid, sum, product, 0);
+
+      j = j + 1;
+    }
+
+    i = i + 1;
+  }
+
+  return sum;
+}
+
+uint64_t is_comparison_op(char* op) {
+  if (or(op == OP_EQ, op == OP_NEQ))
+    return 1;
+  else if (or(op == OP_ULT, op == OP_UGT))
+    return 1;
+  else if (or(op == OP_ULTE, op == OP_UGTE))
+    return 1;
+  else if (or(op == OP_SLT, op == OP_SGT))
+    return 1;
+  else
+    return or(op == OP_SLTE, op == OP_SGTE);
+}
+
+uint64_t* word_binary(char* op, uint64_t* sid, uint64_t* left, uint64_t* right, char* comment) {
+  if (op == OP_CONCAT) {
+    if (sort_bits(sid) <= SIZEOFUINT64INBITS)
+      return new_binary(op, sid, left, right, comment);
+    else if (sort_bits(get_sid(left)) + sort_bits(get_sid(right)) != sort_bits(sid))
+      parse_error("concatenation of another size than its sort");
+
+    return word_left(sid, left, right, sort_bits(get_sid(right)));
+  } else if (is_wide(left) == 0)
+    return new_binary(op, sid, left, right, comment);
+  else if (is_comparison_op(op))
+    return word_compare(op, left, right);
+  else if (or(op == OP_AND, or(op == OP_OR, op == OP_XOR)))
+    return word_bitwise(op, sid, left, right, comment);
+  else if (op == OP_ADD)
+    return word_sum(sid, left, right, 0);
+  else if (op == OP_SUB)
+    return word_sum(sid, left, word_bitwise(OP_NOT, sid, right, right, "negated"), 1);
+  else if (or(op == OP_SLL, or(op == OP_SRL, op == OP_SRA)))
+    return word_shift(op, left, right);
+  else if (op == OP_MUL)
+    return word_product(sid, left, right);
+
+  printf("%s: operator %s on bit vectors of more than 64 bits is not supported, in line %lu\n", selfie_name, op, model_line);
+
+  exit(EXITCODE_SYSTEMERROR);
+}
+
+uint64_t* word_property(char* op, uint64_t* arg, char* symbol, char* comment) {
+  if (is_wide(arg)) {
+    if (op != OP_OUTPUT)
+      parse_error("property of more than one bit");
+
+    // an output says nothing about the model
+    arg = word_of(arg, 0);
+  }
+
+  return new_property(op, arg, symbol, comment);
+}
+
 uint64_t* line_of_token(char* token) {
   uint64_t* line;
 
@@ -1967,7 +2872,7 @@ uint64_t* line_of_token(char* token) {
     if (line == UNUSED)
       parse_error("undefined nid");
 
-    return new_unary(OP_NOT, get_sid(line), line, "negated operand");
+    return word_unary(OP_NOT, get_sid(line), line, "negated operand");
   }
 
   line = line_of_nid(parse_decimal(token));
@@ -1980,10 +2885,26 @@ uint64_t* line_of_token(char* token) {
 
 void number_nids() {
   uint64_t* line;
+  uint64_t nid;
 
-  // the lines that the parser made for a negated operand or an operator
-  // that rotor does not write get nids after the last one of the model,
-  // since what is evaluated is remembered by nid
+  // a nid may be that of a wide word, which is no line of the model, or of
+  // bits of it that are a line with a nid of its own already
+
+  nid = 1;
+
+  while (nid <= max_nid) {
+    line = line_of_nid(nid);
+
+    if (line != UNUSED)
+      if (get_nid(line) != nid)
+        *(nid_lines + nid) = 0;
+
+    nid = nid + 1;
+  }
+
+  // the lines that the parser made for a negated operand, an operator that
+  // rotor does not write, or a wide word get nids after the last one of the
+  // model, since what is evaluated is remembered by nid
 
   line = last_line;
 
@@ -1996,11 +2917,25 @@ void number_nids() {
 
     line = get_pred(line);
   }
+
+  // the last init line of a state is its init line
+
+  line = last_line;
+
+  while (line != UNUSED) {
+    if (get_op(line) == OP_INIT)
+      if (*(init_lines + get_nid(get_arg1(line))) == 0)
+        *(init_lines + get_nid(get_arg1(line))) = (uint64_t) line;
+
+    line = get_pred(line);
+  }
 }
 
 uint64_t* ones_of(uint64_t* sid) {
   // the constant with all bits of the bit-vector sort sid set
-  if (eval_bitvec_size(sid) >= SIZEOFUINT64INBITS)
+  if (sort_bits(sid) > SIZEOFUINT64INBITS)
+    return wide_constant(OP_CONSTD, sid, "-1");
+  else if (eval_bitvec_size(sid) == SIZEOFUINT64INBITS)
     return new_constant(OP_CONSTD, sid, 0 - 1, "ones");
   else
     return new_constant(OP_CONSTD, sid, two_to_the_power_of(eval_bitvec_size(sid)) - 1, "ones");
@@ -2030,7 +2965,7 @@ uint64_t* parse_derived(char* token) {
 
     scan_comment();
 
-    return new_binary(OP_NEQ, sid, arg1, new_constant(OP_CONSTD, get_sid(arg1), 0, "zero"), "redor");
+    return word_binary(OP_NEQ, sid, arg1, word_constant(OP_CONSTD, get_sid(arg1), "0", "zero"), "redor");
   } else if (string_compare(token, "redand")) {
     // all bits are set
     sid  = line_of_token(scan_token());
@@ -2038,7 +2973,7 @@ uint64_t* parse_derived(char* token) {
 
     scan_comment();
 
-    return new_binary(OP_EQ, sid, arg1, ones_of(get_sid(arg1)), "redand");
+    return word_binary(OP_EQ, sid, arg1, ones_of(get_sid(arg1)), "redand");
   } else if (string_compare(token, "redxor")) {
     // the parity of the bits, bit by bit
     sid  = line_of_token(scan_token());
@@ -2046,12 +2981,12 @@ uint64_t* parse_derived(char* token) {
 
     scan_comment();
 
-    line = new_slice(sid, arg1, 0, 0, "redxor");
+    line = word_slice(sid, arg1, 0, 0, "redxor");
 
     i = 1;
 
-    while (i < eval_bitvec_size(get_sid(arg1))) {
-      line = new_binary(OP_XOR, sid, line, new_slice(sid, arg1, i, i, "redxor"), "redxor");
+    while (i < sort_bits(get_sid(arg1))) {
+      line = new_binary(OP_XOR, sid, line, word_slice(sid, arg1, i, i, "redxor"), "redxor");
 
       i = i + 1;
     }
@@ -2064,7 +2999,23 @@ uint64_t* parse_derived(char* token) {
 
     scan_comment();
 
-    return new_unary(OP_NOT, sid, new_binary(OP_XOR, sid, arg1, arg2, "xnor"), "xnor");
+    return word_unary(OP_NOT, sid, word_binary(OP_XOR, sid, arg1, arg2, "xnor"), "xnor");
+  } else if (string_compare(token, "nand")) {
+    sid  = line_of_token(scan_token());
+    arg1 = line_of_token(scan_token());
+    arg2 = line_of_token(scan_token());
+
+    scan_comment();
+
+    return word_unary(OP_NOT, sid, word_binary(OP_AND, sid, arg1, arg2, "nand"), "nand");
+  } else if (string_compare(token, "nor")) {
+    sid  = line_of_token(scan_token());
+    arg1 = line_of_token(scan_token());
+    arg2 = line_of_token(scan_token());
+
+    scan_comment();
+
+    return word_unary(OP_NOT, sid, word_binary(OP_OR, sid, arg1, arg2, "nor"), "nor");
   }
 
   return UNUSED;
@@ -2151,6 +3102,8 @@ void parse_model() {
   // keep the model as written: no structural sharing
   reuse_lines = 0;
 
+  word_sids = zmalloc((SIZEOFUINT64INBITS + 1) * sizeof(uint64_t*));
+
   while (model_pos < model_size) {
     skip_blanks();
 
@@ -2194,12 +3147,20 @@ void parse_model() {
           if (value == 1)
             if (SID_BOOLEAN == UNUSED)
               SID_BOOLEAN = line;
+
+          if (value <= SIZEOFUINT64INBITS)
+            if (*(word_sids + value) == 0)
+              *(word_sids + value) = (uint64_t) line;
         } else if (string_compare(token, "array")) {
           arg2 = line_of_token(scan_token());
           arg3 = line_of_token(scan_token());
 
           if (or(is_bitvector(arg2) == 0, is_bitvector(arg3) == 0)) {
             printf("%s: arrays of arrays are not supported, in line %lu\n", selfie_name, nid);
+
+            exit(EXITCODE_SYSTEMERROR);
+          } else if (or(sort_bits(arg2) > SIZEOFUINT64INBITS, sort_bits(arg3) > SIZEOFUINT64INBITS)) {
+            printf("%s: arrays of bit vectors of more than 64 bits are not supported, in line %lu\n", selfie_name, nid);
 
             exit(EXITCODE_SYSTEMERROR);
           }
@@ -2218,28 +3179,21 @@ void parse_model() {
           // zero and one are decimal constants in the model
           op = OP_CONSTD;
 
-          value = 0;
+          token = "0";
         } else if (op == OP_ONE) {
           op = OP_CONSTD;
 
-          value = 1;
+          token = "1";
         } else {
           token = scan_token();
 
           if (token == (char*) 0)
             parse_error("constant expected");
-
-          if (op == OP_CONSTD)
-            value = parse_decimal(token);
-          else if (op == OP_CONSTH)
-            value = parse_hexadecimal(token);
-          else
-            value = parse_binary(token);
         }
 
         comment = scan_comment();
 
-        line = new_constant(op, sid, value, comment);
+        line = word_constant(op, sid, token, comment);
       } else if (is_input_op(op)) {
         sid = line_of_token(scan_token());
 
@@ -2247,10 +3201,7 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_input(op, sid, symbol, comment);
-
-        if (op == OP_STATE)
-          number_of_states = number_of_states + 1;
+        line = word_input(op, sid, symbol, comment);
       } else if (op == OP_INIT) {
         sid  = line_of_token(scan_token());
         arg1 = line_of_token(scan_token());
@@ -2258,14 +3209,7 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_init(sid, arg1, arg2, comment);
-
-        if (get_op(arg1) != OP_STATE)
-          parse_error("init of non-state");
-
-        *(init_lines + get_nid(arg1)) = (uint64_t) line;
-
-        number_of_inits = number_of_inits + 1;
+        line = word_transition(op, sid, arg1, arg2, comment);
       } else if (op == OP_NEXT) {
         sid  = line_of_token(scan_token());
         arg1 = line_of_token(scan_token());
@@ -2273,9 +3217,7 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_next(sid, arg1, arg2, comment);
-
-        number_of_nexts = number_of_nexts + 1;
+        line = word_transition(op, sid, arg1, arg2, comment);
       } else if (is_property_op(op)) {
         arg1 = line_of_token(scan_token());
 
@@ -2283,7 +3225,7 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_property(op, arg1, symbol, comment);
+        line = word_property(op, arg1, symbol, comment);
 
         if (op == OP_BAD)
           number_of_bads = number_of_bads + 1;
@@ -2297,7 +3239,7 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_property(op, arg1, symbol, comment);
+        line = word_property(op, arg1, symbol, comment);
       } else if (op == OP_SEXT) {
         sid  = line_of_token(scan_token());
         arg1 = line_of_token(scan_token());
@@ -2306,7 +3248,7 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_ext(op, sid, arg1, value, comment);
+        line = word_ext(op, sid, arg1, value, comment);
       } else if (op == OP_UEXT) {
         sid  = line_of_token(scan_token());
         arg1 = line_of_token(scan_token());
@@ -2315,7 +3257,7 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_ext(op, sid, arg1, value, comment);
+        line = word_ext(op, sid, arg1, value, comment);
       } else if (op == OP_SLICE) {
         sid  = line_of_token(scan_token());
         arg1 = line_of_token(scan_token());
@@ -2325,14 +3267,14 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_slice(sid, arg1, u, l, comment);
+        line = word_slice(sid, arg1, u, l, comment);
       } else if (is_unary_op(op)) {
         sid  = line_of_token(scan_token());
         arg1 = line_of_token(scan_token());
 
         comment = scan_comment();
 
-        line = new_unary(op, sid, arg1, comment);
+        line = word_unary(op, sid, arg1, comment);
       } else if (op == OP_ITE) {
         sid  = line_of_token(scan_token());
         arg1 = line_of_token(scan_token());
@@ -2341,7 +3283,7 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_ternary(op, sid, arg1, arg2, arg3, comment);
+        line = word_ite(sid, arg1, arg2, arg3, comment);
       } else if (op == OP_WRITE) {
         sid  = line_of_token(scan_token());
         arg1 = line_of_token(scan_token());
@@ -2359,12 +3301,14 @@ void parse_model() {
 
         comment = scan_comment();
 
-        line = new_binary(op, sid, arg1, arg2, comment);
+        line = word_binary(op, sid, arg1, arg2, comment);
       }
 
       set_line_of_nid(nid, line);
 
-      set_nid(line, nid);
+      if (get_nid(line) == 0)
+        if (is_wide(line) == 0)
+          set_nid(line, nid);
 
       skip_line();
     }

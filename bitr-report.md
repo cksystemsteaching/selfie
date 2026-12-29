@@ -417,4 +417,14 @@ The 11 proofs lost are all of one family, `cal`. Two of them looked at again nee
 
 It looks at up to 40% fewer clauses and asks only about 10% more questions: what an entry of a watch list takes is about a miss of the cache, whatever is counted.
 
+**Words of more than 64 bits: held, and in bitr.** 158 of the 319 bit-vector models of HWMCC 2024 have words of more than 64 bits, and bitr refused them; the 161 models it is measured on are the others, so no measurement showed it. A wide word is now several words, a rule of the parser: the loop, the simulator, and the reference are as they were.
+
+| predicted, on the 107 such models smaller than 10 MB, 60 s | by a script first | bitr |
+| --- | --- | --- |
+| at least 25 of 72 of HWMCC 2024 answered | 25 | 28 |
+| at least 6 of 35 of HWMCC 2020 | 11 | 13 |
+| no answer that contradicts the competition or btormc | none | none |
+
+Nothing changes on 250 models without such words. Division of wide words, and arrays of them, are not supported. bitr also reads `nand` and `nor` now. **Next:** memory. Of the 44 of the 72 that are not answered 33 end because bitr asks for more than 6 GB, some after 3 s.
+
 The result of GitHub on `f94f273c` and the sections on `known`, on `minimize`, and on two ways to choose stood under 2026-12-27 by mistake until this evening.

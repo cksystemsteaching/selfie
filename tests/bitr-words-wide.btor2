@@ -1,0 +1,171 @@
+; words of more than 64 bits, which bitr reads as several words: an open byte x is
+; bad if every operator says of it, with a word of 100 bits, what it says of 69;
+; the results are computed elsewhere, so x is 69 or an operator is wrong;
+; make words
+1 sort bitvec 1 ; Boolean
+2 sort bitvec 8 ; byte
+3 sort bitvec 100
+4 sort bitvec 200
+5 sort bitvec 70
+10 consth 3 fedcba9876543210f1e2d3c4b ; k, negative if signed
+11 zero 3
+12 constd 3 -3
+13 const 3 1111111011011100101110101001100001110110010101000011001000010000111100011110001011010011110001001011 ; k again
+14 ones 3
+20 state 2 x ; open
+21 next 2 20 20 ; x stays
+22 state 3 s ; k after a step, twice k after two
+23 init 3 22 11
+24 add 3 22 10
+25 next 3 22 24
+26 input 3 i
+30 uext 3 20 92 ; x as a word of 100 bits
+40 add 3 10 30 ; k add x
+41 constd 3 1262016597560548382004313144464
+42 eq 1 40 41
+43 sub 3 30 10 ; x - k
+44 constd 3 5634002667681019492390061050
+45 eq 1 43 44
+46 mul 3 10 30 ; k mul x
+47 constd 3 878904416158239056521788997687
+48 eq 1 46 47
+49 sll 3 10 30 ; k sll x
+50 constd 3 298855573824569218609100881920
+51 eq 1 49 50
+52 srl 3 10 30 ; k srl x
+53 constd 3 2137939276
+54 eq 1 52 53
+55 sra 3 10 30 ; k sra x
+56 constd 3 1267650600228229401496693661004
+57 eq 1 55 56
+58 xor 3 10 30 ; k xor x
+59 constd 3 1262016597560548382004313144334
+60 eq 1 58 59
+61 and 3 10 30 ; k and x
+62 constd 3 65
+63 eq 1 61 62
+64 or 3 10 30 ; k or x
+65 constd 3 1262016597560548382004313144399
+66 eq 1 64 65
+67 xnor 3 10 30 ; k xnor x
+68 constd 3 5634002667681019492390061041
+69 eq 1 67 68
+70 nand 3 10 30 ; k nand x
+71 constd 3 1267650600228229401496703205310
+72 eq 1 70 71
+73 nor 3 10 30 ; k nor x
+74 constd 3 5634002667681019492390060976
+75 eq 1 73 74
+76 neg 3 30 ; -x
+77 constd 3 1267650600228229401496703205307
+78 eq 1 76 77
+79 inc 3 -30 ; not x, and one more
+80 constd 3 1267650600228229401496703205307
+81 eq 1 79 80
+82 dec 3 30 ; x - 1
+83 constd 3 68
+84 eq 1 82 83
+85 concat 4 30 10 ; x above k
+86 constd 4 88729908013308377085276834315339
+87 eq 1 85 86
+88 concat 4 10 30 ; k above x
+89 constd 4 1599796097395616985516946467782609758943570211673246028267589
+90 eq 1 88 89
+91 mul 3 30 30 ; x times x
+92 constd 3 4761
+93 eq 1 91 92
+94 add 3 10 30
+95 slice 5 94 80 11 ; 70 bits of k + x
+96 constd 5 981202813662949262759
+97 eq 1 95 96
+98 slice 2 94 67 60 ; a byte of two words of k + x
+99 constd 2 118
+100 eq 1 98 99
+101 sext 4 94 100 ; k + x as a signed word of 200 bits
+102 constd 4 1606938044258990275541962092341156968519535312763300445240464
+103 eq 1 101 102
+104 slice 5 30 69 0 ; x as a word of 70 bits
+105 constd 5 69
+106 eq 1 104 105
+107 sext 4 104 130 ; and signed, of 200
+108 constd 4 69
+109 eq 1 107 108
+110 constd 3 70
+111 constd 3 68
+112 ult 1 30 110 ; x < 70
+113 ult 1 30 111 ; x < 68, not
+114 ulte 1 30 111 ; x <= 68, not
+115 ugt 1 30 111 ; x > 68
+116 ugte 1 30 110 ; x >= 70, not
+117 ult 1 30 10 ; x < k
+118 slt 1 10 30 ; k < x if signed
+119 slte 1 30 10 ; x <= k if signed, not
+120 sgt 1 30 10 ; x > k if signed
+121 sgte 1 10 30 ; k >= x if signed, not
+122 neq 1 30 110 ; x is not 70
+123 eq 1 10 13 ; k is k
+124 eq 1 14 -11 ; ones is not zero
+125 redor 1 30 ; x is not zero
+126 redor 1 11 ; zero is zero
+127 redand 1 14 ; ones is all ones
+128 redand 1 10 ; k is not
+129 add 3 10 30
+130 redxor 1 129 ; the parity of k + x
+131 dec 3 11
+132 dec 3 131
+133 dec 3 132
+134 eq 1 133 12 ; zero, and three less
+135 ugt 1 30 111
+136 ite 3 135 10 30 ; k if x > 68, else x
+137 constd 3 1262016597560548382004313144395
+138 eq 1 136 137
+139 and 3 26 11
+140 eq 1 139 11 ; an input, and zero
+141 add 3 22 11 ; s is twice k: in the third step
+142 constd 3 1256382594892867362511923083414
+143 eq 1 141 142
+144 and 1 42 45
+145 and 1 144 48
+146 and 1 145 51
+147 and 1 146 54
+148 and 1 147 57
+149 and 1 148 60
+150 and 1 149 63
+151 and 1 150 66
+152 and 1 151 69
+153 and 1 152 72
+154 and 1 153 75
+155 and 1 154 78
+156 and 1 155 81
+157 and 1 156 84
+158 and 1 157 87
+159 and 1 158 90
+160 and 1 159 93
+161 and 1 160 97
+162 and 1 161 100
+163 and 1 162 103
+164 and 1 163 106
+165 and 1 164 109
+166 and 1 165 112
+167 and 1 166 -113
+168 and 1 167 -114
+169 and 1 168 115
+170 and 1 169 -116
+171 and 1 170 117
+172 and 1 171 118
+173 and 1 172 -119
+174 and 1 173 120
+175 and 1 174 -121
+176 and 1 175 122
+177 and 1 176 123
+178 and 1 177 124
+179 and 1 178 125
+180 and 1 179 -126
+181 and 1 180 127
+182 and 1 181 -128
+183 and 1 182 -130
+184 and 1 183 134
+185 and 1 184 138
+186 and 1 185 140
+187 and 1 186 143
+188 bad 187 x-is-69

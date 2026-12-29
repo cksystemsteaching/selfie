@@ -868,7 +868,7 @@ words: bitr selfie rotor
 	(cat tests/bitr-steps.btor2; echo "50 state 2 u"; echo "51 init 2 50 13"; echo "52 eq 1 50 10"; echo "53 bad 52 u-is-0") > bitr-words.btor2; \
 	./bitr bitr-words.btor2 -k 5 | grep "5 instructions executed, bound reached" || \
 	  { echo "$@: the simulator does not run a model with a state without next"; exit 1; }
-	for m in product sum btor2 choice; do \
+	for m in product sum btor2 choice wide; do \
 	  f=tests/bitr-words-$$m.btor2; \
 	  ./bitr $$f -bmc 4 -all | grep ": bad \|: witness " | sort > bitr-words.txt; \
 	  w=$$(grep -c ": bad " bitr-words.txt); \
@@ -898,6 +898,10 @@ words: bitr selfie rotor
 	[ $$(grep -c "bad sum-is-77" bitr-words.txt) = 2 ] || { echo "$@: bitr without fold on mipster does not find the 2 bad inputs"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 64 tests/bitr-words-sum.btor2 -bmc 4 -all -no fold -O ask | tee bitr-words.txt; \
 	[ $$(grep -c "bad sum-is-77" bitr-words.txt) = 2 ] || { echo "$@: bitr with ask and without fold on mipster does not find the 2 bad inputs"; exit 1; }
+	./bitr tests/bitr-words-wide.btor2 -bmc 4 -all | grep "bad \|witness \|measure" | sed 's/^[^:]*: //' > bitr-words.txt; \
+	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 256 tests/bitr-words-wide.btor2 -bmc 4 -all | grep "bad \|witness \|measure" | sed 's/^[^:]*: //' | cmp - bitr-words.txt || \
+	  { echo "$@: bitr on mipster does not say the same of words of more than 64 bits"; exit 1; }; \
+	cat bitr-words.txt
 
 # The yardstick, not a check: what bitr costs on a fixed set of formulas and models, by default and with each
 # switch turned around, one at a time, as a table of seconds; "-" is no answer in $(yardstick-seconds) seconds,
