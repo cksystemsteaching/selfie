@@ -427,4 +427,13 @@ It looks at up to 40% fewer clauses and asks only about 10% more questions: what
 
 Nothing changes on 250 models without such words. Division of wide words, and arrays of them, are not supported. bitr also reads `nand` and `nor` now. **Next:** memory. Of the 44 of the 72 that are not answered 33 end because bitr asks for more than 6 GB, some after 3 s.
 
+GitHub, on `76749c93`: Linux, Windows, macOS, and the autograder all pass.
+
+**What memory is asked for in vain: mostly the measurement was wrong.** The limit of 6 GB was on the addresses that a program asks for, and bitr asks for tables as large as at the bound, which it may never touch. Of the 33 models that ended this way 7 are answered as they are if the limit is on the memory that is used, all `Ridecore` models, bad as the competition says. From now on it is.
+
+| predicted | outcome |
+| --- | --- |
+| with that, outgrown tables given back, and fewer conditions in `frames`, at least 10 of the 33 answered, stop below 4 | 9: missed by one |
+| fewer conditions in `frames` change nothing on at least 245 of 258 models | they change 48: refuted, not built |
+
 The result of GitHub on `f94f273c` and the sections on `known`, on `minimize`, and on two ways to choose stood under 2026-12-27 by mistake until this evening.
