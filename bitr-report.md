@@ -330,3 +330,20 @@ It is less work and not a better proof. More memory helps neither: with 13 GB in
 On HWMCC 2020 the bounded check does not come to its bound in 60 s on 41 of the 63, so `frames` has no second turn, although it proves 35 of them when it is alone and `frames` with its budget 19. How the two should take turns is what is counted next.
 
 GitHub: Linux, Windows, macOS, and the autograder pass on `605db263`.
+
+## 2026-12-29
+
+**`again`, `frames` and the bounded check take turns, each with twice the work of the one before: held, and in bitr.** Who is interrupted gives up the question at hand and asks it again in its next turn, `frames` with its lemmas and the bounded check with its paths. What a turn has to keep was measured first: with its lemmas and nothing else, `frames` proves the same 36 of 63 models as without interruptions, with 1.20 times the work.
+
+| predicted | outcome |
+| --- | --- |
+| at least 26 of 63 models of HWMCC 2020 proved | 35, where it was 19 |
+| on the 161, three orders, at least 59.3 proved by the mean | 60.0, where it was 59.3 |
+| at least 20.7 bad states found | 22.0, where it was 21.0; the one more is the clock |
+| no bad model proved | none |
+| every proof of `frames` on the 101 confirmed by btormc | all 58 |
+| nothing changes without `again` | the same measures in all 95 runs compared |
+
+One bad state that was found in two orders and one proof that was found in one are not found any more. The new check is `make turns`. `make clean` does not remove its four files yet; git ignores them.
+
+GitHub, on `df40ce37`: Linux, Windows, and the autograder pass; the job on macOS was cancelled before it began.

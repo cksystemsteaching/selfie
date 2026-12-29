@@ -1361,6 +1361,19 @@ The work is 0.50 and the memory 0.46 by the geometric mean. The two sets of runs
 - no bad model proved, and btormc confirms every proof written on the 101;
 - without `again` regions, work, and kept are what they were.
 
+**`again` as turns: held, 16 more proved on HWMCC 2020 and nothing lost by the mean on the 161.** (`scratch/turns`, `results/turns-*.txt`, against `again-*.txt`)
+
+| predicted | outcome |
+| --- | --- |
+| at least 26 of the 63 of HWMCC 2020 proved | 35, where it was 19; `frames` alone, with the whole time, proves 35 as well |
+| on the 161, at least 59.3 proved by the mean | 60.0 (60, 60, 60), where it was 59.3 |
+| at least 20.7 bad states found | 22.0 (22, 22, 22), where it was 21.0 |
+| no bad model proved | none, and no bad state at another depth |
+| btormc confirms every proof written on the 101 | all 58, in bitr's own order (`results/turns-pc.txt`) |
+| without `again` regions, work, and kept are what they were | the same in all 95 runs that ended within 60 s, on every fourth of the 161, bound 8, as it is, with `frames`, and with `frames` and `prove` |
+
+On the 161 what moves is a handful of models. `gcd` is new in every order. `gcd_2+newton_3_7`, found bad in two orders after 48 and 60 s, is found in none now, and `qflexpress-p093`, proved in one order, in none: both had the time that a turn of the other takes now. `Problem04_label27` is found bad in every order and was in one, but with the same work, after 48 to 59 s, so that is the clock and not the turns; without it the bad states are as many as before. Models that both prove take 0.77 of the time. The simulation said 30 for HWMCC 2020, from runs of `frames` with a fifth more work after an interruption, and was too careful. `make turns` has a first turn of 1,000 and of 30,000 units, so that a question is interrupted many times on small models; with a first turn of a million there is no contradiction on the 161 either.
+
 ## Tried and taken out
 
 - **`equal`, bits of the state that are equal in every state reached are one bit** (a copy, never on the branch; `/root/bench/scratch/equal/mk.py` on the VM makes it from `tools/bitr.c` of commit `843eb581`, about 130 lines). The largest set of equalities up to negation, between bits of the state and with constants, that is true initially and kept by every step, found by 64 worlds at a time and then by the loop. 1.3 more of the 161 proved over three orders, where at least 3 were predicted and 2 was the stop; `fib_30` and `kalman_bit_width_small` are the ones it is good for.

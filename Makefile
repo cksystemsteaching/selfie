@@ -1112,13 +1112,58 @@ frames: bitr selfie
 	  { echo "$@: frames goes on at its bound and proves nothing"; exit 1; }
 	sed 's/^2 sort bitvec 16/2 sort bitvec 9/; s/^40 add 2 22 24/40 add 2 22 20/; s/^43 mul 2 20 24/43 mul 2 20 20/' tests/bitr-hard.btor2 > bitr-frames.btor2; \
 	./bitr bitr-frames.btor2 -bmc 5 -no fork -O frames -O again > bitr-frames.txt; \
-	grep "frames is given up" bitr-frames.txt && grep "bound of 5 instructions reached" bitr-frames.txt && \
+	grep "the turn of frames is over" bitr-frames.txt && grep "bound of 5 instructions reached" bitr-frames.txt && \
 	grep "frames goes on without a bound" bitr-frames.txt && grep "any number" bitr-frames.txt || \
-	  { echo "$@: frames is given up and does not begin again at the bound of the bounded check"; exit 1; }
+	  { echo "$@: frames does not go on at the bound of the bounded check"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-pair.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
 	  { echo "$@: bitr on mipster does not prove that two counters are equal"; exit 1; }
 	./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 128 tests/bitr-steps.btor2 -bmc 20 -O frames | grep "no bad state is reached after any number of instructions" || \
 	  { echo "$@: bitr on mipster does not prove that the counter is never 13"; exit 1; }
+
+# Turns: frames and the bounded check of a bitr whose first turn is not 600 million units of work but 1,000 or
+# 30,000 are interrupted many times. The two counters that are equal and the one that is never 13 are proved, by
+# lemmas of several turns that a bitr without turns confirms; that x * (y + z) is x * y + x * z for any x, y, and z,
+# where frames and the bounded check each have one hard question; and the factors of a number are found. On mipster
+# as well, with the same measures as with gcc.
+turns-hard = sed '/^2[135] init/d; s/^2 sort bitvec 16/2 sort bitvec $(1)/' tests/bitr-hard.btor2
+
+turns: bitr selfie
+	for w in 1000 30000; do \
+	  sed "s/^uint64_t FRAMES_WORK = [0-9]*;/uint64_t FRAMES_WORK = $$w;/" tools/bitr.c > bitr-turns.c; \
+	  grep -q "^uint64_t FRAMES_WORK = $$w;" bitr-turns.c || { echo "$@: the first turn is as long as it was"; exit 1; }; \
+	  $(CC) $(CFLAGS) --include selfie.h --include tools/btor2.h bitr-turns.c -o bitr-turns || exit 1; \
+	  for o in "" "-no fork" "-no fork -no carry" "-no reach" "-no conditions" "-no learn" "-no jump"; do \
+	    for m in tests/bitr-steps.btor2 tests/bitr-pair.btor2; do \
+	      ./bitr-turns $$m -bmc 20 -O frames -O again -proof bitr-frames-proof.btor2 $$o | grep -q "no bad state is reached after any number of instructions, by" || \
+	        { echo "$@: with $$o and $$w units bitr does not prove $$m"; exit 1; }; \
+	      $(frames-initially) $(frames-claim) $$m bitr-frames-proof.btor2 > bitr-turns.btor2; \
+	      ./bitr bitr-turns.btor2 -bmc 1 | grep -q "bound of 1 instructions reached" || \
+	        { echo "$@: with $$o a lemma does not hold initially"; exit 1; }; \
+	      $(frames-step) $(frames-claim) $$m bitr-frames-proof.btor2 > bitr-turns.btor2; \
+	      ./bitr bitr-turns.btor2 -bmc 2 | grep -q "bound of 2 instructions reached" || \
+	        { echo "$@: with $$o the lemmas are not kept by a step, or allow a bad state"; exit 1; }; \
+	    done; \
+	    $(call turns-hard,4) > bitr-turns.btor2; \
+	    ./bitr-turns bitr-turns.btor2 -bmc 3 -O frames -O again $$o > bitr-turns.txt; \
+	    n=$$(grep -c "the turn of frames is over" bitr-turns.txt); \
+	    grep -q "any number of instructions" bitr-turns.txt && [ $$n -ge 2 ] || \
+	      { echo "$@: with $$o and $$w units a question that is interrupted is not answered"; exit 1; }; \
+	    ($(call turns-hard,16) | sed '/^4[56] /d'; echo "50 constd 2 60491"; echo "51 eq 1 42 50"; echo "52 ugt 1 20 11"; echo "53 ugt 1 22 11"; \
+	      echo "54 constd 2 256"; echo "55 ult 1 20 54"; echo "56 ult 1 22 54"; echo "57 and 1 51 52"; echo "58 and 1 53 55"; echo "59 and 1 57 58"; \
+	      echo "60 and 1 59 56"; echo "61 bad 60 factors") > bitr-turns.btor2; \
+	    ./bitr-turns bitr-turns.btor2 -bmc 3 -O frames -O again $$o | grep -q "bad factors after 1 instructions" || \
+	      { echo "$@: with $$o and $$w units the factors of 60491 are not found"; exit 1; }; \
+	    echo "$@: $$w units first, with $${o:-all switches as they are}: proofs checked, $$n turns of frames for a hard question"; \
+	  done; \
+	done
+	sed "s/^uint64_t FRAMES_WORK = [0-9]*;/uint64_t FRAMES_WORK = 1000;/" tools/bitr.c > bitr-turns.c; \
+	$(CC) $(CFLAGS) --include selfie.h --include tools/btor2.h bitr-turns.c -o bitr-turns; \
+	$(call turns-hard,3) > bitr-turns.btor2; \
+	for m in tests/bitr-pair.btor2 bitr-turns.btor2; do \
+	  a=$$(./bitr-turns $$m -bmc 3 -no fork -O frames -O again | sed -n 's/.*: measure: //p'); \
+	  b=$$(./selfie -c selfie.h tools/btor2.h bitr-turns.c -m 128 $$m -bmc 3 -no fork -O frames -O again | sed -n 's/.*: measure: //p'); \
+	  [ -n "$$a" ] && [ "$$a" = "$$b" ] || { echo "$@: gcc has $$a and mipster $$b on $$m"; exit 1; }; echo "$@: $$a, on mipster as well"; \
+	done
 
 # The cone: a state that no bad state and no constraint depends on is not stepped. Next to the counter of
 # tests/bitr-steps.btor2 there is a word that is squared in every step and that nothing reads: with cone
@@ -1385,7 +1430,7 @@ others: bitr selfie rotor others-tools
 	  END { print "others: of " n " formulas kissat answers " k ", cadical " c ", bitr " b "; ganak agrees with " g " counts of bitr"; \
 	        print "others: on the " all " formulas that all three answer, kissat takes " ks ", cadical " cs ", and bitr " bs " seconds" }' $(others-table) | tee -a $(others-table)
 
-.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals prove frames cone cut cut-binary measure map yardstick others others-tools ledger solver words
+.PHONY: rev riscr-rev bennett trust riscr-model sim bmc cdcl identity reversible garbage-free bit-length count example goals prove frames turns cone cut cut-binary measure map yardstick others others-tools ledger solver words
 
 # Run the checks of the RISC-R branch that are not too slow, one after another and after rotor-btor2:
 # they share generated files, the binaries, models, and layouts of the symbolic examples and of the
@@ -1404,6 +1449,7 @@ reversible: rotor-btor2 selfie selfie.h selfie-riscr.h riscr riscr.h riscr-test 
 	$(MAKE) goals
 	$(MAKE) prove
 	$(MAKE) frames
+	$(MAKE) turns
 	$(MAKE) cone
 	$(MAKE) cut
 	$(MAKE) cut-binary

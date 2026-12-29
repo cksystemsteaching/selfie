@@ -108,6 +108,10 @@ bitr-frames.txt
 bitr-frames.btor2
 bitr-frames-proof.btor2
 bitr-frames-less.btor2
+bitr-turns
+bitr-turns.c
+bitr-turns.txt
+bitr-turns.btor2
 bitr-cone.txt
 bitr-cone-all.txt
 bitr-cone.btor2
