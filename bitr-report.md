@@ -348,4 +348,12 @@ One bad state is found in one order less, and one model is proved in two orders 
 
 GitHub, on `df40ce37`: Linux, Windows, and the autograder pass; the job on macOS was cancelled before it began.
 
-**A bad state that `frames` finds is a run, and could be evaluated in place of being searched for again: works, missed, and out.** 21.7 bad states of the 161 found by the mean, where it is 21.0, and at least 22.7 were asked for. `newton_1_5` takes 6 to 19 s in place of 31 to more than 60; nothing else is gained for certain.
+**A bad state that `frames` finds is a run, and is evaluated in place of being searched for again: missed on the 161, held on models not looked at, and in bitr.**
+
+| predicted | outcome |
+| --- | --- |
+| on the 161, three orders, at least 22.7 bad states found by the mean | 21.7, where it was 21.0: missed |
+| then, on 34 bad models of HWMCC 2020, at least 2 more by the mean, none lost | 8.7, where it was 5.0; none lost |
+| none of the 63 safe ones found bad | none |
+
+The 22.7 came from the wrong numbers above, and only two models of the 161 could tell; so the second test was stated before it was run, on models that were not used for this, as the last one. The four models that are new are bad by btormc, Pono, or rIC3 as well. A witness may now be longer than the shortest. bitr ends with an error if a run that `frames` found reaches no bad state.

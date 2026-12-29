@@ -1103,11 +1103,21 @@ frames: bitr selfie
 	for o in "" "-no fork" "-no conditions"; do \
 	  ./bitr bitr-frames.btor2 -bmc 20 -O frames -O again $$o > bitr-frames.txt; \
 	  grep "bound of 20 instructions reached with" bitr-frames.txt && \
-	  grep "a bad state is reached after 101 instructions, says frames, beyond the bound of 20" bitr-frames.txt || \
+	  grep "a bad state is reached after 101 instructions, says frames, beyond the bound of 20" bitr-frames.txt && \
+	  grep "bad x-is-13 after 101 instructions" bitr-frames.txt || \
 	    { echo "$@: with $$o frames does not go on at its bound"; exit 1; }; \
 	done; \
 	./bitr bitr-frames.btor2 -bmc 200 | grep "bad x-is-13 after 101 instructions" || \
 	  { echo "$@: the bad state beyond the bound is none"; exit 1; }
+	printf '1 sort bitvec 1\n2 sort bitvec 8\n3 constd 2 7\n4 state 2 a\n5 state 2 b\n6 input 2 c\n7 state 2 d\n8 init 2 4 3\n9 add 2 4 6\n10 next 2 4 9\n11 xor 2 5 7\n12 next 2 5 11\n13 ulte 1 6 3\n14 constraint 13\n15 constd 2 40\n16 eq 1 4 15\n17 constd 2 99\n18 eq 1 5 17\n19 and 1 16 18\n20 bad 19 a-is-40\n' > bitr-frames.btor2; \
+	for o in "" "-no fork" "-no fold" "-no hash" "-no choice" "-no conditions" "-no reach"; do \
+	  ./bitr bitr-frames.btor2 -bmc 20 -O frames $$o > bitr-frames.txt; \
+	  n=$$(sed -n 's/.*a bad state is reached after \([0-9]*\) instructions, says frames.*/\1/p' bitr-frames.txt); \
+	  [ -n "$$n" ] && [ "$$n" -ge 6 ] && grep "bad a-is-40 after $$n instructions" bitr-frames.txt || \
+	    { echo "$@: with $$o the run that frames found, with inputs and open states, is none"; exit 1; }; \
+	done; \
+	./bitr bitr-frames.btor2 -bmc 20 | grep "bad a-is-40 after 6 instructions" || \
+	  { echo "$@: the bounded check does not find the run with inputs and open states"; exit 1; }
 	./bitr tests/bitr-steps.btor2 -bmc 2 -O frames -O again | grep "no bad state is reached after any number of instructions" || \
 	  { echo "$@: frames goes on at its bound and proves nothing"; exit 1; }
 	sed 's/^2 sort bitvec 16/2 sort bitvec 9/; s/^40 add 2 22 24/40 add 2 22 20/; s/^43 mul 2 20 24/43 mul 2 20 20/' tests/bitr-hard.btor2 > bitr-frames.btor2; \

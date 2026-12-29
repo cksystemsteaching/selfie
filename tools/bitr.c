@@ -1114,6 +1114,7 @@ void      frames_level();
 uint64_t  frames_apply();
 void      frames_properties();
 void      frames_word(uint64_t* line, uint64_t* initial);
+void      find_input_words();
 void      frames_model();
 void      frames_cone();
 void      frames_formula();
@@ -1132,6 +1133,7 @@ void      end_question(uint64_t clause);
 uint64_t  node_value(uint64_t literal);
 uint64_t  push_children(uint64_t top, uint64_t n);
 uint64_t* explain_state(uint64_t* target);
+uint64_t* new_way(uint64_t* rest);
 uint64_t  is_not_initial(uint64_t element);
 uint64_t  has_initial_state(uint64_t* cube);
 void      add_level_facts(uint64_t level);
@@ -1150,8 +1152,8 @@ uint64_t  is_excluded(uint64_t* cube, uint64_t level);
 void      copy_without(uint64_t* cube, uint64_t element);
 uint64_t  keep_needed(uint64_t* cube, uint64_t tried);
 void      generalize(uint64_t* cube, uint64_t level);
-void      oblige(uint64_t* cube, uint64_t level, uint64_t steps);
-uint64_t  exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps);
+void      oblige(uint64_t* cube, uint64_t level, uint64_t* way);
+uint64_t  exclude_cube(uint64_t* cube, uint64_t level, uint64_t* way);
 uint64_t  meet_obligations();
 uint64_t  is_bad_in(uint64_t level);
 uint64_t  raise_lemmas(uint64_t level);
@@ -1161,6 +1163,9 @@ uint64_t  write_proof();
 void      end_frames();
 uint64_t  frames_find();
 void      resume_frames();
+uint64_t  suppose_inputs(uint64_t* way, uint64_t* marks, uint64_t guard);
+uint64_t  suppose_first_cube();
+void      go_first_way();
 uint64_t  conclude_frames(uint64_t found);
 uint64_t  prove_frames();
 void      frames_turn();
@@ -1303,12 +1308,20 @@ uint64_t* asked_cube       = (uint64_t*) 0; // those elements of a cube that a q
 
 uint64_t frames_levels   = 0; // levels so far
 uint64_t frames_capacity = 0;
-uint64_t frames_steps    = 0; // the number of steps after which a bad state is reached
 uint64_t proven_level    = 0; // the level whose set is that of the level above
 
 uint64_t* frames_literals    = (uint64_t*) 0; // per level: true if its lemmas hold
-uint64_t* frames_obligations = (uint64_t*) 0; // per level: a list of cubes to exclude, each with the next, the cube, and its steps to a bad state
+uint64_t* frames_obligations = (uint64_t*) 0; // per level: a list of cubes to exclude, each with the next, the cube, and its way to a bad state
 uint64_t* free_obligations   = (uint64_t*) 0; // met, to be used again
+
+uint64_t* input_words = (uint64_t*) 0; // per nid: the bits of an input in the one step of frames, 0 if none is read
+
+uint64_t* found_inputs = (uint64_t*) 0; // literals of these bits, true in the world found, by which its state is explained
+
+uint64_t number_of_found_inputs = 0;
+
+uint64_t* first_cube = (uint64_t*) 0; // a cube with an initial state,
+uint64_t* first_way  = (uint64_t*) 0; // and its way to a bad state
 
 uint64_t* lemma_cubes   = (uint64_t*) 0; // per lemma: the cube that it excludes,
 uint64_t* lemma_levels  = (uint64_t*) 0; // the level up to which it does,
@@ -12392,6 +12405,34 @@ void find_conditions() {
   }
 }
 
+void find_input_words() {
+  uint64_t nid;
+  uint64_t* line;
+  uint64_t is_open;
+
+  // the words that are open again in every step, as far as the step reads them
+
+  input_words = zmalloc((max_nid + 1) * sizeof(uint64_t));
+
+  nid = 1;
+
+  while (nid <= max_nid) {
+    if (*(sym_stamps + nid) == sym_frame) {
+      line = line_of_nid(nid);
+
+      if (get_op(line) == OP_STATE)
+        is_open = *(open_slots + *(state_slots + nid));
+      else
+        is_open = get_op(line) == OP_INPUT;
+
+      if (is_open)
+        *(input_words + nid) = *(sym_values + nid);
+    }
+
+    nid = nid + 1;
+  }
+}
+
 void frames_model() {
   uint64_t* initial;
   uint64_t bits;
@@ -12443,6 +12484,8 @@ void frames_model() {
   }
 
   number_of_elements = number_of_state_bits;
+
+  find_input_words();
 
   if (frames_compares)
     find_conditions();
@@ -12645,6 +12688,7 @@ void frames_formula() {
   node_stack = smalloc((2 * aig_nodes + number_of_elements + number_of_frames_constraints + 2) * sizeof(uint64_t));
 
   found_bits   = smalloc((number_of_elements + 1) * sizeof(uint64_t));
+  found_inputs = smalloc(aig_nodes * sizeof(uint64_t));
   smaller_cube = smalloc((number_of_elements + 2) * sizeof(uint64_t));
   needed_cube  = smalloc((number_of_elements + 2) * sizeof(uint64_t));
 
@@ -13186,7 +13230,7 @@ uint64_t* explain_state(uint64_t* target) {
   // the bits of the state found by which, with the inputs found, a step leads
   // into the target, or, without one, the state is bad, and by which it
   // satisfies the constraints: every state that has them does the same; before
-  // them the conditions that they imply
+  // them the conditions that they imply. The inputs are in found_inputs
 
   frames_stamp = frames_stamp + 1;
 
@@ -13223,6 +13267,8 @@ uint64_t* explain_state(uint64_t* target) {
 
   size = 0;
 
+  number_of_found_inputs = 0;
+
   while (top > 0) {
     top = top - 1;
 
@@ -13240,6 +13286,10 @@ uint64_t* explain_state(uint64_t* target) {
           *(found_bits + size) = *(node_bits + n) - 1;
 
           size = size + 1;
+        } else {
+          *(found_inputs + number_of_found_inputs) = 2 * n + 1 - node_value(2 * n);
+
+          number_of_found_inputs = number_of_found_inputs + 1;
         }
       }
     }
@@ -13275,6 +13325,36 @@ uint64_t* explain_state(uint64_t* target) {
   }
 
   return cube;
+}
+
+uint64_t* new_way(uint64_t* rest) {
+  uint64_t* way;
+  uint64_t i;
+
+  // a way to a bad state from every state of the cube explained last: how many
+  // steps it has before the state that is bad, the inputs of the first one,
+  // and the rest of it, from the cube that this step leads into
+
+  way = smalloc((number_of_found_inputs + 3) * sizeof(uint64_t));
+
+  *way = (uint64_t) rest;
+
+  if (rest == (uint64_t*) 0)
+    *(way + 1) = 0;
+  else
+    *(way + 1) = *(rest + 1) + 1;
+
+  *(way + 2) = number_of_found_inputs;
+
+  i = 0;
+
+  while (i < number_of_found_inputs) {
+    *(way + 3 + i) = *(found_inputs + i);
+
+    i = i + 1;
+  }
+
+  return way;
 }
 
 uint64_t is_not_initial(uint64_t element) {
@@ -13732,11 +13812,11 @@ void generalize(uint64_t* cube, uint64_t level) {
   }
 }
 
-void oblige(uint64_t* cube, uint64_t level, uint64_t steps) {
+void oblige(uint64_t* cube, uint64_t level, uint64_t* way) {
   uint64_t* obligation;
 
-  // the cube, from which so many steps lead to a bad state, is to be excluded
-  // up to the level
+  // the cube, from which this way leads to a bad state, is to be excluded up
+  // to the level
 
   if (free_obligations != (uint64_t*) 0) {
     obligation = free_obligations;
@@ -13747,7 +13827,7 @@ void oblige(uint64_t* cube, uint64_t level, uint64_t steps) {
 
   *obligation       = *(frames_obligations + level);
   *(obligation + 1) = (uint64_t) cube;
-  *(obligation + 2) = steps;
+  *(obligation + 2) = (uint64_t) way;
 
   *(frames_obligations + level) = (uint64_t) obligation;
 }
@@ -13848,7 +13928,7 @@ uint64_t copy_elements(uint64_t* to, uint64_t size, uint64_t* from, uint64_t con
   return size;
 }
 
-uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
+uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t* way) {
   uint64_t* before;
   uint64_t* lemma;
 
@@ -13858,7 +13938,7 @@ uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
 
   if (is_excluded(cube, level)) {
     if (level < frames_levels)
-      oblige(cube, level + 1, steps);
+      oblige(cube, level + 1, way);
 
     return 1;
   }
@@ -13870,13 +13950,14 @@ uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
     before = explain_state(cube);
 
     if (or(level == 1, has_initial_state(before))) {
-      frames_steps = steps + 1;
+      first_cube = before;
+      first_way  = new_way(way);
 
       return 0;
     }
 
-    oblige(cube, level, steps);
-    oblige(before, level - 1, steps + 1);
+    oblige(cube, level, way);
+    oblige(before, level - 1, new_way(way));
 
     return 1;
   }
@@ -13895,7 +13976,7 @@ uint64_t exclude_cube(uint64_t* cube, uint64_t level, uint64_t steps) {
     if (is_reached_from(level, lemma)) {
       add_lemma(lemma, level);
 
-      oblige(cube, level + 1, steps);
+      oblige(cube, level + 1, way);
 
       return 1;
     }
@@ -13929,7 +14010,7 @@ uint64_t meet_obligations() {
 
       free_obligations = obligation;
 
-      if (exclude_cube((uint64_t*) *(obligation + 1), level, *(obligation + 2)) == 0)
+      if (exclude_cube((uint64_t*) *(obligation + 1), level, (uint64_t*) *(obligation + 2)) == 0)
         return 0;
 
       if (level > 1)
@@ -14132,18 +14213,21 @@ void end_frames() {
 }
 
 uint64_t frames_find() {
+  uint64_t* cube;
+
   // looks for a level that closes the proof, up to the bound if there is one:
-  // returns 1 if there is one, 0 if a bad state is reached, after frames_steps
-  // steps, 2 at the bound, and 3 if the budget is used up. At the bound it may
+  // returns 1 if there is one, 0 if a bad state is reached, by first_way from
+  // first_cube, 2 at the bound, and 3 if the budget is used up. At the bound it may
   // be called again without one, and goes on where it is, and after
   // resume_frames as well
-
-  frames_steps = 0;
 
   if (frames_levels == 0)
     if (is_bad_in(0)) {
       if (frames_gave_up)
         return 3;
+
+      first_cube = explain_state((uint64_t*) 0);
+      first_way  = new_way((uint64_t*) 0);
 
       return 0;
     }
@@ -14163,7 +14247,9 @@ uint64_t frames_find() {
       if (frames_gave_up)
         return 3;
 
-      oblige(explain_state((uint64_t*) 0), frames_levels, 0);
+      cube = explain_state((uint64_t*) 0);
+
+      oblige(cube, frames_levels, new_way((uint64_t*) 0));
 
       if (meet_obligations() == 0) {
         if (frames_gave_up)
@@ -14218,8 +14304,182 @@ void resume_frames() {
   frames_work = measure_work;
 }
 
+uint64_t suppose_inputs(uint64_t* way, uint64_t* marks, uint64_t guard) {
+  uint64_t nid;
+  uint64_t* word;
+  uint64_t* value;
+  uint64_t literal;
+  uint64_t mark;
+  uint64_t i;
+
+  // the worlds of the guard in which the inputs of the step at hand are those
+  // of the first step of the way
+
+  i = 0;
+
+  while (i < *(way + 2)) {
+    literal = *(way + 3 + i);
+
+    *(marks + literal / 2) = literal % 2 + 1;
+
+    i = i + 1;
+  }
+
+  nid = 1;
+
+  while (nid <= max_nid) {
+    word = (uint64_t*) *(input_words + nid);
+
+    if (word != (uint64_t*) 0) {
+      value = (uint64_t*) sym_eval(line_of_nid(nid));
+
+      i = 0;
+
+      while (i < width_of(line_of_nid(nid))) {
+        mark = *(marks + bv_lit(word, i) / 2);
+
+        if (mark == 1)
+          guard = aig_and(guard, bv_lit(value, i));
+        else if (mark == 2)
+          guard = aig_and(guard, aig_not(bv_lit(value, i)));
+
+        i = i + 1;
+      }
+    }
+
+    nid = nid + 1;
+  }
+
+  // the next step has marks of its own
+
+  i = 0;
+
+  while (i < *(way + 2)) {
+    *(marks + *(way + 3 + i) / 2) = 0;
+
+    i = i + 1;
+  }
+
+  return guard;
+}
+
+uint64_t suppose_first_cube() {
+  uint64_t guard;
+  uint64_t literal;
+  uint64_t bit;
+  uint64_t i;
+
+  // the worlds whose initial state is in the first cube: those of its bits
+  // that the model leaves open have the values that they have there
+
+  guard = AIG_TRUE;
+
+  i = 1;
+
+  while (i <= *first_cube) {
+    bit = *(first_cube + i) / 2;
+
+    if (bit < number_of_state_bits)
+      if (*(bit_initials + bit) == 2) {
+        literal = bv_lit((uint64_t*) *(first_states + *(state_slots + *(bit_nids + bit))), *(bit_places + bit));
+
+        if (*(first_cube + i) % 2 == 0)
+          literal = aig_not(literal);
+
+        guard = aig_and(guard, literal);
+      }
+
+    i = i + 1;
+  }
+
+  return guard;
+}
+
+void go_first_way() {
+  uint64_t* marks;
+  uint64_t* way;
+  uint64_t* states;
+  uint64_t* successor;
+  uint64_t* line;
+  uint64_t guard;
+  uint64_t gates;
+  uint64_t steps;
+  uint64_t n;
+
+  // the way that frames found is a run: it is gone from the initial state with
+  // the inputs that it has, which is evaluation, and prints its witness. That
+  // it ends in a bad state is a check of frames
+
+  gates = aig_ands;
+
+  marks = zmalloc(aig_nodes * sizeof(uint64_t));
+
+  blocked = AIG_TRUE;
+
+  frame_cases = (uint64_t*) 0;
+
+  guard  = suppose_first_cube();
+  states = first_states;
+  way    = first_way;
+  steps  = 0;
+
+  while (way != (uint64_t*) 0) {
+    measure_regions = measure_regions + 1;
+
+    frame_steps = steps;
+
+    frame_states(states, steps);
+
+    sym_frame = sym_frame + 1;
+
+    guard = suppose_inputs(way, marks, guard);
+
+    n = 0;
+
+    while (n < number_of_property_lines) {
+      line = (uint64_t*) *(property_lines + n);
+
+      if (get_op(line) == OP_CONSTRAINT)
+        guard = aig_and(guard, sym_bit(get_arg1(line)));
+
+      n = n + 1;
+    }
+
+    way = (uint64_t*) *way;
+
+    if (way != (uint64_t*) 0) {
+      successor = zmalloc(number_of_slots * sizeof(uint64_t));
+
+      n = 0;
+
+      while (n < number_of_step_lines) {
+        line = (uint64_t*) *(step_lines + n);
+
+        *(successor + *(state_slots + get_nid(get_arg1(line)))) = sym_eval(get_arg2(line));
+
+        n = n + 1;
+      }
+
+      keep_states(successor, states);
+
+      states = successor;
+
+      steps = steps + 1;
+    }
+  }
+
+  measure_work = measure_work + aig_ands - gates;
+
+  if (check_bads(guard) == 0) {
+    printf("%s: the run that frames found does not reach a bad state\n", selfie_name);
+
+    exit(EXITCODE_SYSTEMERROR);
+  }
+}
+
 uint64_t conclude_frames(uint64_t found) {
   uint64_t lemmas;
+  uint64_t steps;
 
   // what frames_find found, at the end of a turn: returns 1 if the run is at
   // an end, and 0 if the bounded check is to go on
@@ -14251,16 +14511,27 @@ uint64_t conclude_frames(uint64_t found) {
 
     // the bounded check decides
     found = 0;
-  } else if (frames_unbound) {
-    // the bounded check has a bound, and no bad state up to it
-    printf("%s: a bad state is reached after %lu instructions, says frames, beyond the bound of %lu\n", selfie_name, frames_steps + 1, max_steps);
-
-    found = 2;
   } else {
-    // found once more, and printed, by the bounded check, which goes that far
-    printf("%s: a bad state is reached after %lu instructions, says frames\n", selfie_name, frames_steps + 1);
+    steps = *(first_way + 1) + 1;
 
-    max_steps = frames_steps + 1;
+    if (frames_unbound)
+      // the bounded check has a bound, and no bad state up to it
+      printf("%s: a bad state is reached after %lu instructions, says frames, beyond the bound of %lu\n", selfie_name, steps, max_steps);
+    else
+      printf("%s: a bad state is reached after %lu instructions, says frames\n", selfie_name, steps);
+
+    end_frames();
+
+    if (stop_at_first) {
+      go_first_way();
+
+      return 1;
+    }
+
+    // all witnesses are asked for: the bounded check goes that far
+    max_steps = steps;
+
+    return frames_unbound;
   }
 
   end_frames();
