@@ -1545,6 +1545,19 @@ What is missing on the 72 now (`results/wide-build.txt`, `scratch/wide/mem`): 44
 
 **Prediction, what memory is asked for in vain.** (a count on copies, gcc only) 33 of the 44 models of the 72 that are not answered end because more than 6 GB are asked for. Three reasons can be told apart, each by a copy or by a run: the limit is on the addresses asked for, and the tables of a run are made as large as at the bound, so some of it is never touched (the same bitr, 6 GB of memory in place of 6 GB of addresses); a table that is outgrown is kept (a copy that gives it back); and the conditions of `frames` are more gates than the step itself (a copy that makes no more next values of conditions once they are as many gates as the step). On the 33, 60 s: at least 10 answered with all three, and fewer than 4 is the stop. If the limit alone answers most of these, it is the measurement that is wrong and not bitr.
 
+**What memory is asked for in vain: missed by one, and most of it is the measurement.** (`scratch/wide/mem/res.txt`, `an.py`) With all three reasons taken away 9 of the 33 are answered, where at least 10 were predicted and fewer than 4 was the stop. But 7 of the 9 bitr answers as it is if 6 GB is the memory that it uses and not the addresses that it asks for: all 7 are `Ridecore` models, bad after 9 or 10 instructions, as the competition says, in 24 to 31 s and 4.2 to 4.8 GB. A copy that gives outgrown tables back answers the same 7 by addresses, and one that limits the conditions 5 of them. The other two, `rocket_1761` and `rocket_2045`, need the limit on the conditions. With tables given back and conditions limited the 7 take 1.8 to 2.4 GB and 0.75 of the time. So:
+
+- 6 GB is from now on memory used (`systemd-run --scope -p MemoryMax=6000M -p MemorySwapMax=0`). `ulimit -v`, which all runs before had, counts what is never touched: a run makes its tables as large as at the bound on purpose. What was said of models without memory is to be looked at again;
+- reusing tables is worth time and memory but no model here, and is not built now.
+
+**Prediction, the conditions of `frames` are no more gates than the step.** The conditions between two states are as many as pairs of states of a kind, and their next values are gates of their own: on `rocket`, with 2,090 states, 3 GB. A question of `frames` reaches what its lemmas are about, so a condition is worth it if it costs less than what it is about, and that is the step. So: conditions are added, the comparisons of the model first and then the pairs, while the gates of the comparisons are fewer than those of the step, and their next values while these are fewer than the step again. Predicted, 6 GB of memory:
+
+- it changes nothing on at least 245 of the 258 models used so far, since it is not reached there;
+- on the 33 at least 9 answered, where it is 7;
+- on the models of the 258 where it is reached, no answer is lost in order 0, 60 s.
+
+If one of these is missed it stays out. And, a count: how many of the 14 models of the 161 that ended without memory are answered with the limit on what is used.
+
 ## Tried and taken out
 
 - **A learned clause is remembered as long as it is worth it** (copies, never on the branch; `/root/bench/scratch/worth/worth.py` on the VM makes them from `tools/bitr.c` of commit `f94f273c`, gcc only). A clause was forgotten when it had been looked at, since something was last learned from it, as often as learning it took units of work. No number to choose, and never worse than twice the best choice for a clause, counted in work. `frames` alone found none and one of 13 bad models, where at least 3 were predicted and fewer than 2 was the stop; it asked about 10% more questions with up to 40% fewer clauses looked at. On `cal`, where forgetting by the number of clauses learned had lost 11 proofs, it lost none.
