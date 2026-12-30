@@ -1631,6 +1631,24 @@ A question meets less than one violated clause in the mean, and its largest cost
 
 If the second holds, the 19 again in 60 s without conditions: at least 6 proved, and fewer than 5 is the stop.
 
+**What a proof needs of an explanation: all of it.** (`scratch/lift/`) In the copy with `rest`, after a question whose contradiction says which bits were needed, an explanation has 0.995 (`p463`), 0.97 (`p156`), 1.00 (`p128`), and 0.997 (`p658`) of its elements, where at most 0.7 was predicted and 0.85 was the stop. On a sample of 350 explanations the elements were left out one at a time as well: 0.99 are left. With the inputs as found, the walk down the gates is as good as a proof. Refuted, not built. That rIC3's cubes are smaller has another reason, not found.
+
+**What rIC3's IC3 alone proves of the 19: 9 in 60 s.** (`scratch/ricab/res.txt`) At least 9 were predicted. `p156` and `p574`, which `rest` proves in 9 and 20 s, are not among them. On four models in three seeds, 12 runs each:
+
+| rIC3's IC3 | proved, of 12 |
+| --- | --- |
+| as it is | 8 |
+| without `ctg` | 6 |
+| without `drop-po` | 9 |
+| without `parent-lemma` | 8 |
+| without its preprocessing | 9 |
+
+None loses a third of the proofs, as was asked for. `ctg` is the only one that loses any: `p128` is proved in 2 of 3 seeds with it and in none without, and on `p658` it excludes 12,900 cubes in the mean without and 6,900 with, more without in every seed. Three seeds of two models are few.
+
+**Where the questions of `frames` go.** (`scratch/lift/k.c`, `rest`, without conditions, 80 s) On `p128`, 263,101 of 320,000 are to leave out an element of a cube, on `p463` 113,479 of 180,000, on `p658` 228,023 of 300,000, on `p033` 230,978 of 320,000; four of five of them are answered that the element is needed. A question here takes about as long as one of rIC3's by now, so it is their number.
+
+**Prediction, a state in the way is excluded first.** (`ctg` in rIC3; Hassan, Bradley, Somenzi 2013) An element cannot be left out if a step leads into the larger cube from a state of the level. If no step leads into that state from the level below, it can be excluded itself: a lemma, by the question that `exclude_cube` asks, and the element is asked about again, up to 3 times per element. The new lemma is made smaller without this rule. The copy with it on top of `rest`, 60 s, without conditions, on the 19: at least 7 proved, where `rest` alone has 3; fewer than 5: stop. And without `rest`, where none is proved: at least 2. If it holds it is run on the 161 and the 107 before anything is built, since on small models in rIC3 it was worth a model or two of 53.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
