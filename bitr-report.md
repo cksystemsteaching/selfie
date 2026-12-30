@@ -441,3 +441,18 @@ GitHub, on `76749c93`: Linux, Windows, macOS, and the autograder all pass.
 **Most conditions of `frames` are never used where there are many.** Counted on 241 models: where the conditions are more gates than the step, 12% of them are ever in a cube (at most 25% predicted). So they could be made when a cube first implies them. Before that is built, a run without any conditions says what it can win at most on the models that end without memory.
 
 The result of GitHub on `f94f273c` and the sections on `known`, on `minimize`, and on two ways to choose stood under 2026-12-27 by mistake until this evening.
+
+## 2026-12-30
+
+**Where bitr stands on models with wide words.** 60 s and 6 GB used, 123 models: bitr answers 48, rIC3 60 with 60 s for its IC3 and 60 s for its bounded check; 45 are the same, 15 only rIC3's, 3 only bitr's. No answers contradict each other.
+
+**Four counts, nothing built.** Each was to show whether an idea is worth its code, and none is:
+
+| idea | asked for | found |
+| --- | --- | --- |
+| conditions made when a cube implies them | few of them used: at most 25% | 12%, but without any conditions only 2 more models are answered |
+| more time for the bounded check | 3 of 32 bad states | none: its search is too slow, not its share of the time |
+| two estimates in turns in the bounded check | 4 of 32 alone, then 50.7 of 107 | 3, then 48 in order 0 as before |
+| cheaper questions of `frames` | 8 answered between 60 and 300 s | 5, four of them `Piccolo`, and `rest` wins none of these in the judged setting |
+
+**A lesson about ablations.** One run of rIC3 without its parent lemmas asked eleven times the questions, which looked like the reason why it proves `Piccolo` and bitr does not. Over four seeds the difference is gone: with and without it asks sometimes 5,000 and sometimes 50,000. Other tools have to be run in several orders as well.

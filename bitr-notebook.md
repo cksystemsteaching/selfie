@@ -1588,6 +1588,18 @@ The stop is a median above a half on the 48: one bit in which two words differ i
 
 If both hold it is built, as a rule of the loop, since on the older models it costs nothing; the older models are then run again with what is built.
 
+**Two estimates in turns on wide models: missed, and not built.** (`scratch/wtwo/bounded.txt`, `results/wtwo-0.txt`) The bounded check alone finds 3 bad states of the 32, `Ridecore_SRLI` after 8 s, `arbitrated_top_n3_w32_d16` after 47, and `Piccolo_LHU` after 59, where at least 4 were predicted and fewer than 2 was the stop. In order 0 with `frames`, `prove`, and `again` 48 of the 107 are answered, the same 48 as without. The runs in the two other orders were stopped then, since they would have needed 52 each.
+
+**What a cheaper question is worth on wide models: 5, where at least 8 were predicted.** (`scratch/cheapw/frames.txt`) `frames` alone, 300 s, on the 57 models: four `Piccolo` are proved after 104 to 132 s, and `arbitrated_top_n3_w32_d16` is found after 284 s. `veer_axi-p06` is proved after 9 s, without conditions and with 933 million units of work, more than the 600 million of its first turn; in the judged setting the bounded check then fills the memory. No other of the 25 without memory is answered. The stop was fewer than 4, so the cost of a question was looked at once more, on the four `Piccolo` only:
+
+- `rest`, the copy of before on commit `76749c93` (`scratch/late/mkc.py`), makes a question cheap here: without conditions `Piccolo_BEQ` is proved in 32 s with 51,409 questions, 0.6 ms each, about what rIC3's cost, where without `rest` there is no proof in 90 s. With conditions there is none in 90 s either way.
+- In the judged setting and three orders that is worth nothing: with conditions 0 of 12 runs are proved, without 2 of 12, after 37 and 43 s, both in order 0.
+- The rest of the distance to rIC3 is the number of lemmas, and that is luck. rIC3 proves `Piccolo_BEQ` with 395 lemmas made small and 4,638 questions, but with another seed with 6,523 and 56,786. Over four seeds on three of the models, with its parent lemmas and without, it asks either about 5,000 to 14,000 questions or about 29,000 to 55,000, and one run has no answer in 60 s; parent lemmas do not decide which. bitr's 51,409 are the second kind. A single run with one of these switched off had shown a factor of eleven, and would have been read wrongly.
+
+So `rest` is not tried on all models again.
+
+**Prediction, the 86 large ones.** Of the 193 models with wide words that bitr now reads 86 have files of 10 to 90 MB, and were left out so far. The same bitr, order 0, 60 s, 6 GB used: at least 15 answered, and more of the others end without memory than without time.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
