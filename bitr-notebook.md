@@ -1660,6 +1660,19 @@ rIC3's IC3 alone proves 9 of them in that time. The rule with `rest` proves `p12
 
 **Prediction, the rule in the judged setting.** `frames`, `prove`, and `again`, with conditions, bound 50, 60 s, 6 GB used, order 0, on all that has a baseline: the 161, the 97 of HWMCC 2020, the 107 wide, and the 86 large ones, 443 models, as 8 are in two of these sets. The rule alone: at least 4 more answered than before, at least 2 of them large; fewer than 2 more: it is not built. The rule with `rest`: `rest` goes in as well only if it answers at least 4 more than the rule alone. No answer may contradict what is known. What holds in order 0 is run in the other two orders before it is built. What speaks against it: with conditions `rest` was no better than without, and the turn of 600 million units ends before most of the proofs above.
 
+**The rule alone in the judged setting, order 0: 6 more, where at least 4 were predicted, and none of them large.** (`results/ctg-g-0.txt`, 437 of 443 models done, the last 6 are large)
+
+| order 0 | before: proved, bad | with the rule |
+| --- | --- | --- |
+| the 161 | 60, 23 | 65, 22 |
+| HWMCC 2020, 97 | 35, 9 | 35, 12 |
+| wide, 107 | 30, 18 | 30, 17 |
+| large, 80 of 86 | 25, 0 | 25, 0 |
+
+9 are won and 3 lost, all three bad states that run out of time; nothing contradicts. At least 2 large ones were predicted: missed, since the turn of `frames` with conditions ends too early for them. That is another question than whether the rule is good.
+
+**Prediction, the rule in the other two orders.** On the 161, the bad ones of HWMCC 2020, and the 107 wide, for which there is a baseline in all orders: at least 3 more answered by the mean of the three orders. In order 0 it is 6. With fewer than 2 it is not built. `rest` with the rule runs in order 0 first.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
