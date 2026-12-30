@@ -1649,6 +1649,17 @@ None loses a third of the proofs, as was asked for. `ctg` is the only one that l
 
 **Prediction, a state in the way is excluded first.** (`ctg` in rIC3; Hassan, Bradley, Somenzi 2013) An element cannot be left out if a step leads into the larger cube from a state of the level. If no step leads into that state from the level below, it can be excluded itself: a lemma, by the question that `exclude_cube` asks, and the element is asked about again, up to 3 times per element. The new lemma is made smaller without this rule. The copy with it on top of `rest`, 60 s, without conditions, on the 19: at least 7 proved, where `rest` alone has 3; fewer than 5: stop. And without `rest`, where none is proved: at least 2. If it holds it is run on the 161 and the 107 before anything is built, since on small models in rIC3 it was worth a model or two of 53.
 
+**A state in the way is excluded first: held on the 19 large models.** (`scratch/ctg/`, `res.txt`)
+
+| `frames` alone, 60 s, without conditions, 19 models | without the rule | with it | predicted |
+| --- | --- | --- | --- |
+| with `rest` | 3 | 8 | at least 7 |
+| without `rest` | 0 | 3 | at least 2 |
+
+rIC3's IC3 alone proves 9 of them in that time. The rule with `rest` proves `p128`, `p156`, `p363`, `p463`, `p514`, `p568`, `p573`, and `p574`, two of them after 58 s. `rest` is worth more with the rule than without it.
+
+**Prediction, the rule in the judged setting.** `frames`, `prove`, and `again`, with conditions, bound 50, 60 s, 6 GB used, order 0, on all that has a baseline: the 161, the 97 of HWMCC 2020, the 107 wide, and the 86 large ones, 451 models. The rule alone: at least 4 more answered than before, at least 2 of them large; fewer than 2 more: it is not built. The rule with `rest`: `rest` goes in as well only if it answers at least 4 more than the rule alone. No answer may contradict what is known. What holds in order 0 is run in the other two orders before it is built. What speaks against it: with conditions `rest` was no better than without, and the turn of 600 million units ends before most of the proofs above.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
