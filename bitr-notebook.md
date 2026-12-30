@@ -1620,6 +1620,17 @@ A question meets less than one violated clause in the mean, and its largest cost
 
 **Prediction, `rest` on the large models.** `rest` makes no heap before 20 violated clauses in a question. It was taken out for proving nearly nothing more where a question reaches 290 to 800 variables; here it reaches ten times that. The copy on `76749c93` (`scratch/late/jq.c`), `frames` alone, no limit of work, 60 s, order 0, with and without conditions, on the 19 unanswered large models that some tool of the competition proved within 160 s: at least 6 proved without conditions, and fewer with them. Without `rest`, in 150 s and without conditions, 2 of the 59 are proved, neither within 60 s. With fewer than 4 the cost of a question alone is not it, and the number of cubes is counted next.
 
+**More time is not it: 2 of the 59, where at least 12 were predicted.** (`scratch/largef/res.txt`) `frames` alone for 150 s proves `p156` after 80 s and `p573` after 107 s, both without conditions, none within 60 s, and none with conditions. Below the stop of 4: it is not the time that is missing.
+
+**`rest` on the 19 large models: 3, where at least 6 were predicted.** (`scratch/largej/res.txt`) In 60 s it proves `p156` (9 s), `p574` (20 s), and `p463` (41 s) without conditions, and `p156` (5 s), `p658` (10 s), and `p463` (41 s) with them, 4 different models; without `rest`, without conditions, none is proved. That there are fewer with conditions was wrong as well. Below the stop of 4 in either setting, so the cost of a question alone is not it. It is a part of it: 0 became 3. And the competition's rIC3 is 16 engines: its IC3 alone does not prove `p574` in 400 s here, and `p128` in 26 s.
+
+**Prediction, an explanation is what a proof needed.** `explain_state` goes down from the target over the gates once, and keeps every bit it comes to. rIC3 asks: the inputs and the bits found, and that the target is not reached or a constraint violated, contradict each other, and the bits that the contradiction needed are the explanation. That is a rule bitr has already, for lemmas: what a no needed is enough. It costs a question without a split. Two counts first:
+
+- rIC3's IC3 alone, 60 s, on the 19: at least 9 proved, else the target was wrong. And on `p463`, `p128`, `p156`, `p658`, in three seeds each, without what bitr does not have (`--ctg false`, `--drop-po false`, `--parent-lemma false`, `--preproc false`): which of them loses at least a third of the proofs.
+- In the copy with `rest`, the explanation after such a question has at most 0.7 of the elements, on average, on these four. Above 0.85: stop.
+
+If the second holds, the 19 again in 60 s without conditions: at least 6 proved, and fewer than 5 is the stop.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
