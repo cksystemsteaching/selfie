@@ -1606,6 +1606,20 @@ So `rest` is not tried on all models again.
 
 **Prediction, what `frames` alone does with them.** The turn of `frames` ends after 600 million units with 380 to 613 lemmas on the three looked at, then `prove` and the bounded check have the rest. `frames` alone, no limit of work, 150 s, on the 59 that are not answered, with conditions and without: at least 12 proved by one of the two, 6 of them within 60 s, and without conditions at least as many as with them, since with 7,988 states there are many. With fewer than 4 in 150 s it is not the time that is missing.
 
+**Why `frames` does not prove large models that rIC3 proves in seconds.** (`scratch/fast5/`, one model, `cv32e40x-p463`) In the competition rIC3 needs at least 93 s on any of the large models, and 97 s on this one: its search takes seconds. Here its IC3 alone proves it in 9.8 s, reading included, with 27,210 questions of 97 µs. `frames` alone without conditions, counted in a copy (`mkst.py`), has no proof after 140,000 questions in 90 s:
+
+| `frames` on `p463`, per question | without conditions, 140,000 questions | with conditions, 17,000 questions |
+| --- | --- | --- |
+| variables reached | 4,970 | 8,529 |
+| splits | 712 | 903 |
+| violated clauses, rounded down | 0 | 0 |
+| steps of the heap | 47,408 | 80,015 |
+| clauses looked at | 8,810 | 54,202 |
+
+A question meets less than one violated clause in the mean, and its largest cost by count is the heap, which is there to choose by violated clauses. With conditions the formula has 525,911 variables in place of 38,735, and six times the clauses are looked at. The questions per cube excluded are about 16 for both tools; bitr has excluded 8,739 cubes where rIC3 needed 1,674, and its cubes are twice as large (477 and 226 elements on average before a step). So there are two factors, the cost of a question and the number of cubes, each about 5. This is one model and one order.
+
+**Prediction, `rest` on the large models.** `rest` makes no heap before 20 violated clauses in a question. It was taken out for proving nearly nothing more where a question reaches 290 to 800 variables; here it reaches ten times that. The copy on `76749c93` (`scratch/late/jq.c`), `frames` alone, no limit of work, 60 s, order 0, with and without conditions, on the 19 unanswered large models that some tool of the competition proved within 160 s: at least 6 proved without conditions, and fewer with them. Without `rest`, in 150 s and without conditions, 2 of the 59 are proved, neither within 60 s. With fewer than 4 the cost of a question alone is not it, and the number of cubes is counted next.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
