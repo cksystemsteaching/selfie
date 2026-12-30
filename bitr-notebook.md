@@ -1600,6 +1600,12 @@ So `rest` is not tried on all models again.
 
 **Prediction, the 86 large ones.** Of the 193 models with wide words that bitr now reads 86 have files of 10 to 90 MB, and were left out so far. The same bitr, order 0, 60 s, 6 GB used: at least 15 answered, and more of the others end without memory than without time.
 
+**The 86 large ones: 27 answered, and what others need more than a minute for.** (`results/large-0.txt`, `scratch/large/cmp.py`; order 0, 60 s, 6 GB used) At least 15 were predicted. All are properties of one processor, `cv32e40x`, in files of 1.6 million lines. bitr proves 27, in 5 s by the median, of which most is reading the file; none contradicts the competition. That more of the others end without memory than without time was wrong: 2 without memory, 57 without time, 8 of these at the bound. In the results of HWMCC 2024, with an hour and 16 cores a model, rIC3 answers 60 of the 86, nuXmv 40, btor2-selectmc 30, AVR 19, and Pono 13. Within 60 s of real time there Pono answers 13, satvik 11, AVR 10, and rIC3, nuXmv, and btor2-selectmc none, and all of these are among bitr's 27, whose best time by another tool is 67 s by the median. The machines are not the same, so this says no more than that bitr is not behind here. The reason is not the search but what comes before it: rIC3 takes about 65 s on the easiest of them, bitr 4 s, since bitr makes gates only of what the property depends on.
+
+34 more are answered by a tool in an hour, 26 safe and 8 bad, and 18 of the safe ones within 132 s, not much more than the easiest take there. So their proofs should not be long.
+
+**Prediction, what `frames` alone does with them.** The turn of `frames` ends after 600 million units with 380 to 613 lemmas on the three looked at, then `prove` and the bounded check have the rest. `frames` alone, no limit of work, 150 s, on the 59 that are not answered, with conditions and without: at least 12 proved by one of the two, 6 of them within 60 s, and without conditions at least as many as with them, since with 7,988 states there are many. With fewer than 4 in 150 s it is not the time that is missing.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.

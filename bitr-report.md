@@ -456,3 +456,5 @@ The result of GitHub on `f94f273c` and the sections on `known`, on `minimize`, a
 | cheaper questions of `frames` | 8 answered between 60 and 300 s | 5, four of them `Piccolo`, and `rest` wins none of these in the judged setting |
 
 **A lesson about ablations.** One run of rIC3 without its parent lemmas asked eleven times the questions, which looked like the reason why it proves `Piccolo` and bitr does not. Over four seeds the difference is gone: with and without it asks sometimes 5,000 and sometimes 50,000. Other tools have to be run in several orders as well.
+
+**27 of 86 large models are proved, in 5 s by the median.** These are the properties of the processor `cv32e40x`, files of 1.6 million lines that bitr could not read until yesterday. In the competition, with 16 cores, no tool answers more than 13 of the 86 within 60 s, and none one that bitr does not; with an hour rIC3 answers 60. The machines differ, but on this family bitr is not behind in a minute. What counts there is that gates are made only of what the property depends on.
