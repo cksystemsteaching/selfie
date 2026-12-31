@@ -1712,6 +1712,8 @@ Without `rest` all twelve ran out of time, eight after reaching bound 50. Nothin
 
 **What is won in all three orders?** On the 295 just one was expected and just one is, Veer `p28`. Just one is lost in all three, `circular_pointer_top_w128_d8_e0`. In all, 2 fewer, as many and 2 more, hence no gain on average. With the six chosen by the gains in order 0 that is 4, 5 and 8 more on 301. For 4 more on all 443 in order 4 the other 142 may lose one more than they win, in order 5 four.
 
+**Which of the other 142 to try first?** Of those answered by CTG in order 0 at least 3 were expected to take more than 45 s or to be lost with `rest`. None did. The same 62 were answered with and without it, the longest in 48.54 s with and 44.11 s without (`results/ctg-g-0.txt` and `results/ctg-gr-0.txt` on the VM). That leaves no model by this rule to try first in order 4. What is lost in another order is still open.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
