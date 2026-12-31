@@ -1673,6 +1673,29 @@ rIC3's IC3 alone proves 9 of them in that time. The rule with `rest` proves `p12
 
 **Prediction, the rule in the other two orders.** On the 161, the bad ones of HWMCC 2020, and the 107 wide, for which there is a baseline in all orders: at least 3 more answered by the mean of the three orders. In order 0 it is 6. With fewer than 2 it is not built. `rest` with the rule runs in order 0 first.
 
+**The rule in the three orders: 5 more by the mean, where at least 3 were predicted.** (`results/ctg-g-0.txt`, `ctg-g-4.txt`, `ctg-g-5.txt`, and `ctg-gr-0.txt` with `rest`) Of the 161, the 34 bad ones of HWMCC 2020 and the 107 wide, 7 occur twice. Counted once, with the answer of the wide run where there are two:
+
+| the 295, answered | before | with the rule | won | lost |
+| --- | --- | --- | --- | --- |
+| order 0 | 140 | 144 | 7 | 3 |
+| order 4 | 138 | 142 | 7 | 3 |
+| order 5 | 136 | 143 | 10 | 3 |
+
+Of all 443 in order 0, 202 answered before and 206 with the rule. The 86 large ones are done: 27 proved either way, none gained where 2 were predicted. The rule clears the margin on answers in spite of that miss. No answers disagree.
+
+**With `rest`, 4 more in order 0, as many as were asked for, and 2 fewer on the 295.** 206 to 210, 8 won and 4 lost. On the 295, 144 to 142: Veer `p28` proved and a bad state found on `ILA_Ridecore_SW_problem`, three proofs and one bad state lost. Outside the 295 the six won are five of the 86 and Frogs of HWMCC 2020.
+
+**Of just those six, at least 4 were to be won again in each order.** (`/root/bench/sulu-handoff-20261231` and `sulu-development-20261231-retry1/cycle-1/repeat` on the VM) With 6000 MiB of address space, 5 and 4, three each where the rule alone could not allocate memory. With the limit back on memory used, 6000 MiB without swap, 5 and 6. The rule alone proved none in either run. Seconds with `rest` in the second run:
+
+| order | CV32E40X p071 | p281 | p475 | p564 | p574 | Frogs |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 | out of time | 5.71 | 5.92 | 5.44 | 12.76 | 50.50 |
+| 5 | 57.75 | 5.88 | 5.86 | 5.43 | 12.12 | 58.71 |
+
+Without `rest` all twelve ran out of time, eight after reaching bound 50. Nothing contradicts a known answer. Two proofs in order 5 have less than 3 s to spare. Choosing the six by what they won tells how often they win again and leaves out what is lost elsewhere.
+
+**Prediction, what is lost with `rest`.** On all 295 in order 4 at most 2 fewer answered than with the rule alone, at least 140 against 142. Three fewer would leave only 2 of the 5 gained on the six, short of 4 unless something else is won. Count against the answers already there, stop on a contradiction or below 140, in at most 3 hours with two runs at a time, 60 s and 6 GB used each.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
