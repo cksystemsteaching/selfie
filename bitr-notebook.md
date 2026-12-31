@@ -1694,6 +1694,8 @@ Of all 443 in order 0, 202 answered before and 206 with the rule. The 86 large o
 
 Without `rest` all twelve ran out of time, eight after reaching bound 50. Nothing contradicts a known answer. Two proofs in order 5 have less than 3 s to spare. Choosing the six by what they won tells how often they win again and leaves out what is lost elsewhere.
 
+**Does `rest` keep what CTG won?** Of the 7 answers gained by CTG on the 295 in order 0, at least 6 were expected to stay with `rest`. Only 5 do, both bad states and 3 of the 5 proofs. On `qspiflash_dualflexpress_divfive-p162` the bound is reached again and on `Problem03_label51` time runs out. Thus 2 of the 4 answers lost with `rest` were won by CTG in the first place.
+
 **Of the 4 answers lost with `rest` in order 0, how many can be lost again?** At least 3 were expected to be answers without `rest` in both other orders. Only one is, the bad state of `circular_pointer_top_w128_d8_e0`. Of the 3 proofs, `qspiflash_dualflexpress_divfive-p162` and `Problem03_label51` are proved again in order 5 alone and `gcd_1_4` in neither. So in order 4 at most one of the same 4 can be lost, however many others are lost. This is from the four runs above, before running with `rest` in order 4 on the 295.
 
 **Prediction, what is lost with `rest`.** On all 295 in order 4 at most 2 fewer answered than with the rule alone, at least 140 against 142. Three fewer would leave only 2 of the 5 gained on the six, short of 4 unless something else is won. Count against the answers already there, stop on a contradiction or below 140, in at most 3 hours with two runs at a time, 60 s and 6 GB used each.
