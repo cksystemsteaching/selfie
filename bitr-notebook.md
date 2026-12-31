@@ -1700,6 +1700,10 @@ Without `rest` all twelve ran out of time, eight after reaching bound 50. Nothin
 
 **Prediction, what is lost with `rest`.** On all 295 in order 4 at most 2 fewer answered than with the rule alone, at least 140 against 142. Three fewer would leave only 2 of the 5 gained on the six, short of 4 unless something else is won. Count against the answers already there, stop on a contradiction or below 140, in at most 3 hours with two runs at a time, 60 s and 6 GB used each.
 
+**142 with and without `rest`, where at least 140 were asked for.** (VM, `sulu-supervisor/runs/cycle-20261231T160555Z/all.txt`, against `results/ctg-g-4.txt`) On the 295 in order 4, 6 won and 6 lost, 94 proofs to 95 and 48 bad states to 47. Of the 4 lost in order 0 the one that could be lost again was, of the 2 won Veer `p28` was won again. On `qspiflash_dualflexpress_divfive-p162` a proof lost in order 0 is won in order 4, in 55.91 s. Nothing contradicts a known answer. With the six chosen before, 5 more on 301. There are 142 others of the 443 on which this says nothing.
+
+**Prediction, order 5.** Of the 4 lost in order 0, 3 can be lost again. On the 295 at least 141 answers with `rest` against 143 without would leave 4 more with the six, of which two were close. Run only with `rest`, stop below 141 or on a contradiction, same limits as in order 4.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
