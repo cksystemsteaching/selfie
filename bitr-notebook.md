@@ -1708,6 +1708,10 @@ Without `rest` all twelve ran out of time, eight after reaching bound 50. Nothin
 
 **The first two of the 295 in order 5.** (VM, `sulu-supervisor/runs/cycle-20261231T172340Z/results.txt`) On at least one of the two time was expected to run out with `rest`. It ran out on both, where without it the bad state was found in 13.61 s at width 64 and 52.46 s at width 128. For 141 answers the other 293 must now win at least as many as they lose. Count the two once, with the same stop and time limit as above.
 
+**145 with `rest` against 143 without in order 5, where at least 141 were asked for.** (VM, `sulu-supervisor/runs/cycle-20261231T172922Z/all.txt`, against `results/ctg-g-5.txt`) On the 295, 7 won and 5 lost, 94 proofs to 96 and 49 bad states to 49. All 3 of the 4 lost in order 0 that could be lost again were. On `gcd_1_4` a proof lost in order 0 is won in order 5. Nothing contradicts a known answer.
+
+**What is won in all three orders?** On the 295 just one was expected and just one is, Veer `p28`. Just one is lost in all three, `circular_pointer_top_w128_d8_e0`. In all, 2 fewer, as many and 2 more, hence no gain on average. With the six chosen by the gains in order 0 that is 4, 5 and 8 more on 301. For 4 more on all 443 in order 4 the other 142 may lose one more than they win, in order 5 four.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
