@@ -1704,6 +1704,10 @@ Without `rest` all twelve ran out of time, eight after reaching bound 50. Nothin
 
 **Prediction, order 5.** Of the 4 lost in order 0, 3 can be lost again. On the 295 at least 141 answers with `rest` against 143 without would leave 4 more with the six, of which two were close. Run only with `rest`, stop below 141 or on a contradiction, same limits as in order 4.
 
+**What is lost where the order made no difference to the answer?** Of the 295, CTG answers 136 in all three orders. Of the 4 losses with `rest` in order 0 and the 6 in order 4, counting a model twice if lost twice, at most 3 were expected on those 136. There are 3, all bad states at step 12 of `circular_pointer_top`, width 128 in both orders and width 64 in order 4, both with depth 8 and `e0`.
+
+**The first two of the 295 in order 5.** (VM, `sulu-supervisor/runs/cycle-20261231T172340Z/results.txt`) On at least one of the two time was expected to run out with `rest`. It ran out on both, where without it the bad state was found in 13.61 s at width 64 and 52.46 s at width 128. For 141 answers the other 293 must now win at least as many as they lose. Count the two once, with the same stop and time limit as above.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
