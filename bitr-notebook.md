@@ -1738,6 +1738,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** On the counter the rule nearly doubled the work. What does it cost where both runs prove the model? On the 295, among proofs taking at least a second without the rule and found also with it, I expect at most 1.10 times the time by the median of the ratios in at least two of the three orders. Count from the files of the three orders above, order 0 first. Stop at two misses, a disagreement on an answer or 15 minutes.
 
+**The time where both prove.** (VM, `sulu-supervisor/runs/cycle-20270101T095247Z/time.py`) Of the 295, on the 20, 21 and 20 proved by both that took at least a second without the rule in orders 0, 4 and 5, the rule took 1.02, 0.99 and 0.98 times the time by the median of the ratios. All three below 1.10 where two were asked for. In all, 229.91 s for 193.74, 160.74 for 183.75 and 196.02 for 212.11. The proofs won and lost enter neither count of time.
+
+**Prediction.** Of the 36.17 s more in order 0 I expect at least 30 s from the two proofs that cost the most extra time together. Sort the 20 differences in the same files. Stop below 30 s, on a disagreement on an answer or after 5 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
