@@ -1762,6 +1762,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** Of the other five proofs of `Problem10_label07` and `Problem10_label08` in orders 0, 4 and 5 that took at least twice the time with the rule, I expect at least four to change from a proof by lemmas to one by induction. Read just the saved answers. Stop at the second exception, a missing proof or after 5 minutes.
 
+**Observation.** (VM, `scratch/way/run161` and `scratch/ctg/all`) All five where at least four were expected. Without the rule two lemmas suffice each time. With it the turn of frames ends with 14 lemmas on `Problem10_label08` in order 0, with 21 and 19 on the two models in order 4 and 16 each in order 5. It ends at 6 instructions except on the last, at 4. Induction with 2 good instructions proves all five.
+
+**Prediction.** Of the four other proofs that took at least twice the time with the rule, counting once per order as above, I expect at most one to change from lemmas to induction. Read the saved answers in order 0, then 4 and 5. Stop at the second such change, a missing proof or after 5 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
