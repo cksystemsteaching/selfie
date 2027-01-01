@@ -1742,6 +1742,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** Of the 36.17 s more in order 0 I expect at least 30 s from the two proofs that cost the most extra time together. Sort the 20 differences in the same files. Stop below 30 s, on a disagreement on an answer or after 5 minutes.
 
+**The two proofs.** (VM, `sulu-supervisor/runs/cycle-20270101T095656Z/delta.py`) In order 0, `qspiflash_dualflexpress_divthree-p061` took 17.49 s for 2.35 and `Problem10_label07` 15.37 for 1.56. Together 28.95 s more, short of the 30 predicted.
+
+**Prediction.** Is it the models or the order? Of the four pairs for these two models in orders 4 and 5 I expect at most one in which both prove and the rule takes at least twice the time. Look up the four pairs in the same files, order 4 first. Stop at the second such pair, a disagreement on an answer or 5 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
