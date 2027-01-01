@@ -1734,6 +1734,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** Do the 3 lemmas together allow the same states as without the interruption? On the 256 values of the counter I expect no difference. Compare the two proof files first. If they differ, evaluate both on all 256 values. Stop at a difference in truth value or after 10 minutes.
 
+**The same proof.** (VM, `cmp` on `proof` of `sulu-supervisor/runs/cycle-20270101T093449Z` and `cycle-20270101T094422Z`) With and without the interruption the files agree byte for byte. Thus the same states of the 256 are allowed.
+
+**Prediction.** On the counter the rule nearly doubled the work. What does it cost where both runs prove the model? On the 295, among proofs taking at least a second without the rule and found also with it, I expect at most 1.10 times the time by the median of the ratios in at least two of the three orders. Count from the files of the three orders above, order 0 first. Stop at two misses, a disagreement on an answer or 15 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
