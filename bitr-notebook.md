@@ -1730,6 +1730,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** With `again` and the same 5,912 for the first turn, the question should be given up once and the counter proved in a later turn. First look for the interruption. Check the proof as above, with no violation in either check. Stop at a missing interruption, no proof, a violation or 15 minutes.
 
+**The turn given up.** (VM, `sulu-supervisor/runs/cycle-20270101T094422Z/check.sh`, gcc) With `again` the same question was given up once at 6,005, the turn of `frames` over at 5 instructions with 6 lemmas. In a later turn 3 lemmas proved the counter. The bounded checker of the branch reached 1 and 2 on the two claims as predicted.
+
+**Prediction.** Do the 3 lemmas together allow the same states as without the interruption? On the 256 values of the counter I expect no difference. Compare the two proof files first. If they differ, evaluate both on all 256 values. Stop at a difference in truth value or after 10 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
