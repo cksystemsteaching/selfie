@@ -1766,6 +1766,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** Of the four other proofs that took at least twice the time with the rule, counting once per order as above, I expect at most one to change from lemmas to induction. Read the saved answers in order 0, then 4 and 5. Stop at the second such change, a missing proof or after 5 minutes.
 
+**Observation.** One of four, where at most one was expected. In order 0 on `Problem16_label07` two lemmas gave way to induction with 2 good instructions. On `qspiflash_dualflexpress_divthree` the proofs were by lemmas throughout. On `p061` the 528 lemmas became 3,118 in order 0 and 604 in order 5. On `p119` in order 5 the 2,227 became 938, yet the time went from 1.06 to 12.64 seconds.
+
+**Prediction.** On `p119` in order 5 I expect at least five times the work with the rule, and on `p061` in the same order less than twice. Compare the measures of the whole runs in the saved answers. Stop on a missing or unlike measure or after 5 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
