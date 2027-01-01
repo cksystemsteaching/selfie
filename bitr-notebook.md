@@ -1774,6 +1774,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** On `p119` in orders 0 and 4 I expect neither proof with the rule to need a turn of the bounded check. Compare the saved answers with order 5, looking for a turn of `frames` that ends without a proof. Stop at the first such turn, a missing proof or after 5 minutes.
 
+**Observation.** On `p119` in orders 0 and 4 the first turn sufficed, with 647 and 534 lemmas and at most 1,090 and 1,088 variables to a question. Only in order 5 did the bounded check go to 50 instructions before `frames` went on without a bound.
+
+**Prediction.** How often does the rule cost a turn? Of the common 295 proved by lemmas both ways in order 5 I expect at most two on which only with the rule the first turn ends without a proof. Count also the reverse in the saved answers of `scratch/way/run161` and `scratch/ctg/all`. Stop at a third such cost, an unmatched run or after 10 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
