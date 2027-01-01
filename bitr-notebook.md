@@ -1746,6 +1746,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** Is it the models or the order? Of the four pairs for these two models in orders 4 and 5 I expect at most one in which both prove and the rule takes at least twice the time. Look up the four pairs in the same files, order 4 first. Stop at the second such pair, a disagreement on an answer or 5 minutes.
 
+**Twice the time again.** (VM, `sulu-supervisor/runs/cycle-20270101T100113Z/pairs.py`) In order 4 the proof of `qspiflash_dualflexpress_divthree-p061` took 2.69 s for 1.50 and that of `Problem10_label07` 16.38 for 1.91. In order 5 the first took 4.08 for 1.45. Thus already two of the three looked at took at least twice the time where at most one of four was expected. Both models cost at least twice the time in more than one order.
+
+**Prediction.** Does the rule cost space as well on the proofs it slows down? Of the proofs on the 295 taking at least a second without the rule and at least twice as long with it, I expect at least half to take at least twice the resident memory, counting a proof once per order. Compare the last columns of the same files after checking the units. Stop on unlike measures, disagreement on an answer or after 5 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
