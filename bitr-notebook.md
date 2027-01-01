@@ -1716,6 +1716,12 @@ Without `rest` all twelve ran out of time, eight after reaching bound 50. Nothin
 
 **What does the rule alone win in every order?** (VM, `sulu-supervisor/runs/cycle-20270101T092421Z/profile.py`) On the 295 at least 3 of the 7 won in order 0 were expected to be won in both other orders, and at most one of the 3 lost to be lost in both. Just 2 are won in all three, none lost in all three. The proof of `byte_add_1-1` takes 28.35, 40.42 and 37.17 s, the bad state at step 19 of `arbitrated_top_n2_w8_d16_e0` takes 49.82, 58.94 and 48.19 s. Thus even a gain in every order can be within a second or two of the limit. Of the two won every time only one is a proof.
 
+**How many cubes does excluding a state in the way take?** (VM, `sulu-supervisor/runs/cycle-20270101T092907Z/`, `reuse.c`) While the extra lemma is made smaller the rule is off, and `add_lemma` copies what it keeps. So one table for the state in the way and one for the lemma should do for all the questions. On the counters of `make frames` starting at 0 and 11, to bound 20, at least one such exclusion was expected and the answers and all three measures of `g.c` were to stay the same.
+
+Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 regions, 37,809 work and 932 kept with the rule against 272, 21,052 and 895 without. From 11 the bad state at 3 either way, at 12, 2,755 and 795. The two tables gave the numbers of `g.c` and with the rule off those of the branch, with gcc and on mipster. Kept does not count the two tables. The counter that costs nearly twice the work is the one that exercises the rule.
+
+**Prediction.** On the counter from 0 all 3 lemmas together hold initially, are kept by a step and exclude the bad state, checked by the bounded checker without the rule. First ask at bound 1 for an initial violation, then at 2 for a step, as in `make frames`. Stop at the first failed check or after 15 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
