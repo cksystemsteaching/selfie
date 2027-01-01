@@ -1726,6 +1726,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** What if the work runs out while a state in the way is being excluded? On the same counter from 0, with `again` off, one question given up inside the extra generalization should leave the bounded check to reach 20, with no proof and no bad state. First count the work at entry and return of the first such question in the copy. Try one limit inside that interval. Stop if the question cannot be interrupted there, at a different answer or after 15 minutes.
 
+**The question given up.** (VM, `sulu-supervisor/runs/cycle-20270101T093914Z`, gcc) The first question of the extra generalization took the work of `frames` from 5,911 to 6,016. With 5,912 to spend it gave up the question at 6,005 and the run of `frames` at 5 instructions with 6 lemmas. The bounded check went on alone to 20 as predicted.
+
+**Prediction.** With `again` and the same 5,912 for the first turn, the question should be given up once and the counter proved in a later turn. First look for the interruption. Check the proof as above, with no violation in either check. Stop at a missing interruption, no proof, a violation or 15 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
