@@ -1714,6 +1714,8 @@ Without `rest` all twelve ran out of time, eight after reaching bound 50. Nothin
 
 **Which of the other 142 to try first?** Of those answered by CTG in order 0 at least 3 were expected to take more than 45 s or to be lost with `rest`. None did. The same 62 were answered with and without it, the longest in 48.54 s with and 44.11 s without (`results/ctg-g-0.txt` and `results/ctg-gr-0.txt` on the VM). That leaves no model by this rule to try first in order 4. What is lost in another order is still open.
 
+**What does the rule alone win in every order?** (VM, `sulu-supervisor/runs/cycle-20270101T092421Z/profile.py`) On the 295 at least 3 of the 7 won in order 0 were expected to be won in both other orders, and at most one of the 3 lost to be lost in both. Just 2 are won in all three, none lost in all three. The proof of `byte_add_1-1` takes 28.35, 40.42 and 37.17 s, the bad state at step 19 of `arbitrated_top_n2_w8_d16_e0` takes 49.82, 58.94 and 48.19 s. Thus even a gain in every order can be within a second or two of the limit. Of the two won every time only one is a proof.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
