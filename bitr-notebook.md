@@ -1750,6 +1750,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** Does the rule cost space as well on the proofs it slows down? Of the proofs on the 295 taking at least a second without the rule and at least twice as long with it, I expect at least half to take at least twice the resident memory, counting a proof once per order. Compare the last columns of the same files after checking the units. Stop on unlike measures, disagreement on an answer or after 5 minutes.
 
+**Observation.** Nine of ten, where at least five were predicted. In orders 0, 4 and 5 it was 4 of 4, 2 of 2 and 3 of 4. Six of the nine are just two models, `Problem10_label07` and `Problem10_label08`, in all three orders. On `qspiflash_dualflexpress_divthree-p061` in order 5 the time went from 1.45 to 4.08 seconds and the space from 46,132 to 48,692 KiB. The last column is peak resident memory (`%M` of GNU time). The old `way` script limited virtual memory to 6,000,000 KiB and the one for the rule limited the scope to 6000 MiB without swap. These are measurements on completed proofs well below either limit. No answers disagreed.
+
+**Prediction.** How often does the space double without the time doubling? Among the other proofs found by both in at least a second without the rule on the same 295, I expect at most one in ten, counting once per order. Count in the same files, stop on disagreement, missing measurements or after 5 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
