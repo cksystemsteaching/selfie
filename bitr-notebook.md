@@ -1722,6 +1722,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** On the counter from 0 all 3 lemmas together hold initially, are kept by a step and exclude the bad state, checked by the bounded checker without the rule. First ask at bound 1 for an initial violation, then at 2 for a step, as in `make frames`. Stop at the first failed check or after 15 minutes.
 
+**The 3 lemmas checked.** (VM, `sulu-supervisor/runs/cycle-20270101T093449Z/proof.sh`) The bounded checker of the branch reached both bounds on the claims of `make frames` for the proof of `reuse.c`. Leave out the last lemma and it finds 11 at the head of a step. The other two allow 11 but do not allow 12, its successor.
+
+**Prediction.** What if the work runs out while a state in the way is being excluded? On the same counter from 0, with `again` off, one question given up inside the extra generalization should leave the bounded check to reach 20, with no proof and no bad state. First count the work at entry and return of the first such question in the copy. Try one limit inside that interval. Stop if the question cannot be interrupted there, at a different answer or after 15 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
