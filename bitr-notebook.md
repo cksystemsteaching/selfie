@@ -1758,6 +1758,10 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Prediction.** What takes the time on `Problem10_label07`? In order 0 I expect at least twice the work of the loop with the rule as without. Look first for the two counts already made, otherwise count on this model alone with the same switches in the two runs except for the rule. Stop on unlike counts, a missing proof or after 10 minutes, with 60 seconds and 6 GB per run.
 
+**Observation.** (VM, `scratch/way/run161` and `scratch/ctg/all`) Without the rule two lemmas prove `Problem10_label07`. With it the turn of frames ends at 6 instructions with 17 lemmas and the proof is by induction with 2 good instructions. The work reported, including the characters read, went from 73,847,524 to 609,750,729, 8.26 times where at least twice was expected. The 46 questions became 221. The counts are for the whole run. How much of the extra work was in frames they do not say.
+
+**Prediction.** Of the other five proofs of `Problem10_label07` and `Problem10_label08` in orders 0, 4 and 5 that took at least twice the time with the rule, I expect at least four to change from a proof by lemmas to one by induction. Read just the saved answers. Stop at the second exception, a missing proof or after 5 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
