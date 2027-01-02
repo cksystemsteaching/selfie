@@ -1856,6 +1856,12 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** In `bv_mul` a shifted word is used just once, by the addition. How much hashing would we save by leaving it on the scratch stack until the sum is made and popping it then? Count the bits of those words first. I expect at least 10% of the bits hashed by `bv_intern` on each of the same two rows. Stop below either, on a change of answer or measure, if the stack cannot keep the word through the addition, or after 30 minutes. Ask for 3% less by the sum of the medians of three alternating pairs and 1% less by the median on the 66 by default.
 
+**The words shifted in a product.** (VM, cycle 20270102T134932Z) On nested recursion and recursive factorial with RISC-R they accounted for 613,952 of 58,975,066 and 303,424 of 7,658,422 bits hashed, 1.04% and 3.96% where at least 10% was asked for on each. Left the stack alone.
+
+**Two steps of the polynomial at a time.** (Same cycle, `pair.c` in a copy) With p the multiplier, ((h + x)p + y)p is (h + x)p² + yp, also in a word. Half as many multiplications that have to wait for the one before on words of even width. I asked for the same hash before taking the remainder on every call on both rows, then 3% less time together and 1% less on the 66 by default. The hashes agreed, as did the bad states and measures. At `-O3` the medians of three alternating pairs were 1.38 and 0.64 seconds for 1.39 and 0.64, together 0.5% less. The first pair alone took 2.75 for 2.03. Stopped before the 66.
+
+**Prediction.** How often is the sum one of the summands? With folding and no carry in, adding a word of zeros returns the other word and leaves no carry out. Count the bits added that way in `bv_add` before trying to recognize zero by the interned word of its width. I expect at least a quarter of the bits added on each of the same two rows. Stop below either, on a change of answer or measure, if recognizing zero needs a word that was not made yet, or after 30 minutes. Ask for 3% less by the sum of the medians of three alternating pairs and 1% less by the median on the 66 by default.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
