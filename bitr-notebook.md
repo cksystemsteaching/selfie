@@ -1840,6 +1840,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** Where all three literals are open neither watch moves and the clause says nothing yet. I expect at least half the clauses of three literals visited by `examine` with watches on each of the same two rows to be of this kind. Count first. Stop below half, on a change of answer or measure or after 30 minutes. If so try testing the three values alone there, attaching the first two as before, asking for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default.
 
+**All three open.** All 3,929,615 and all 2,469,581. With `watch`, testing the three values and attaching the first two as before where all are open took 2.10 s for 2.93 by the sum of the medians, but on the 66 by default 10.16, 10.38, 10.43 s for 10.66, 10.24, 10.17. By the median 1.4% more where 1% less was asked for. The answers and measures collected agree. Left in the copy (`early.c`, cycle 20270102T132541Z).
+
+**Prediction.** Where the trail is empty there may be no need even to read the values. Count first how often the trail is empty on entering the loop over new clauses with watches and stays empty up to the clause in question. I expect at least half the visits to clauses of two or more literals on each of the same two rows. Stop below half, on a value already set there or after 30 minutes. If so try attaching the first two up to the first unit, after checking how constants and facts are assigned, asking for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default with the same answers and measures.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
