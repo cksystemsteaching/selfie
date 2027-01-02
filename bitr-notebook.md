@@ -1848,6 +1848,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** In `propagate` a clause that stays in the list is written back where it came from until the first clause leaves. Count the writes with `j + 1 == i` first. I expect at least half the writes on each of the same two rows to be such writes. Stop below half, on a change of answer or measure or after 30 minutes. If so try leaving those writes out, asking for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default.
 
+**Writing a clause back.** (VM, cycle 20270102T133855Z) On nested recursion and recursive factorial with RISC-R, 4,979,527 of 5,650,188 and 2,710,163 of 3,139,048 writes went to where the clause was read. Leaving them out in a copy took 1.39 and 0.63 seconds for 1.38 and 0.62 by the medians of three alternating pairs at `-O3`, together 1% more where 3% less was asked for. Same bad states and measures. Stopped before the 66.
+
+**Prediction.** Of the bits hashed by `bv_intern` I expect at least half on each row to be in words of at most 64 constant bits found again in the table. Count those first. Stop below half, at a change of answer or measure or after 30 minutes. If so try packing such words while hashing and comparing the packed values on a hit of the same width, with the old comparison for other words. Ask for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
