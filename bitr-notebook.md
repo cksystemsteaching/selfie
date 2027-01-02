@@ -1832,6 +1832,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** Of the 160 samples above 18 were in `examine`. In each of its two searches we ask the rank of the best literal so far again for every other literal. Count the calls of `literal_rank` after the first comparison of each search that ask for the rank of the best so far. I expect at least a million such calls and at least a sixth of all calls there on each of the same two rows. Stop below either, on a change of answer or measure, or after 30 minutes. If so try keeping that rank during each search with `watch`, keeping the first in a tie. Ask for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default.
 
+**The best so far.** (VM, `sulu-supervisor/runs/cycle-20270102T131527Z`) On nested recursion and recursive factorial with RISC-R, 3,929,615 of 29,076,888 calls of `literal_rank` in `examine` and 2,469,581 of 18,161,538 asked again for the rank of the best so far. More than a million each but 13.5% and 13.6% where at least a sixth was asked for. Same bad states and measures. Left both searches alone.
+
+**Prediction.** For three literals three calls suffice where there are six: rank each once and put the best first, then compare the two left in the order the exchange left them in, keeping the first in a tie. I expect at least half the calls on each of the same two rows to be on clauses of three literals. Count them first. Stop below half, at a change of answer or measure or after 30 minutes. If so try this case alone, asking for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
