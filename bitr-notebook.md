@@ -1820,6 +1820,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** How far from the top do we have to look to compare two words? Count in `bv_uge` the bits below the first difference from the top where that bit and all above it are literal constants in both words. I expect at least half the bits of all comparisons on each of the same two rows. Stop below half, on any change of answer or measure, or after 30 minutes. Before leaving out any low bits check what building them does to the gates and ledgers. Ask again for 3% less on the two together and 1% less on the 66 by default.
 
+**From the top.** (VM, `sulu-supervisor/runs/cycle-20270102T122036Z`, copy of `13302331`) On nested recursion with RISC-R, 5,703,595 of 13,169,408 bits below such a difference, 43% where at least half was predicted. The same bad state after 2,720 instructions and the same measures. Stopped before factorial.
+
+**Prediction.** Equal words have no first difference. How often can we leave out the subtraction altogether? Count the bits of comparisons where both words are entirely constants. I expect at least 95% of the bits on each of the two rows, given the counts of triples above. Stop below that, on a change of answer or measure, or after 30 minutes. If so try one loop with `fold` that remembers the last unequal pair from the bottom, reversing its order at the sign bit, and falls back to the subtraction on any unknown bit. On constants no gate was made anyway. Ask for 3% less by the sum of the two medians and 1% less on the 66 by default.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
