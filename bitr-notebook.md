@@ -1862,6 +1862,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** How often is the sum one of the summands? With folding and no carry in, adding a word of zeros returns the other word and leaves no carry out. Count the bits added that way in `bv_add` before trying to recognize zero by the interned word of its width. I expect at least a quarter of the bits added on each of the same two rows. Stop below either, on a change of answer or measure, if recognizing zero needs a word that was not made yet, or after 30 minutes. Ask for 3% less by the sum of the medians of three alternating pairs and 1% less by the median on the 66 by default.
 
+**Adding zero.** (VM, cycle 20270102T135511Z) Of the bits added on nested recursion and recursive factorial with RISC-R, 2,813,120 of 9,970,752 and 309,568 of 1,409,952, 28.2% and 22.0%. Stopped below a quarter on the second.
+
+**Comparing four bits at a time.** (Same cycle, `four.c` in a copy) A word found again in the table has all its bits compared in `bv_equal`. With four comparisons before asking whether to go on I asked for 3% less time together and 1% less by the median on the 66. The bad states and measures agreed. In three alternating pairs at `-O3` the medians in seconds were 1.35 and 0.89 for 1.37 and 0.64. Even recursive factorial alone ranged from 0.62 to 0.96 without the change. Stopped before the 66.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
