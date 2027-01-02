@@ -1780,6 +1780,18 @@ Two exclusions from 0, none from 11. From 0 the same 3 lemmas by number, at 535 
 
 **Observation.** Stopped at an unmatched run. In order 5 on `qspiflash_qflexpress_divfive-p093`, `results/oway-5.txt` has a proof in 22.49 seconds with 1,790,609,274 work. In `scratch/way/run161` the last line says that at 50 instructions with 511 lemmas frames goes on, and the time file says 60.00 seconds and exit 124. Before it, the rule saved a turn on `dualflexpress_divfive-p040` and cost one on `dualflexpress_divthree-p119`. The count for the 295 is open.
 
+**Prediction.** I expect all pairs answered both ways on the 295 in orders 0, 4 and 5 to match the saved answers, beginning with `p093`. Compare the model, program, answer, seconds, space and where given the three measures. Stop at the first mismatch or after 10 minutes.
+
+**Correction.** (VM, `sulu-supervisor/runs/cycle-20270102T103304Z/audit.py`) All 137, 135 and 133 pairs matched. For the 161 use `scratch/way/run161` only for order 0. For 4 and 5 use `scratch/orders/run161` with `.4.way` and `.5.way`, as for the bad models of 2020 in all three orders (`orders/w3.sh`). On `p093` it was `bitr-oway5`, 1,157 lemmas, 13,610,621 regions, 1,790,609,274 work, 558,827 kept, 22.49 seconds and 73,712 KiB. The timeout was another run. These runs had 60 seconds and 6,000,000 KiB of address space. The others in `base/out` and the runs with the rule in `ctg/all` (`g`, `g4`, `g5`) had 60 seconds and 6,000 MiB of memory used without swap. The space reported by time is maximum resident space in KiB in both cases. The latter tables give no measures to compare. The limits differ even where the answers agree.
+
+On `dualflexpress_divthree` the two work counts used for order 5 without the rule were those of order 0. On `p119` it was 409 lemmas to 938, 1,250,087 regions to 6,563,899, at most 1,084 variables to 71,318 and 107,894,701 work to 900,520,002, **8.35 times where at least 5 was expected**. On `p061` it was 427 lemmas to 604 and 143,018,309 work to 371,515,674, **2.60 times where less than twice was expected**. Both predictions thus come out the other way. The changes from lemmas to induction stand.
+
+**Observation.** Of 83 pairs of proofs by lemmas in order 5 the rule cost one turn where at most two were expected, on `p119`, and saved one on `dualflexpress_divfive-p040`.
+
+**Prediction.** At most two such costs each in orders 0 and 4. Count both ways on the checked pairs. Stop at a third cost, a missing answer or after 5 minutes.
+
+**Observation.** Of 84 pairs in order 0 one cost, on `p061`, and one saving, on `p040`. Of 82 in order 4 none and two savings, on `p040` and `dualflexpress_divthree-p050`. Thus on `p040` the rule saved a turn in every order.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
