@@ -1,0 +1,9 @@
+; The carry goes through all eight bits. The sum wraps to zero.
+1 sort bitvec 1
+2 sort bitvec 8
+3 constd 2 255
+4 one 2
+5 zero 2
+6 add 2 3 4
+7 eq 1 6 5
+8 bad 7 sum-is-zero

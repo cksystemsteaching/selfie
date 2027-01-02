@@ -855,6 +855,10 @@ example: bitr selfie rotor
 # every step: on tests/bitr-open.btor2 each of two bad states is reached after a step only because one is, with
 # and without fork and prove, which must not prove that there is none; and it is not counted over
 words: bitr selfie rotor
+	for o in "" "-no fold"; do \
+	  ./bitr tests/bitr-wrap.btor2 -bmc 1 $$o | grep "bad sum-is-zero after 1 instructions" || exit 1; \
+	  ./selfie -c selfie.h tools/btor2.h tools/bitr.c -m 64 tests/bitr-wrap.btor2 -bmc 1 $$o | grep "bad sum-is-zero after 1 instructions" || exit 1; \
+	done
 	for b in "40 once-is-5" "41 last-is-3-and-often-is-4"; do \
 	  grep -v "^$$(( 81 - $${b%% *} )) bad" tests/bitr-open.btor2 > bitr-words.btor2; \
 	  for o in "" "-no fork" "-O prove" "-no fork -O prove" "-no loop"; do \

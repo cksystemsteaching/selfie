@@ -4868,11 +4868,19 @@ uint64_t* bv_add(uint64_t* a, uint64_t* b, uint64_t carry) {
     x = bv_lit(a, i);
     y = bv_lit(b, i);
 
-    z = aig_xor(x, y);
+    if (blast_folds + (x <= AIG_TRUE) + (y <= AIG_TRUE) + (carry <= AIG_TRUE) == 4) {
+      z = x + y + carry;
 
-    bv_set(r, i, aig_xor(z, carry));
+      bv_set(r, i, z % 2);
 
-    carry = aig_or_ands(x, y, z, carry);
+      carry = z / 2;
+    } else {
+      z = aig_xor(x, y);
+
+      bv_set(r, i, aig_xor(z, carry));
+
+      carry = aig_or_ands(x, y, z, carry);
+    }
 
     i = i + 1;
   }
