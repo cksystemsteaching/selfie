@@ -4938,6 +4938,32 @@ uint64_t bv_uge(uint64_t* a, uint64_t* b, uint64_t is_signed) {
 
   carry = AIG_TRUE;
 
+  // On constants the last unequal pair decides, in reverse at the sign bit.
+  if (blast_folds) {
+    while (i < w) {
+      x = bv_lit(a, i);
+      y = bv_lit(b, i);
+
+      if ((x <= AIG_TRUE) + (y <= AIG_TRUE) == 2) {
+        if (x != y) {
+          carry = x;
+          if (is_signed)
+            if (i == w - 1)
+              carry = y;
+        }
+
+        i = i + 1;
+      } else
+        i = w + 1;
+    }
+
+    if (i == w)
+      return carry;
+
+    i = 0;
+    carry = AIG_TRUE;
+  }
+
   while (i < w) {
     x = bv_lit(a, i);
     y = aig_not(bv_lit(b, i));
