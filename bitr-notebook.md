@@ -1804,6 +1804,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** Before another change to the watches, which procedure takes the time on these two with the build of the Makefile? I expect at least 30% of the samples in `propagate` itself on each. Look first at the native profile with optimization and inlining left on. Stop below either, at fewer than 100 samples on either, a change of answer or measure, or after 20 minutes.
 
+**Where the time went.** (VM, `sulu-supervisor/runs/cycle-20270102T111614Z`) On nested recursion with RISC-R, gcc at `-O3 -pg`, 18 of 160 samples in `propagate` itself, 11% where 30% were expected. Stopped at the first model. In `aig_and` 26, with 82,556,217 calls. In a copy I returned the first conjunction of `aig_or_ands` when the last literal was false. Neither the second conjunction nor the disjunction makes a gate then. At `-O3` without profiling, the medians of three alternating pairs on nested recursion and recursive factorial went from 1.60 and 0.67 seconds to 1.55 and 0.66 with the same answers and three numbers. In all 2.64% less where 3% was asked for. Left out before the 66.
+
+**Prediction.** Of the 160 samples 15 were in `bv_intern`. How often do we hash a word just to find it is all constants? Count the literals hashed there on the same two models and those in words of just true and false. I expect at least half on each. Stop below either, at a change of answer or measure, or after 30 minutes. If so try remembering the interned word in `bv_constant` by width and value for small values. Ask again for 3% less on the two together and 1% less on the 66 by default, with the same answers and measures.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
