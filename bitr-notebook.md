@@ -1800,6 +1800,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** In `propagate`, where the other watched literal is not true and no replacement is found, its value is asked twice with no change in between. I expect at least one such second look per four clauses visited on each of the two models. Count them first. Stop below either, at a change of answer or measure, or after 30 minutes. Keeping the value should save at least 3% on the two together and 1% on the 66 by the measures above, without losing an answer.
 
+**Keeping the value of the other literal.** On the two RISC-R models it was asked twice on 2,134,223 of 7,283,994 visits and 1,190,136 of 4,036,123, both 29%. In a copy I kept it in a local variable. Where the search for another watch fails it has only read literals and has not changed the trail. With gcc at `-O1` the sum of the medians went from 3.98 s to 3.20, and the 66 by default from 16.90 s to 15.88 by the median of three, with all answers and the same measures. But the Makefile says `-O3`. There the two took 1.56 and 0.66 s before and 1.58 and 0.67 after, again the medians of three alternating pairs, with the same answers and measures. Where 3% less was predicted it was 1.4% more. Stopped before the 66 at `-O3`. The copy is `cache.c` in `/root/bench/sulu-supervisor/runs/cycle-20270102T110558Z`.
+
+**Prediction.** Before another change to the watches, which procedure takes the time on these two with the build of the Makefile? I expect at least 30% of the samples in `propagate` itself on each. Look first at the native profile with optimization and inlining left on. Stop below either, at fewer than 100 samples on either, a change of answer or measure, or after 20 minutes.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
