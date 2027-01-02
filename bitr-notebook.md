@@ -1836,6 +1836,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** For three literals three calls suffice where there are six: rank each once and put the best first, then compare the two left in the order the exchange left them in, keeping the first in a tie. I expect at least half the calls on each of the same two rows to be on clauses of three literals. Count them first. Stop below half, at a change of answer or measure or after 30 minutes. If so try this case alone, asking for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default.
 
+**Three literals.** (VM, `sulu-supervisor/runs/cycle-20270102T132012Z`, `three.c`, never on the branch) Of the calls on nested recursion and recursive factorial with RISC-R, 23,577,690 of 29,076,888 and 14,817,486 of 18,161,538 were on three literals, over four fifths each where half was asked for. With three calls for six the medians in three alternating pairs at `-O3` went from 1.40 and 0.62 seconds to 1.36 and 0.62. Same bad states and measures. Together 2% less where 3% was asked for. Stopped before the 66.
+
+**Prediction.** Where all three literals are open neither watch moves and the clause says nothing yet. I expect at least half the clauses of three literals visited by `examine` with watches on each of the same two rows to be of this kind. Count first. Stop below half, on a change of answer or measure or after 30 minutes. If so try testing the three values alone there, attaching the first two as before, asking for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
