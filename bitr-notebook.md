@@ -1828,6 +1828,10 @@ Of 6,679,214 and 4,141,607 first attachments all but one in all were on an empty
 
 **Prediction.** How much of the same work is there in `bv_eq` after the test for the very same word? Count pairs of bits actually visited that are both constants. I expect at least a million and at least half the pairs on each of the same two rows. Stop below either, at a change of answer or measure, or after 30 minutes. If so try leaving out the exclusive or for those pairs with `fold`, asking again for 3% less together and 1% less on the 66 by default.
 
+**Equality.** (VM, `sulu-supervisor/runs/cycle-20270102T131021Z`) On nested recursion with RISC-R, 1,957,602 of 1,957,784 pairs visited were constants. On recursive factorial 238,853 of 239,007. Even all the pairs together on the second fell short of the million asked for. Same bad states and measures. Left the exclusive or alone.
+
+**Prediction.** Of the 160 samples above 18 were in `examine`. In each of its two searches we ask the rank of the best literal so far again for every other literal. Count the calls of `literal_rank` after the first comparison of each search that ask for the rank of the best so far. I expect at least a million such calls and at least a sixth of all calls there on each of the same two rows. Stop below either, on a change of answer or measure, or after 30 minutes. If so try keeping that rank during each search with `watch`, keeping the first in a tie. Ask for 3% less by the sum of the two medians in three alternating pairs and 1% less by the median on the 66 by default.
+
 ## Tried and taken out
 
 - **The conditions of `frames` are no more gates than the step** (a copy, never on the branch; `/root/bench/scratch/wide/mem/mk.py` on the VM makes it from `tools/bitr.c` of commit `76749c93`, gcc only). It was to save memory on models with thousands of states, where two of 33 needed it for an answer. It was predicted to change nothing on at least 245 of 258 models, and is reached on 48.
